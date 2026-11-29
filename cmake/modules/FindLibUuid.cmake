@@ -11,23 +11,31 @@ find_path(LIBUUID_INCLUDE_DIR
       /opt/local/include
   )
 
-find_library(LIBUUID_LIBRARY
-    NAMES
-      libuuid
-      uuid
-    PATHS
-      /usr/lib
-      /usr/local/lib
-      /opt/local/lib
+include(FindPackageHandleStandardArgs)
+
+if(APPLE)
+  # On macOS, uuid_* functions are built into libSystem; no separate library is needed.
+  find_package_handle_standard_args(LibUuid
+    REQUIRED_VARS LIBUUID_INCLUDE_DIR
+  )
+  set(LIBUUID_LIBRARIES "")
+else()
+  find_library(LIBUUID_LIBRARY
+      NAMES
+        libuuid
+        uuid
+      PATHS
+        /usr/lib
+        /usr/local/lib
+        /opt/local/lib
+    )
+
+  find_package_handle_standard_args(LibUuid
+    REQUIRED_VARS LIBUUID_LIBRARY LIBUUID_INCLUDE_DIR
   )
 
-# handle the QUIETLY and REQUIRED arguments and set NF_FOUND to TRUE
-# if all listed variables are TRUE
-include(FindPackageHandleStandardArgs)
-find_package_handle_standard_args(LibUuid
-	REQUIRED_VARS LIBUUID_LIBRARY LIBUUID_INCLUDE_DIR
-)
+  set(LIBUUID_LIBRARIES ${LIBUUID_LIBRARY})
+endif()
 
-set(LIBUUID_LIBRARIES ${LIBUUID_LIBRARY})
 set(LIBUUID_INCLUDE_DIRS ${LIBUUID_INCLUDE_DIR})
 mark_as_advanced(LIBUUID_INCLUDE_DIR LIBUUID_LIBRARY)
