@@ -150,31 +150,25 @@ jobs:
             bash -c 'stty cols 120 rows 40; ./far2m -u ./profile --tty lm:test; echo $? > "$RUNNER_TEMP/far2m_rc"'
           exit "$(cat "$RUNNER_TEMP/far2m_rc" 2>/dev/null || echo 1)"
 
-      - name: Dump far2m TUI screen on failure
+      - name: Dump far2m logs on failure
         if: failure()
         shell: bash
         run: |
-          macos_dir="${{github.workspace}}/_build/install/far2m.app/Contents/MacOS"
-          crash_log="$macos_dir/profile/.config/crash.log"
+          crash_log="${{github.workspace}}/_build/install/far2m.app/Contents/MacOS/profile/.config/crash.log"
           if [ -s "$crash_log" ]; then
             echo "=== CRASH.LOG ==="
             cat "$crash_log"
-            offset=$(awk '/luafar\.so \+0x/ { sub(/\+/, "", $3); print $3; exit }' "$crash_log")
-            if [ -n "$offset" ]; then
-              echo "=== ATOS ($offset) ==="
-              xcrun atos -o "$macos_dir/Plugins/luafar/luafar.so" -l 0x0 "$offset" || true
-              echo "=== DISASM ==="
-              otool -tvV "$macos_dir/Plugins/luafar/luafar.so" | grep -A 130 '_far_GetScreenRect:' || true
-            fi
           fi
           if [ -s "$RUNNER_TEMP/far2m_std.log" ]; then
             echo "=== FAR2M_STD ==="
             cat "$RUNNER_TEMP/far2m_std.log"
           fi
-          echo "=== TUI SCREEN ==="
-          python3 -c '
-          import re, sys
-          data = open(sys.argv[1], "rb").read().decode("utf-8", "replace")
-          clean = re.sub(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))", "", data)
-          print(clean[-4000:])
-          ' "$RUNNER_TEMP/far2m_tty.log"
+          if [ -s "$RUNNER_TEMP/far2m_tty.log" ]; then
+            echo "=== TUI SCREEN ==="
+            python3 -c '
+            import re, sys
+            data = open(sys.argv[1], "rb").read().decode("utf-8", "replace")
+            clean = re.sub(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))", "", data)
+            print(clean[-4000:])
+            ' "$RUNNER_TEMP/far2m_tty.log"
+          fi
