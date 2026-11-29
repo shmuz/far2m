@@ -1481,31 +1481,29 @@ int LF_ProcessSynchroEvent (lua_State* L, int Event, void *Param)
 		{
 			case SYNCHRO_TIMER:
 			{
-#if !defined(__DragonFly__) && !defined(__ANDROID__)
-				int narg, index, posTab;
 				TTimerData *td = sd.timerData;
-				switch (td->closeStage)
+				if (sd.data)
 				{
-					case 0:
-						lua_rawgeti(L, LUA_REGISTRYINDEX, td->tabRef);  //+1: Table
-						posTab = lua_gettop(L);
-						lua_getfield(L, -1, "n");                       //+2
-						narg = (int)lua_tointeger(L, -1);
-						for (index=1; index <= 2+narg; index++)         //+2+2+narg
-							lua_rawgeti(L, posTab, index);
-						lua_remove(L, posTab);
-						lua_remove(L, posTab);                          //+2+narg
-						pcall_msg(L, 1+narg, 0);                        //+0
-						break;
-
-					case 1:
-						break;
-
-					case 2:
+					if (td->tabRef != LUA_NOREF)
+					{
 						luaL_unref(L, LUA_REGISTRYINDEX, td->tabRef);
-						break;
+						td->tabRef = LUA_NOREF;
+					}
+					td->closeStage = 2;
 				}
-#endif
+				else if (td->closeStage == 0)
+				{
+					int narg, index, posTab;
+					lua_rawgeti(L, LUA_REGISTRYINDEX, td->tabRef);  //+1: Table
+					posTab = lua_gettop(L);
+					lua_getfield(L, -1, "n");                       //+2
+					narg = (int)lua_tointeger(L, -1);
+					for (index=1; index <= 2+narg; index++)         //+2+2+narg
+						lua_rawgeti(L, posTab, index);
+					lua_remove(L, posTab);
+					lua_remove(L, posTab);                          //+2+narg
+					pcall_msg(L, 1+narg, 0);                        //+0
+				}
 				break;
 			}
 

@@ -1,12 +1,8 @@
-//initial source: https://qnaplus.com/implement-periodic-timer-linux/
-
 #include <stdint.h>
-#include <string.h>
-#include <sys/timerfd.h>
-#include <pthread.h>
-#include <poll.h>
-#include <unistd.h>
 #include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <pthread.h>
 
 #include <lua.h>
 #include <lauxlib.h>
@@ -16,221 +12,296 @@
 #include "lf_service.h"
 #include "lf_util.h"
 
-#define MAX_TIMER_COUNT 1000
-
-typedef enum
+typedef struct _timer_node
 {
-    TIMER_SINGLE_SHOT = 0,
-    TIMER_PERIODIC
-} t_timer;
+	TTimerData         *td;
+	void               *plugin_id;
+	unsigned int        interval;
+	struct timespec     next_fire;
+	struct _timer_node *next;
+} timer_node;
 
-struct _timer_node;
+static pthread_mutex_t g_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  g_cond;
+static int             g_cond_initialized = 0;
+#ifndef __APPLE__
+static int             g_cond_monotonic = 0;
+#endif
 
-typedef void (*time_handler)(struct _timer_node * timer_id, void * user_data);
-
-struct _timer_node
-{
-		int                 fd;
-		time_handler        callback;
-		void *              user_data;
-		void *              plugin_id;
-		unsigned int        interval;
-		t_timer             type;
-		struct _timer_node *next;
-};
-
-typedef struct _timer_node timer_node;
-
-static void * _timer_thread(void * data);
-static pthread_t g_thread_id;
+static pthread_t   g_thread_id;
 static timer_node *g_head = NULL;
-static int g_ref_cnt = 0;
+static int         g_ref_cnt = 0;
+static int         g_stop = 0;
 
-static int initialize()
+static void ts_now(struct timespec *ts)
 {
+	clock_gettime(CLOCK_MONOTONIC, ts);
+}
+
+static void ts_add_msec(struct timespec *ts, unsigned int msec)
+{
+	ts->tv_sec += (time_t)(msec / 1000);
+	ts->tv_nsec += (long)(msec % 1000) * 1000000L;
+	if (ts->tv_nsec >= 1000000000L) {
+		ts->tv_sec += 1;
+		ts->tv_nsec -= 1000000000L;
+	}
+}
+
+static int ts_cmp(const struct timespec *a, const struct timespec *b)
+{
+	if (a->tv_sec != b->tv_sec)
+		return (a->tv_sec < b->tv_sec) ? -1 : 1;
+	if (a->tv_nsec != b->tv_nsec)
+		return (a->tv_nsec < b->tv_nsec) ? -1 : 1;
+	return 0;
+}
+
+static void ts_diff(const struct timespec *end, const struct timespec *start, struct timespec *out)
+{
+	if (ts_cmp(end, start) <= 0) {
+		out->tv_sec = 0;
+		out->tv_nsec = 0;
+		return;
+	}
+	out->tv_sec = end->tv_sec - start->tv_sec;
+	out->tv_nsec = end->tv_nsec - start->tv_nsec;
+	if (out->tv_nsec < 0) {
+		out->tv_sec -= 1;
+		out->tv_nsec += 1000000000L;
+	}
+}
+
+#define TIMER_BATCH_SIZE 64
+
+typedef struct {
+	INT_PTR     module_number;
+	TTimerData *td;
+	int         is_close;
+} pending_fire;
+
+static void *_timer_thread(void *data)
+{
+	(void)data;
+
+	pthread_mutex_lock(&g_mutex);
+	while (!g_stop)
+	{
+		struct timespec now;
+		ts_now(&now);
+
+		pending_fire batch[TIMER_BATCH_SIZE];
+		int batch_cnt = 0;
+		int more_pending = 0;
+
+		int has_next = 0;
+		struct timespec min_fire = {0, 0};
+
+		timer_node **pp = &g_head;
+		while (*pp)
+		{
+			timer_node *cur = *pp;
+			TTimerData *td = cur->td;
+
+			if (td->closeStage != 0)
+			{
+				if (batch_cnt == TIMER_BATCH_SIZE)
+				{
+					more_pending = 1;
+					break;
+				}
+				*pp = cur->next;
+				td->timer_id = NULL;
+				batch[batch_cnt].module_number = td->plugin_data->ModuleNumber;
+				batch[batch_cnt].td = td;
+				batch[batch_cnt].is_close = 1;
+				++batch_cnt;
+				free(cur);
+				continue;
+			}
+
+			if (cur->interval > 0)
+			{
+				if (ts_cmp(&now, &cur->next_fire) >= 0)
+				{
+					if (td->enabled)
+					{
+						if (batch_cnt == TIMER_BATCH_SIZE)
+						{
+							more_pending = 1;
+							break;
+						}
+						batch[batch_cnt].module_number = td->plugin_data->ModuleNumber;
+						batch[batch_cnt].td = td;
+						batch[batch_cnt].is_close = 0;
+						++batch_cnt;
+					}
+
+					ts_add_msec(&cur->next_fire, cur->interval);
+					if (ts_cmp(&cur->next_fire, &now) <= 0)
+					{
+						cur->next_fire = now;
+						ts_add_msec(&cur->next_fire, cur->interval);
+					}
+				}
+
+				if (!has_next || ts_cmp(&cur->next_fire, &min_fire) < 0)
+				{
+					min_fire = cur->next_fire;
+					has_next = 1;
+				}
+			}
+
+			pp = &cur->next;
+		}
+
+		if (batch_cnt > 0)
+		{
+			pthread_mutex_unlock(&g_mutex);
+			for (int i = 0; i < batch_cnt; ++i)
+			{
+				TSynchroData *sd = CreateSynchroData(SYNCHRO_TIMER, batch[i].is_close, batch[i].td);
+				PSInfo.AdvControl(batch[i].module_number, ACTL_SYNCHRO, sd, NULL);
+			}
+			pthread_mutex_lock(&g_mutex);
+			continue;
+		}
+
+		if (more_pending)
+			continue;
+
+		if (g_stop)
+			break;
+
+		if (!has_next)
+		{
+			pthread_cond_wait(&g_cond, &g_mutex);
+		}
+		else
+		{
+			ts_now(&now);
+			if (ts_cmp(&min_fire, &now) <= 0)
+				continue;
+
+#ifdef __APPLE__
+			struct timespec rel;
+			ts_diff(&min_fire, &now, &rel);
+			pthread_cond_timedwait_relative_np(&g_cond, &g_mutex, &rel);
+#else
+			if (g_cond_monotonic)
+			{
+				pthread_cond_timedwait(&g_cond, &g_mutex, &min_fire);
+			}
+			else
+			{
+				struct timespec rel, rt;
+				ts_diff(&min_fire, &now, &rel);
+				clock_gettime(CLOCK_REALTIME, &rt);
+				rt.tv_sec += rel.tv_sec;
+				rt.tv_nsec += rel.tv_nsec;
+				if (rt.tv_nsec >= 1000000000L) {
+					rt.tv_sec += 1;
+					rt.tv_nsec -= 1000000000L;
+				}
+				pthread_cond_timedwait(&g_cond, &g_mutex, &rt);
+			}
+#endif
+		}
+	}
+	pthread_mutex_unlock(&g_mutex);
+	return NULL;
+}
+
+static int initialize(void)
+{
+	pthread_mutex_lock(&g_mutex);
 	if (g_ref_cnt == 0)
 	{
-		if (pthread_create(&g_thread_id, NULL, _timer_thread, NULL))
+		if (!g_cond_initialized)
 		{
-			/*Thread creation failed*/
+#ifdef __APPLE__
+			pthread_cond_init(&g_cond, NULL);
+#else
+			pthread_condattr_t attr;
+			pthread_condattr_init(&attr);
+			if (pthread_condattr_setclock(&attr, CLOCK_MONOTONIC) == 0)
+				g_cond_monotonic = 1;
+			pthread_cond_init(&g_cond, &attr);
+			pthread_condattr_destroy(&attr);
+#endif
+			g_cond_initialized = 1;
+		}
+
+		g_stop = 0;
+		if (pthread_create(&g_thread_id, NULL, _timer_thread, NULL) != 0)
+		{
+			pthread_mutex_unlock(&g_mutex);
 			return 0;
 		}
 	}
 
 	++g_ref_cnt;
+	pthread_mutex_unlock(&g_mutex);
 	return 1;
 }
 
-static void convert_msec(unsigned int msec, struct itimerspec *val, t_timer type)
+static timer_node *start_timer(unsigned int interval, TTimerData *td, void *plugin_id)
 {
-	val->it_value.tv_sec = msec / 1000;
-	val->it_value.tv_nsec = (msec % 1000) * 1000000;
+	timer_node *new_node = (timer_node *)malloc(sizeof(timer_node));
+	if (new_node == NULL)
+		return NULL;
 
-	if (type == TIMER_PERIODIC)
+	new_node->td        = td;
+	new_node->plugin_id = plugin_id;
+	new_node->interval  = interval;
+	if (interval > 0)
 	{
-		val->it_interval.tv_sec= msec / 1000;
-		val->it_interval.tv_nsec = (msec % 1000) * 1000000;
+		ts_now(&new_node->next_fire);
+		ts_add_msec(&new_node->next_fire, interval);
 	}
-	else
-	{
-		val->it_interval.tv_sec = 0;
-		val->it_interval.tv_nsec = 0;
-	}
-}
 
-static timer_node * start_timer(unsigned int interval, time_handler handler, t_timer type,
-		void *user_data, void *plugin_id)
-{
-		timer_node * new_node = NULL;
-		struct itimerspec new_value;
+	pthread_mutex_lock(&g_mutex);
+	new_node->next = g_head;
+	g_head = new_node;
+	pthread_cond_signal(&g_cond);
+	pthread_mutex_unlock(&g_mutex);
 
-		new_node = (timer_node *)malloc(sizeof(timer_node));
-
-		if (new_node == NULL) return 0;
-
-		new_node->callback  = handler;
-		new_node->user_data = user_data;
-		new_node->interval  = interval;
-		new_node->type      = type;
-		new_node->plugin_id = plugin_id;
-
-		new_node->fd = timerfd_create(CLOCK_REALTIME, 0);
-
-		if (new_node->fd == -1)
-		{
-				free(new_node);
-				return 0;
-		}
-
-		convert_msec(interval, &new_value, type);
-		timerfd_settime(new_node->fd, 0, &new_value, NULL);
-
-		/*Inserting the timer node into the list*/
-		new_node->next = g_head;
-		g_head = new_node;
-
-		return new_node;
-}
-
-static void stop_timer(timer_node * node)
-{
-	if (node == NULL) return;
-
-	close(node->fd);
-
-	if (node == g_head) {
-		g_head = g_head->next;
-	}
-	else {
-		for (timer_node *tmp = g_head; tmp; tmp = tmp->next) {
-			if (tmp->next == node) {
-				tmp->next = node->next;
-				break;
-			}
-		}
-	}
-	free(node);
+	return new_node;
 }
 
 static void finalize(void *plugin_id)
 {
-	for (timer_node *tmp = g_head; tmp; )
+	int need_join = 0;
+
+	pthread_mutex_lock(&g_mutex);
+	timer_node **pp = &g_head;
+	while (*pp)
 	{
-		timer_node *next = tmp->next;
-		if (tmp->plugin_id == plugin_id)
+		timer_node *cur = *pp;
+		if (cur->plugin_id == plugin_id)
 		{
-			close(tmp->fd);
-			if (g_head == tmp)
-			{
-				g_head = next;
-			}
-			free(tmp);
+			*pp = cur->next;
+			free(cur);
 		}
-		tmp = next;
+		else
+		{
+			pp = &cur->next;
+		}
 	}
 
-	if (g_ref_cnt && --g_ref_cnt == 0)
+	if (g_ref_cnt > 0 && --g_ref_cnt == 0)
 	{
-		pthread_cancel(g_thread_id);
+		g_stop = 1;
+		pthread_cond_signal(&g_cond);
+		need_join = 1;
+	}
+	pthread_mutex_unlock(&g_mutex);
+
+	if (need_join)
 		pthread_join(g_thread_id, NULL);
-	}
 }
 
-static timer_node * _get_timer_from_fd(int fd)
-{
-		for (timer_node *tmp = g_head; tmp; tmp = tmp->next)
-		{
-				if (tmp->fd == fd) return tmp;
-		}
-		return NULL;
-}
-
-static void * _timer_thread(void * data)
-{
-		struct pollfd ufds[MAX_TIMER_COUNT] = {{0}};
-		uint64_t exp;
-
-		while(1)
-		{
-				pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, NULL);
-				pthread_testcancel();
-				pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL);
-
-				int iMaxCount = 0;
-				timer_node *tmp = g_head;
-
-				memset(ufds, 0, sizeof(ufds));
-				for (;  tmp;  tmp = tmp->next, iMaxCount++)
-				{
-						ufds[iMaxCount].fd = tmp->fd;
-						ufds[iMaxCount].events = POLLIN;
-				}
-
-				if (poll(ufds, iMaxCount, 100) <= 0) continue;
-
-				for (int i = 0; i < iMaxCount; i++)
-				{
-						if (ufds[i].revents & POLLIN)
-						{
-								int s = read(ufds[i].fd, &exp, sizeof(exp));
-
-								if (s != sizeof(exp)) continue;
-
-								tmp = _get_timer_from_fd(ufds[i].fd);
-
-								if (tmp && tmp->callback) tmp->callback(tmp, tmp->user_data);
-						}
-				}
-		}
-
-		return NULL;
-}
-
-static void timer_handler(timer_node *timer_id, void *user_data)
-{
-	TSynchroData *sd;
-	TTimerData *td = (TTimerData*) user_data;
-	switch(td->closeStage) {
-		case 0:
-			if (td->enabled) {
-				sd = CreateSynchroData(SYNCHRO_TIMER, 0, td);
-				PSInfo.AdvControl(td->plugin_data->ModuleNumber, ACTL_SYNCHRO, sd, NULL);
-			}
-			break;
-
-		case 1:
-			stop_timer(td->timer_id);
-			td->closeStage++;
-			sd = CreateSynchroData(SYNCHRO_TIMER, 0, td);
-			PSInfo.AdvControl(td->plugin_data->ModuleNumber, ACTL_SYNCHRO, sd, NULL);
-			break;
-
-		case 2:
-			break;
-	}
-}
-
-static int far_Timer (lua_State *L)
+static int far_Timer(lua_State *L)
 {
 	TTimerData *td;
 	int index;
@@ -247,8 +318,8 @@ static int far_Timer (lua_State *L)
 	td->interval = interval;
 	td->plugin_data = GetPluginData(L);
 	td->closeStage = 0;
-	td->enabled = 0;
-	td->interval_changed = 0; //TODO
+	td->enabled = 1;
+	td->interval_changed = 0;
 
 	lua_pushvalue(L, 2);
 	lua_rawseti(L, -3, 1);  //[1] -> function
@@ -256,21 +327,20 @@ static int far_Timer (lua_State *L)
 	lua_pushvalue(L, -1);
 	lua_rawseti(L, -3, 2);  //[2] -> object
 
-	for (index=3; index<=tabSize; index++) {
+	for (index = 3; index <= tabSize; index++) {
 		lua_pushvalue(L, index);
 		lua_rawseti(L, -3, index);  // [3]... -> arguments
 	}
-	lua_pushinteger(L, tabSize-2);
+	lua_pushinteger(L, tabSize - 2);
 	lua_setfield(L, -3, "n");
 
 	lua_pushvalue(L, -2);
 	td->tabRef = luaL_ref(L, LUA_REGISTRYINDEX); // put the table in the registry
 
-	td->timer_id = start_timer(td->interval, timer_handler, TIMER_PERIODIC, td, td->plugin_data);
+	td->timer_id = start_timer(td->interval, td, td->plugin_data);
 	if (td->timer_id) {
 		luaL_getmetatable(L, TYPE_TIMER);
 		lua_setmetatable(L, -2);
-		td->enabled = 1;
 		return 1;
 	}
 	else {
@@ -279,59 +349,98 @@ static int far_Timer (lua_State *L)
 	}
 }
 
-static TTimerData* CheckTimer(lua_State* L, int pos)
+static TTimerData *CheckTimer(lua_State *L, int pos)
 {
 	return (TTimerData*)luaL_checkudata(L, pos, TYPE_TIMER);
 }
 
-static TTimerData* CheckValidTimer(lua_State* L, int pos)
+static TTimerData *CheckValidTimer(lua_State *L, int pos)
 {
-	TTimerData* td = CheckTimer(L, pos);
-	luaL_argcheck(L, td->closeStage == 0, pos, "attempt to access closed timer");
+	TTimerData *td = CheckTimer(L, pos);
+	pthread_mutex_lock(&g_mutex);
+	int closed = (td->closeStage != 0);
+	pthread_mutex_unlock(&g_mutex);
+	luaL_argcheck(L, !closed, pos, "attempt to access closed timer");
 	return td;
 }
 
-static int timer_Close (lua_State *L)
+static int timer_Close(lua_State *L)
 {
-	TTimerData* td = CheckTimer(L, 1);
-	if (td->closeStage == 0)
-		td->closeStage++;
+	TTimerData *td = CheckTimer(L, 1);
+	pthread_mutex_lock(&g_mutex);
+	if (td->closeStage == 0) {
+		td->closeStage = 1;
+		pthread_cond_signal(&g_cond);
+	}
+	pthread_mutex_unlock(&g_mutex);
 	return 0;
 }
 
-static int timer_tostring (lua_State *L)
+static int timer_tostring(lua_State *L)
 {
-	TTimerData* td = CheckTimer(L, 1);
-	if (td->closeStage == 0)
+	TTimerData *td = CheckTimer(L, 1);
+	pthread_mutex_lock(&g_mutex);
+	int closed = (td->closeStage != 0);
+	pthread_mutex_unlock(&g_mutex);
+	if (!closed)
 		lua_pushfstring(L, "%s (%p)", TYPE_TIMER, td);
 	else
 		lua_pushfstring(L, "%s (closed)", TYPE_TIMER);
 	return 1;
 }
 
-static int timer_index (lua_State *L)
+static int timer_index(lua_State *L)
 {
-	TTimerData* td = CheckTimer(L, 1);
-	const char* method = luaL_checkstring(L, 2);
-	if      (!strcmp(method, "Close"))       lua_pushcfunction(L, timer_Close);
-	else if (!strcmp(method, "Enabled"))     lua_pushboolean(L, td->enabled);
-	else if (!strcmp(method, "Interval"))    lua_pushinteger(L, td->interval);
-	else if (!strcmp(method, "OnTimer")) {
-		lua_rawgeti(L, LUA_REGISTRYINDEX, td->tabRef);
-		lua_rawgeti(L, -1, 1);
+	TTimerData *td = CheckTimer(L, 1);
+	const char *method = luaL_checkstring(L, 2);
+
+	if (!strcmp(method, "Close")) {
+		lua_pushcfunction(L, timer_Close);
 	}
-	else if (!strcmp(method, "Closed"))      lua_pushboolean(L, td->closeStage);
-	else                                     luaL_error(L, "attempt to call non-existent method");
+	else if (!strcmp(method, "OnTimer")) {
+		if (td->tabRef != LUA_NOREF) {
+			lua_rawgeti(L, LUA_REGISTRYINDEX, td->tabRef);
+			lua_rawgeti(L, -1, 1);
+		}
+		else {
+			lua_pushnil(L);
+		}
+	}
+	else if (!strcmp(method, "Enabled")) {
+		pthread_mutex_lock(&g_mutex);
+		int enabled = td->enabled;
+		pthread_mutex_unlock(&g_mutex);
+		lua_pushboolean(L, enabled);
+	}
+	else if (!strcmp(method, "Interval")) {
+		pthread_mutex_lock(&g_mutex);
+		unsigned int interval = td->interval;
+		pthread_mutex_unlock(&g_mutex);
+		lua_pushinteger(L, interval);
+	}
+	else if (!strcmp(method, "Closed")) {
+		pthread_mutex_lock(&g_mutex);
+		int closed = td->closeStage;
+		pthread_mutex_unlock(&g_mutex);
+		lua_pushboolean(L, closed);
+	}
+	else {
+		luaL_error(L, "attempt to call non-existent method");
+	}
 	return 1;
 }
 
-static int timer_newindex (lua_State *L)
+static int timer_newindex(lua_State *L)
 {
-	TTimerData* td = CheckValidTimer(L, 1);
-	const char* method = luaL_checkstring(L, 2);
+	TTimerData *td = CheckValidTimer(L, 1);
+	const char *method = luaL_checkstring(L, 2);
+
 	if (!strcmp(method, "Enabled")) {
 		luaL_checkany(L, 3);
-		td->enabled = lua_toboolean(L, 3);
+		int enabled = lua_toboolean(L, 3);
+		pthread_mutex_lock(&g_mutex);
+		td->enabled = enabled;
+		pthread_mutex_unlock(&g_mutex);
 	}
 	else if (!strcmp(method, "OnTimer")) {
 		luaL_checktype(L, 3, LUA_TFUNCTION);
@@ -340,25 +449,31 @@ static int timer_newindex (lua_State *L)
 		lua_rawseti(L, -2, 1);
 	}
 	else if (!strcmp(method, "Interval")) {
-		td->interval = (unsigned int)luaL_checkinteger(L, 3);
-
-		struct itimerspec new_value;
-		convert_msec(td->interval, &new_value, TIMER_PERIODIC);
-
-		timer_node *node = (timer_node*) td->timer_id;
-		timerfd_settime(node->fd, 0, &new_value, NULL);
+		unsigned int interval = (unsigned int)luaL_checkinteger(L, 3);
+		pthread_mutex_lock(&g_mutex);
+		td->interval = interval;
+		timer_node *node = (timer_node *)td->timer_id;
+		if (node) {
+			node->interval = interval;
+			if (interval > 0) {
+				ts_now(&node->next_fire);
+				ts_add_msec(&node->next_fire, interval);
+			}
+			pthread_cond_signal(&g_cond);
+		}
+		pthread_mutex_unlock(&g_mutex);
 	}
-	else
+	else {
 		luaL_error(L, "attempt to call non-existent method");
-
+	}
 	return 0;
 }
 
 static const luaL_Reg timer_methods[] = {
-	{"__gc",             timer_Close},
-	{"__tostring",       timer_tostring},
-	{"__index",          timer_index},
-	{"__newindex",       timer_newindex},
+	{"__gc",       timer_Close},
+	{"__tostring", timer_tostring},
+	{"__index",    timer_index},
+	{"__newindex", timer_newindex},
 	{NULL, NULL},
 };
 
@@ -373,10 +488,8 @@ int luaopen_timer(lua_State *L)
 	if (initialize()) {
 		lua_newuserdata(L, 4);             //+1 create a userdatum whose __gc will be called on destroying the lua_State
 		lua_newtable(L);                   //+2 create a metatable
-#ifndef __MUSL__		                   // TODO: find out why it crashes on Far exit
 		lua_pushcfunction(L, finalize_timer_system); //+3
 		lua_setfield(L, -2, "__gc");       //+2
-#endif
 		lua_setmetatable(L, -2);           //+1
 		lua_pushvalue(L, -1);              //+2
 		lua_rawset(L, LUA_REGISTRYINDEX);  //+0 place it in Lua registry (both as the key and the value)
@@ -384,7 +497,8 @@ int luaopen_timer(lua_State *L)
 		luaL_register(L, NULL, timer_methods);
 		lua_pushcfunction(L, far_Timer);
 	}
-	else
+	else {
 		lua_pushnil(L);
+	}
 	return 1;
 }

@@ -2652,11 +2652,9 @@ static int luaopen_far (lua_State *L)
 	lua_setfield(L, -3, "Colors");  // +++
 	lua_setfield(L, LUA_REGISTRYINDEX, FAR_FLAGSTABLE);
 
-#if !defined(__DragonFly__) && !defined(__ANDROID__) && !defined(__APPLE__)
 	lua_pushcfunction(L, luaopen_timer);
 	lua_call(L, 0, 1);
 	lua_setfield(L, -2, "Timer");
-#endif
 
 	lua_newtable(L);
 	lua_setglobal(L, "export");

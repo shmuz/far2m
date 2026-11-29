@@ -39,6 +39,7 @@ set(SOURCES
   src/lf_slnunico.c
   src/lf_string.c
   src/lf_sysutils.c
+  src/lf_timer.c
   src/lf_usercontrol.c
   src/lf_utf8lib.c
   src/lf_util.c
@@ -51,12 +52,6 @@ set(SOURCES
   src/LPeg/lptree.c
   src/LPeg/lpvm.c
 )
-
-if (NOT (${CMAKE_SYSTEM_NAME} MATCHES "DragonFly" OR
-         ${CMAKE_SYSTEM_NAME} MATCHES "Android" OR
-         ${CMAKE_SYSTEM_NAME} MATCHES "Darwin"))
-  set(SOURCES ${SOURCES} src/lf_timer.c)
-endif()
 
 add_library (${PROJECT_NAME} SHARED ${SOURCES})
 set_property(TARGET ${PROJECT_NAME} PROPERTY C_STANDARD 11)
