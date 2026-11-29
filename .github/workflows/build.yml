@@ -164,7 +164,7 @@ jobs:
               echo "=== ATOS ($offset) ==="
               xcrun atos -o "$macos_dir/Plugins/luafar/luafar.so" -l 0x0 "$offset" || true
               echo "=== DISASM ==="
-              otool -tvV "$macos_dir/Plugins/luafar/luafar.so" | grep -A 45 '_far_GetScreenRect:' || true
+              otool -tvV "$macos_dir/Plugins/luafar/luafar.so" | grep -A 130 '_far_GetScreenRect:' || true
             fi
           fi
           if [ -s "$RUNNER_TEMP/far2m_std.log" ]; then
