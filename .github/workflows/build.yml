@@ -141,6 +141,20 @@ jobs:
 
       - name: Test plugin luamacro
         working-directory: ${{github.workspace}}/_build/install/far2m.app/Contents/MacOS
+        timeout-minutes: 1
         shell: bash
-        run: FAR2M_STD=- ./far2m -u ./profile --tty lm:test -set:Panel.Highlight=false
+        run: |
+          TERM=xterm-256color LANG=C.UTF-8 script -q "$RUNNER_TEMP/far2m_tty.log" \
+            bash -c 'stty cols 120 rows 40; ./far2m -u ./profile --tty lm:test; echo $? > "$RUNNER_TEMP/far2m_rc"'
+          exit "$(cat "$RUNNER_TEMP/far2m_rc" 2>/dev/null || echo 1)"
 
+      - name: Dump far2m TUI screen on failure
+        if: failure()
+        shell: bash
+        run: |
+          python3 -c '
+          import re, sys
+          data = open(sys.argv[1], "rb").read().decode("utf-8", "replace")
+          clean = re.sub(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))", "", data)
+          print(clean[-4000:])
+          ' "$RUNNER_TEMP/far2m_tty.log"
