@@ -536,9 +536,6 @@ function LF.test_PluginsControl()
 end
 
 function LF.test_far_timer()
-  if far.Timer == nil then -- TODO (FreeBSD, DragonFly BSD)
-    return
-  end
   local N = 0
   local timer = far.Timer(50, function(hnd)
       N = N+1
