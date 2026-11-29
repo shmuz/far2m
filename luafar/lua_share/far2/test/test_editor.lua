@@ -312,78 +312,91 @@ local function test_Editor_Sel()
   test_Sel_Editor(args)
 end
 
+-- This test requires that Colorer is either inactive or not loaded
 local function test_multiple_instances()
+  local hColorer = far.FindPlugin("PFM_SYSID", 0xD2F36B62) -- Colorer's SysID
+  if hColorer then far.UnloadPlugin(hColorer) end
+
   local flags = {EF_NONMODAL=1, EF_IMMEDIATERETURN=1, EF_DISABLEHISTORY=1, EF_DELETEONCLOSE=1}
   local N = 10
   local ids = {}
   local MakeText = function(idx) return "This is a string number "..idx end
   local MakeFName = function(idx) return far.InMyTemp("instance-"..idx) end
 
-  -- editor.Editor
-  asrt.eq(1, actl.GetWindowCount())
-  for k=1,N do
-    asrt.eq(editor.Editor(MakeFName(k), nil,nil,nil,nil,nil, flags), F.EEC_MODIFIED)
-    ids[k] = asrt.table(editor.GetInfo()).EditorID
+  local function work() -- xpcall'ed to close all open editors even in case of error
+    -- editor.Editor
+    asrt.eq(1, actl.GetWindowCount())
+    for k=1,N do
+      asrt.eq(editor.Editor(MakeFName(k), nil,nil,nil,nil,nil, flags), F.EEC_MODIFIED)
+      ids[k] = asrt.table(editor.GetInfo()).EditorID
+    end
+    asrt.eq(ids[N] - ids[1], N - 1)
+    asrt.eq(1 + N, actl.GetWindowCount())
+
+    -- editor.SetString
+    for k=1,N do asrt.istrue(editor.SetString(ids[k], 1, MakeText(k))) end
+
+    -- editor.AddColor
+    local colstart, colend, colbase = 2, 5, 1
+    for k=1,N do
+      asrt.istrue(editor.AddColor(ids[k], 1, colstart+k, colend+k, nil, colbase+k))
+    end
+
+    -- GetString, GetColor, DelColor
+    for k=N,1,-1 do
+      local ID = ids[k]
+      -- inspect text
+      local str = asrt.table(editor.GetString(ID, 1))
+      asrt.eq(str.StringText, MakeText(k))
+      -- inspect color
+      asrt.isnil(editor.GetColor(ID, 1, 1))    -- coloritem 1 does not exist
+      local clr = asrt.table(editor.GetColor(ID, 1, 0))
+      asrt.eq(clr.StartPos, colstart+k)
+      asrt.eq(clr.EndPos, colend+k)
+      local Color = asrt.table(clr.Color)
+      asrt.eq(16*Color.BackgroundColor + Color.ForegroundColor, colbase+k)
+      asrt.eq(Color.Flags, F.FCF_FG_INDEX + F.FCF_BG_INDEX)
+      asrt.istrue(editor.DelColor(ID, 1))
+      asrt.isnil(editor.GetColor(ID, 1, 0))    -- coloritem 0 was deleted
+    end
+
+    -- editor.Select
+    local selstart, selwidth = 2, 3
+    for k=1,N do asrt.istrue(editor.Select(ids[k], "BTYPE_STREAM", 1, selstart + k, selwidth, 1)) end
+
+    -- GetFileName, GetInfo, GetSelection
+    for k=1,N do
+      local ID = ids[k]
+      -- editor.GetFileName
+      asrt.eq(editor.GetFileName(ID), MakeFName(k))
+      -- editor.GetInfo
+      local info = asrt.table(editor.GetInfo(ID))
+      asrt.eq(info.EditorID, ID)
+      asrt.eq(info.BlockType, F.BTYPE_STREAM)
+      asrt.eq(info.BlockStartLine, 1)
+      asrt.eq(info.FileName, MakeFName(k))
+      -- editor.GetSelection
+      local sel = asrt.table(editor.GetSelection(ID))
+      asrt.eq(sel.BlockType, F.BTYPE_STREAM)
+      asrt.eq(sel.StartLine, 1)
+      asrt.eq(sel.StartPos, selstart + k)
+      asrt.eq(sel.EndLine, 1)
+      asrt.eq(sel.EndPos, selstart + k + selwidth - 1)
+    end
   end
-  asrt.eq(ids[N] - ids[1], N - 1)
-  asrt.eq(1 + N, actl.GetWindowCount())
 
-  -- editor.SetString
-  for k=1,N do asrt.istrue(editor.SetString(ids[k], 1, MakeText(k))) end
-
-  -- editor.AddColor
-  local colstart, colend, colbase = 2, 5, 1
-  for k=1,N do
-    asrt.istrue(editor.AddColor(ids[k], 1, colstart+k, colend+k, nil, colbase+k))
-  end
-
-  -- GetString, GetColor, DelColor
-  for k=N,1,-1 do
-    local ID = ids[k]
-    -- inspect text
-    local str = asrt.table(editor.GetString(ID, 1))
-    asrt.eq(str.StringText, MakeText(k))
-    -- inspect color
-    asrt.isnil(editor.GetColor(ID, 1, 1))    -- coloritem 1 does not exist
-    local clr = asrt.table(editor.GetColor(ID, 1, 0))
-    asrt.eq(clr.StartPos, colstart+k)
-    asrt.eq(clr.EndPos, colend+k)
-    local Color = asrt.table(clr.Color)
-    asrt.eq(16*Color.BackgroundColor + Color.ForegroundColor, colbase+k)
-    asrt.eq(Color.Flags, F.FCF_FG_INDEX + F.FCF_BG_INDEX)
-    asrt.istrue(editor.DelColor(ID, 1))
-    asrt.isnil(editor.GetColor(ID, 1, 0))    -- coloritem 0 was deleted
-  end
-
-  -- editor.Select
-  local selstart, selwidth = 2, 3
-  for k=1,N do asrt.istrue(editor.Select(ids[k], "BTYPE_STREAM", 1, selstart + k, selwidth, 1)) end
-
-  -- GetFileName, GetInfo, GetSelection
-  for k=1,N do
-    local ID = ids[k]
-    -- editor.GetFileName
-    asrt.eq(editor.GetFileName(ID), MakeFName(k))
-    -- editor.GetInfo
-    local info = asrt.table(editor.GetInfo(ID))
-    asrt.eq(info.EditorID, ID)
-    asrt.eq(info.BlockType, F.BTYPE_STREAM)
-    asrt.eq(info.BlockStartLine, 1)
-    asrt.eq(info.FileName, MakeFName(k))
-    -- editor.GetSelection
-    local sel = asrt.table(editor.GetSelection(ID))
-    asrt.eq(sel.BlockType, F.BTYPE_STREAM)
-    asrt.eq(sel.StartLine, 1)
-    asrt.eq(sel.StartPos, selstart + k)
-    asrt.eq(sel.EndLine, 1)
-    asrt.eq(sel.EndPos, selstart + k + selwidth - 1)
-  end
+  local ok, msg = xpcall(work, debug.traceback)
 
   -- editor.Quit
-  for k = N, 1, -1 do
-    asrt.istrue(editor.Quit(ids[k]))
-    asrt.eq(k, actl.GetWindowCount())
+  for k = #ids, 1, -1 do
+    local res = editor.Quit(ids[k])
+    if ok then
+      asrt.istrue(res)
+      asrt.eq(k, actl.GetWindowCount())
+    end
   end
+
+  if not ok then error(msg) end
   asrt.istrue(Area.Shell)
 end
 

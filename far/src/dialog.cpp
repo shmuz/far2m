@@ -1748,7 +1748,7 @@ void Dialog::ShowDialog(int ID)
 							(CurItem.Type == DI_SINGLEBOX) ? SINGLE_BOX : DOUBLE_BOX);
 				}
 
-				if (!CurItem.strData.IsEmpty() && IsDrawTitle) {
+				if (!CurItem.strData.IsEmpty() && IsDrawTitle && CW > 2) {
 					// ! Пусть диалог сам заботится о ширине собственного заголовка.
 					strStr = CurItem.strData;
 					TruncStrFromEnd(strStr, CW - 2);	// 5 ???

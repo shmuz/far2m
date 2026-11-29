@@ -79,18 +79,13 @@ jobs:
         run: |
           cmake --build _build --config $BUILD_TYPE
 
-  #   - name: Test plugin luamacro
-  #     working-directory: ${{github.workspace}}/_build/install
-  #     shell: bash
-  #     run: FAR2M_STD=- ./far2m -u ./profile --tty lm:test -set:Panel.Highlight=false
-
       - name: Test plugin luamacro
         working-directory: ${{github.workspace}}/_build/install
         shell: bash
         run: |
           TERM=xterm-256color LANG=C.UTF-8 \
             timeout -k 5 30s \
-            script -qefc "stty cols 120 rows 40; ./far2m -u ./profile --tty lm:test -set:Panel.Highlight=false" "$RUNNER_TEMP/far2m_tty.log"
+            script -qefc "stty cols 120 rows 40; ./far2m -u ./profile --tty lm:test" "$RUNNER_TEMP/far2m_tty.log"
 
       - name: Dump far2m TUI screen on failure
         if: failure()
