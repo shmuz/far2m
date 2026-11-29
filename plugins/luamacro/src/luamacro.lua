@@ -412,7 +412,8 @@ local function Open_CommandLine (strCmdLine)
         if not OK then Quit(1) end
         if not (R.test_all and R.SetMacroKeys) then Quit(2) end
         R.SetMacroKeys("CtrlShiftF12")
-        OK = pcall(R.test_all)
+        OK, R = xpcall(R.test_all, debug.traceback)
+        if not OK then io.stderr:write(tostring(R), "\n") end
         Quit(OK and 0 or 3)
       ]], 0, "CtrlShiftF12")
     elseif cmd == "browser" then

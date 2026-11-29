@@ -144,7 +144,8 @@ jobs:
         timeout-minutes: 1
         shell: bash
         run: |
-          TERM=xterm-256color LANG=C.UTF-8 script -q "$RUNNER_TEMP/far2m_tty.log" \
+          FAR2M_STD="$RUNNER_TEMP/far2m_std.log" TERM=xterm-256color LANG=C.UTF-8 \
+            script -q "$RUNNER_TEMP/far2m_tty.log" \
             bash -c 'stty cols 120 rows 40; ./far2m -u ./profile --tty lm:test; echo $? > "$RUNNER_TEMP/far2m_rc"'
           exit "$(cat "$RUNNER_TEMP/far2m_rc" 2>/dev/null || echo 1)"
 
@@ -152,6 +153,11 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          if [ -s "$RUNNER_TEMP/far2m_std.log" ]; then
+            echo "=== FAR2M_STD ==="
+            cat "$RUNNER_TEMP/far2m_std.log"
+          fi
+          echo "=== TUI SCREEN ==="
           python3 -c '
           import re, sys
           data = open(sys.argv[1], "rb").read().decode("utf-8", "replace")
