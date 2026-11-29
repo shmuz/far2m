@@ -144,6 +144,7 @@ jobs:
         timeout-minutes: 1
         shell: bash
         run: |
+          rm -f ./profile/.config/crash.log "$RUNNER_TEMP/far2m_std.log" "$RUNNER_TEMP/far2m_rc"
           FAR2M_STD="$RUNNER_TEMP/far2m_std.log" TERM=xterm-256color LANG=C.UTF-8 \
             script -q "$RUNNER_TEMP/far2m_tty.log" \
             bash -c 'stty cols 120 rows 40; ./far2m -u ./profile --tty lm:test; echo $? > "$RUNNER_TEMP/far2m_rc"'
@@ -153,6 +154,11 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          crash_log="${{github.workspace}}/_build/install/far2m.app/Contents/MacOS/profile/.config/crash.log"
+          if [ -s "$crash_log" ]; then
+            echo "=== CRASH.LOG ==="
+            cat "$crash_log"
+          fi
           if [ -s "$RUNNER_TEMP/far2m_std.log" ]; then
             echo "=== FAR2M_STD ==="
             cat "$RUNNER_TEMP/far2m_std.log"
