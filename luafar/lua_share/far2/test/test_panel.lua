@@ -84,7 +84,7 @@ local function test_Panel_SetPath()
   --test
   local pdir = "/home"
   local adir = "/usr/bin"
-  local afile = "ldd"
+  local afile = "env"
   local termux_root = win.GetEnv("TERMUX__ROOTFS_DIR") -- Termux (Android)
   if termux_root then
     pdir = win.JoinPath(termux_root, pdir)
