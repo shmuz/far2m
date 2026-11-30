@@ -536,16 +536,177 @@ function LF.test_PluginsControl()
 end
 
 function LF.test_far_timer()
-  local N = 0
-  local timer = far.Timer(50, function(hnd)
-      N = N+1
-      if N==3 then hnd:Close() end
-    end)
-  while not timer.Closed do
-    win.Sleep(5) -- prevents "saturation" and hanging of Far
-    Keys("foobar")
+  local active = {}
+  local function make_timer(...)
+    local t = far.Timer(...)
+    if t then active[#active + 1] = t end
+    return t
   end
-  asrt.eq (N, 3)
+
+  local function wait_until(pred, max_iters)
+    for _ = 1, (max_iters or 600) do
+      if pred() then return true end
+      win.Sleep(5) -- prevents "saturation" and hanging of Far
+      Keys("foobar")
+    end
+    return pred()
+  end
+
+  local function pump(iters)
+    for _ = 1, iters do
+      win.Sleep(5)
+      Keys("foobar")
+    end
+  end
+
+  local ok, err = pcall(function()
+    -- 1. Argument validation
+    asrt.isfalse((pcall(far.Timer, "bad", function() end)))
+    asrt.isfalse((pcall(far.Timer, 20, "not a function")))
+
+    -- 2. Basic firing, extra arguments (including nil holes), getters, tostring,
+    --    Close() idempotency, final synchro cleanup, and closed-timer errors
+    do
+      local n, seen_hnd, a1, a2, a3 = 0
+      local t
+      local function cb(hnd, x, y, z)
+        n = n + 1
+        seen_hnd, a1, a2, a3 = hnd, x, y, z
+        if n == 3 then hnd:Close() end
+      end
+
+      t = make_timer(25, cb, "hello", nil, 42)
+      asrt.eq(type(t), "userdata")
+      asrt.eq(t.Interval, 25)
+      asrt.istrue(t.Enabled)
+      asrt.isfalse(t.Closed)
+      asrt.eq(t.OnTimer, cb)
+      asrt.isfalse(tostring(t):find("closed", 1, true) ~= nil)
+
+      -- Invalid property access on open timer
+      asrt.isfalse((pcall(function() return t.NoSuchProp end)))
+      asrt.isfalse((pcall(function() t.NoSuchProp = 1 end)))
+
+      asrt.istrue(wait_until(function() return t.Closed end))
+      asrt.eq(n, 3)
+      asrt.eq(seen_hnd, t)
+      asrt.eq(a1, "hello")
+      asrt.eq(a2, nil)
+      asrt.eq(a3, 42)
+      asrt.istrue(tostring(t):find("closed", 1, true) ~= nil)
+
+      -- Close() must be idempotent, and final close synchro must unref tabRef (OnTimer -> nil)
+      t:Close()
+      asrt.istrue(wait_until(function() return t.OnTimer == nil end))
+
+      -- Mutating a closed timer must error
+      asrt.isfalse((pcall(function() t.Enabled = true end)))
+      asrt.isfalse((pcall(function() t.Interval = 50 end)))
+      asrt.isfalse((pcall(function() t.OnTimer = cb end)))
+    end
+
+    -- 3. Enabled pause/resume and dynamic OnTimer replacement
+    do
+      local n1, n2 = 0, 0
+      local function cb2(hnd)
+        n2 = n2 + 1
+        if n2 == 2 then hnd:Close() end
+      end
+      local function cb1(hnd)
+        n1 = n1 + 1
+        hnd.Enabled = false
+        hnd.OnTimer = cb2
+      end
+
+      local t = make_timer(35, cb1)
+      asrt.istrue(wait_until(function() return n1 == 1 end))
+      asrt.isfalse(t.Enabled)
+      asrt.eq(t.OnTimer, cb2)
+
+      -- While disabled, neither callback should fire
+      pump(25)
+      asrt.eq(n1, 1)
+      asrt.eq(n2, 0)
+
+      -- Re-enable and verify replacement callback runs
+      t.Enabled = true
+      asrt.istrue(t.Enabled)
+      asrt.istrue(wait_until(function() return t.OnTimer == nil end))
+      asrt.eq(n1, 1)
+      asrt.eq(n2, 2)
+    end
+
+    -- 4. Interval == 0 (disarmed) and condvar wakeup on Interval shrink / Close
+    do
+      local n = 0
+      local t = make_timer(0, function() n = n + 1 end)
+      asrt.eq(t.Interval, 0)
+      pump(15)
+      asrt.eq(n, 0)
+
+      -- Set a huge interval, then shrink it; without condvar signal this would stall 60s
+      t.Interval = 60000
+      asrt.eq(t.Interval, 60000)
+      t.Interval = 20
+      asrt.eq(t.Interval, 20)
+      asrt.istrue(wait_until(function() return n >= 2 end))
+
+      -- Closing a long-interval timer must wake the timer thread and clean up promptly
+      t.Interval = 60000
+      t:Close()
+      asrt.istrue(wait_until(function() return t.OnTimer == nil end))
+    end
+
+    -- 5. Multiple concurrent timers (tests list traversal and non-head unlinking)
+    do
+      local c1, c2, c3 = 0, 0, 0
+      local t1 = make_timer(20, function(h) c1 = c1 + 1; if c1 == 2 then h:Close() end end)
+      local t2 = make_timer(25, function(h) c2 = c2 + 1; if c2 == 1 then h:Close() end end)
+      local t3 = make_timer(30, function(h) c3 = c3 + 1; if c3 == 2 then h:Close() end end)
+
+      asrt.istrue(wait_until(function()
+        return t1.OnTimer == nil and t2.OnTimer == nil and t3.OnTimer == nil
+      end))
+      asrt.eq(c1, 2)
+      asrt.eq(c2, 1)
+      asrt.eq(c3, 2)
+    end
+
+    -- 6. Rapid create/close burst (stress-tests tick-vs-close race and single luaL_unref)
+    do
+      local burst = {}
+      for i = 1, 20 do
+        burst[i] = make_timer(5, function() end)
+      end
+      for i = 1, 10 do
+        burst[i]:Close()
+        burst[i]:Close()
+      end
+      pump(6)
+      for i = 11, 20 do
+        burst[i]:Close()
+      end
+      asrt.istrue(wait_until(function()
+        for i = 1, 20 do
+          if burst[i].OnTimer ~= nil then return false end
+        end
+        return true
+      end))
+    end
+  end)
+
+  -- Ensure no leaked timers remain active if an assertion fails
+  for _, t in ipairs(active) do
+    if not t.Closed then t:Close() end
+  end
+  wait_until(function()
+    for _, t in ipairs(active) do
+      if t.OnTimer ~= nil then return false end
+    end
+    return true
+  end, 200)
+
+  if not ok then error(err, 0) end
 end
 
 function LF.test_win_functions()
