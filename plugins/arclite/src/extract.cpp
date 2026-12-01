@@ -167,6 +167,7 @@ public:
 	}
 	void reset_cache_stats()
 	{
+		CriticalSectionLock lock(GetSync());
 		cache_stored = 0;
 		cache_written = 0;
 	}
@@ -816,7 +817,7 @@ public:
 		}
 
 		if (_buffer) {
-			munmap(_buffer, buffer_size);
+			munmap(_buffer, buffer_size * 2);
 		}
 
 		if (file.is_open()) {
