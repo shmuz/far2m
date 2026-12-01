@@ -361,6 +361,8 @@ private:
 	std::atomic<bool> worker_started { false };
 	std::atomic<bool> finalize_called { false };
 	std::atomic<bool> worker_has_unfinished_work { false };
+	std::atomic<bool> worker_failed { false };
+	Error worker_error;
 
 	size_t get_max_cache_size() const
 	{
@@ -644,17 +646,36 @@ private:
 			}
 		}
 
+		} catch (const Error& e) {
+			{
+				std::lock_guard<std::mutex> lock(io_mutex);
+				worker_error = e;
+				worker_failed.store(true, std::memory_order_release);
+				stop_worker_flag.store(true);
+				worker_has_unfinished_work.store(false);
+			}
+			worker_cv.notify_all();
 		} catch (const std::exception& e) {
 			//fprintf(stderr, "FWC: WorkerThread catch1 [TID: %lu]\n", static_cast<unsigned long>(pthread_self()));
-			stop_worker_flag.store(true);
-			worker_has_unfinished_work.store(false);
-			worker_cv.notify_one();
+			{
+				std::lock_guard<std::mutex> lock(io_mutex);
+				worker_error.code = E_FAIL;
+				worker_failed.store(true, std::memory_order_release);
+				stop_worker_flag.store(true);
+				worker_has_unfinished_work.store(false);
+			}
+			worker_cv.notify_all();
 		} catch (...) {
 		//error_state = true;
 			//fprintf(stderr, "FWC: WorkerThread catch2 [TID: %lu]\n", static_cast<unsigned long>(pthread_self()));
-			stop_worker_flag.store(true);
-			worker_has_unfinished_work.store(false);
-			worker_cv.notify_one();
+			{
+				std::lock_guard<std::mutex> lock(io_mutex);
+				worker_error.code = E_FAIL;
+				worker_failed.store(true, std::memory_order_release);
+				stop_worker_flag.store(true);
+				worker_has_unfinished_work.store(false);
+			}
+			worker_cv.notify_all();
 		}
 		//fprintf(stderr, "FWC: WorkerThread Stopped [TID: %lu]\n", static_cast<unsigned long>(pthread_self()));
 
@@ -682,12 +703,14 @@ private:
 			}
 			if (stop_worker_flag.load()) {
 				//fprintf(stderr, "FWC: write() - Worker stopped unexpectedly before send [TID: %lu]\n", static_cast<unsigned long>(pthread_self()));
-				throw E_ABORT;
-				return;
+				if (worker_error.code != S_OK)
+					throw worker_error;
+				FAIL(E_ABORT);
 			}
 
 			worker_data_ready = true;
 			worker_data_processed = false;
+			worker_has_unfinished_work.store(true, std::memory_order_release);
 			wbi = cbi;
 
 			if (bDouble_buffering) {
@@ -712,7 +735,9 @@ private:
 			});
 			if (stop_worker_flag.load()) {
 				//fprintf(stderr, "FWC: write() - Worker stopped while waiting for completion [TID: %lu]\n", static_cast<unsigned long>(pthread_self()));
-				throw E_ABORT;
+				if (worker_error.code != S_OK)
+					throw worker_error;
+				FAIL(E_ABORT);
 			} else {
 				//fprintf(stderr, "FWC: write() [TID: %lu] - Flush completed by worker\n", static_cast<unsigned long>(pthread_self()));
 			}
@@ -724,6 +749,13 @@ private:
 		//fprintf(stderr, "FWC: store() [TID: %lu], size=%zu, buffer_pos=%zu\n", static_cast<unsigned long>(pthread_self()), size, buffer_pos);
 		assert(!cache_records[cbi].empty());
 		assert(size <= buffer_size);
+
+		if (worker_failed.load(std::memory_order_acquire)) {
+			std::lock_guard<std::mutex> lock(io_mutex);
+			if (worker_error.code != S_OK)
+				throw worker_error;
+			FAIL(E_ABORT);
+		}
 
 		if (buffer_pos + size > buffer_size) {
 			write();
@@ -765,7 +797,10 @@ public:
 		if (worker_started.load()) {
 			if (!stop_worker_flag.load()) {
 				//fprintf(stderr, "FWC:: Destructor - finalize not called or incomplete, stopping worker [TID: %lu]\n", pthread_self());
-				stop_worker_flag.store(true);
+				{
+					std::lock_guard<std::mutex> lock(io_mutex);
+					stop_worker_flag.store(true);
+				}
 				worker_cv.notify_all();
 			}
 
@@ -830,7 +865,10 @@ public:
 
 		if (worker_started.load()) {
 			//fprintf(stderr, "FWC::finalize() - Worker was started, stopping it. [TID: %lu]\n", pthread_self());
-			stop_worker_flag.store(true);
+			{
+				std::lock_guard<std::mutex> lock(io_mutex);
+				stop_worker_flag.store(true);
+			}
 			worker_cv.notify_all();
 
 			//fprintf(stderr, "FWC::finalize() - Waiting for worker thread to join... [TID: %lu]\n", pthread_self());
@@ -844,6 +882,16 @@ public:
 			} else {
 				//fprintf(stderr, "FWC::finalize() - Worker thread was not joinable. [TID: %lu]\n", pthread_self());
 			}
+		}
+
+		if (worker_failed.load(std::memory_order_acquire)) {
+			if (file.is_open()) {
+				file.close();
+				File::delete_file_nt(current_rec.file_path);
+			}
+			if (worker_error.code != S_OK)
+				throw worker_error;
+			FAIL(E_ABORT);
 		}
 
 		wbi = cbi;
@@ -1267,7 +1315,7 @@ private:
 
 public:
 	PrepareExtract(const FileIndexRange &index_range, const std::wstring &parent_dir, Archive<UseVirtualDestructor> &archive,
-			std::list<UInt32> &indices, HardlinkIndexMap &hlmap, PendingHardlinks &phl, PendingSymlinks &psl, PendingSPFiles &psf, 
+			std::list<UInt32> &indices, HardlinkIndexMap &hlmap, PendingHardlinks &phl, PendingSymlinks &psl, PendingSPFiles &psf,
 			Far::FileFilter *filter, bool &ignore_errors, ErrorLog &error_log)
 		: ProgressMonitor(Far::get_msg(MSG_PROGRESS_CREATE_DIRS), false),
 		  archive(archive),
@@ -1616,8 +1664,8 @@ public:
 	}
 };
 
-static void create_hardlink_copy(const std::string &src_path, 
-										 const std::string &dst_path, 
+static void create_hardlink_copy(const std::string &src_path,
+										 const std::string &dst_path,
 										 off_t total_size,
 										 std::shared_ptr<CreateHardlinksProgress> progress)
 {
@@ -1663,7 +1711,7 @@ static void create_hardlink_copy(const std::string &src_path,
 		if (total_size > 1024 * 1024) {
 			if (total_copied % (512 * 1024) == 0 || total_copied == total_size) {
 				unsigned percent = calc_percent(total_copied, total_size);
-				std::wstring progress_text = original_filename + 
+				std::wstring progress_text = original_filename +
 											L" (" + int_to_str(percent) + L"%)";
 				progress->update_current_file(progress_text);
 			}
@@ -1691,7 +1739,7 @@ static void create_hardlink_copy(const std::string &src_path,
 	}
 
 	if (sdc_chmod(dst_path.c_str(), st.st_mode & 07777) != 0) {
-		fprintf(stderr, "Warning: failed to set permissions for %s: %s\n", 
+		fprintf(stderr, "Warning: failed to set permissions for %s: %s\n",
 			dst_path.c_str(), strerror(errno));
 	}
 }
@@ -1765,7 +1813,7 @@ void create_hardlinks(
 
 					OverwriteOptions ov_options;
 					if (!overwrite_dialog(dst_path, src_ov_info, dst_ov_info, odkExtract, ov_options))
-						throw E_ABORT;
+						FAIL(E_ABORT);
 
 					overwrite = ov_options.action;
 					if (ov_options.all)
@@ -1834,7 +1882,7 @@ void create_hardlinks(
 
 					OverwriteOptions ov_options;
 					if (!overwrite_dialog(link_path, src_ov_info, dst_ov_info, odkExtract, ov_options))
-						throw E_ABORT;
+						FAIL(E_ABORT);
 
 					overwrite = ov_options.action;
 					if (ov_options.all)
@@ -1929,7 +1977,7 @@ void create_hardlinks(
 
 					OverwriteOptions ov_options;
 					if (!overwrite_dialog(dev_path, src_ov_info, dst_ov_info, odkExtract, ov_options))
-						throw E_ABORT;
+						FAIL(E_ABORT);
 
 					overwrite = ov_options.action;
 					if (ov_options.all)
@@ -2033,12 +2081,12 @@ void Archive<UseVirtualDestructor>::extract(UInt32 src_dir_index, const std::vec
 	}
 
 	const auto progress = std::make_shared<ExtractProgress>(arc_path, bDoubleBuffering);
-	const auto cache = std::make_shared<FileWriteCache<UseVirtualDestructor>>(this->shared_from_this(), ignore_errors, 
+	const auto cache = std::make_shared<FileWriteCache<UseVirtualDestructor>>(this->shared_from_this(), ignore_errors,
 							options, error_log, progress, bDoubleBuffering);
 	const auto skipped_indices = extracted_indices ? std::make_shared<std::set<UInt32>>() : nullptr;
 
 	ComObject<IArchiveExtractCallback<UseVirtualDestructor>> extractor(new ArchiveExtractor<UseVirtualDestructor>(src_dir_index, options.dst_dir,
-			this->shared_from_this(), hlmap, overwrite_action, ignore_errors, 
+			this->shared_from_this(), hlmap, overwrite_action, ignore_errors,
 			error_log, cache, progress,
 			skipped_indices));
 
