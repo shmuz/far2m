@@ -363,6 +363,7 @@ private:
 	UInt64 total_bytes;
 	UInt64 completed_files;
 	UInt64 completed_bytes;
+	std::atomic<bool> aborted{false};
 
 	void do_update_ui() override
 	{
@@ -375,6 +376,19 @@ private:
 		percent_done = calc_percent(completed_bytes, total_bytes);
 	}
 
+	void update_progress()
+	{
+		if (aborted.load(std::memory_order_acquire))
+			FAIL(E_ABORT);
+		try {
+			update_ui();
+		} catch (const Error &e) {
+			if (e.code == E_ABORT)
+				aborted.store(true, std::memory_order_release);
+			throw;
+		}
+	}
+
 public:
 	SimpleRelExtractor(std::shared_ptr<Archive<UseVirtualDestructor>> archive, UInt32 e_index,
 						ISequentialOutStream<UseVirtualDestructor> *stream = nullptr, size_t sizetotal = 0xFFFFFFFFFFFFFFFF)
@@ -382,8 +396,13 @@ public:
 	archive(archive),
 	e_index(e_index),
 	mem_stream(stream),
-	total_bytes(sizetotal)
+	total_files(0),
+	total_bytes(sizetotal),
+	completed_files(0),
+	completed_bytes(0)
 	{}
+
+	bool is_aborted() const { return aborted.load(std::memory_order_acquire); }
 
 	UNKNOWN_IMPL_BEGIN
 	UNKNOWN_IMPL_ITF(IProgress)
@@ -396,7 +415,7 @@ public:
 		CriticalSectionLock lock(GetSync());
 		COM_ERROR_HANDLER_BEGIN
 		total_bytes = total;
-		update_ui();
+		update_progress();
 		return S_OK;
 		COM_ERROR_HANDLER_END
 	}
@@ -407,7 +426,7 @@ public:
 		COM_ERROR_HANDLER_BEGIN
 		if (completeValue)
 			completed_bytes = *completeValue;
-		update_ui();
+		update_progress();
 		return S_OK;
 		COM_ERROR_HANDLER_END
 	}
@@ -1468,7 +1487,9 @@ void Archive<UseVirtualDestructor>::open(const OpenOptions &options, Archives<Us
 
 	ArchiveOpenStream<UseVirtualDestructor> *stream_impl = nullptr;
 	ComObject<IInStream<UseVirtualDestructor>> stream;
+	ComObject<ISequentialOutStream<UseVirtualDestructor>> ex_out_stream;
 	FindData arc_info{};
+	bool from_ex_stream = false;
 
 	if (parent_idx == (size_t)-1) {
 		fprintf(stderr,"Opening root archive from file path %ls\n", options.arc_path.c_str());
@@ -1522,6 +1543,10 @@ void Archive<UseVirtualDestructor>::open(const OpenOptions &options, Archives<Us
 		bool bInArcStream = archives[parent_idx]->get_stream(entry_index, stream.ref());
 
 		if (!bInArcStream) {
+			if (!options.open_ex) {
+				fprintf(stderr, "Direct stream unavailable and open_ex is false - STOPPING\n");
+				return;
+			}
 			fprintf(stderr, "Failed to get direct stream, falling back to extraction method\n");
 
 			UInt32 indices[2] = { entry_index, 0 };
@@ -1545,7 +1570,8 @@ void Archive<UseVirtualDestructor>::open(const OpenOptions &options, Archives<Us
 						(size_t)g_options.max_arc_cache_size, fsize));
 
 			//ComObject<DataRelayStream<UseVirtualDestructor>> mem_stream(new DataRelayStream<UseVirtualDestructor>(4, 8, fsize));
-			ComObject<IArchiveExtractCallback<UseVirtualDestructor>> extractor(new SimpleRelExtractor<UseVirtualDestructor>(archives[parent_idx], entry_index, mem_stream, fsize));
+			auto *extractor_impl = new SimpleRelExtractor<UseVirtualDestructor>(archives[parent_idx], entry_index, mem_stream, fsize);
+			ComObject<IArchiveExtractCallback<UseVirtualDestructor>> extractor(extractor_impl);
 
 			const auto archive = std::make_shared<Archive<UseVirtualDestructor>>();
 			if (options.open_password_len && *options.open_password_len == -'A')
@@ -1641,6 +1667,9 @@ void Archive<UseVirtualDestructor>::open(const OpenOptions &options, Archives<Us
 				open_thread.join();
 				extract_thread.join();
 
+				if (extractor_impl->is_aborted())
+					FAIL(E_ABORT);
+
 				HRESULT res = errc2;
 				if (res == HRESULT_FROM_WIN32(ERROR_INVALID_DATA))	  // unfriendly eDecode
 					res = S_FALSE;
@@ -1682,8 +1711,12 @@ void Archive<UseVirtualDestructor>::open(const OpenOptions &options, Archives<Us
 					std::this_thread::sleep_for(std::chrono::milliseconds(10));
 				}
 				extract_thread.join();
+				if (extractor_impl->is_aborted())
+					FAIL(E_ABORT);
 				HRESULT res = errc1;
 				COM_ERROR_CHECK(res);
+				ex_out_stream = mem_stream;
+				from_ex_stream = true;
 			}
 		}
 	}
@@ -1790,6 +1823,10 @@ void Archive<UseVirtualDestructor>::open(const OpenOptions &options, Archives<Us
 			if (parent_idx != (size_t)-1) {
 				archives[parent_idx]->m_chain_file_index = entry_index;
 				archive->parent = archives[parent_idx];
+				if (from_ex_stream) {
+					archive->ex_stream = stream;
+					archive->ex_out_stream = ex_out_stream;
+				}
 //				FindData ef = archives[parent_idx]->get_file_info(entry_index);
 //				archive->arc_path = extract_file_name(ef.cFileName);
 				archive->arc_path = options.arc_path;

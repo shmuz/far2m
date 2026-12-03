@@ -1622,9 +1622,10 @@ static HANDLE analyse_open(const AnalyseInfo *info, bool from_analyse)
 	OpenOptions options;
 	options.arc_path = info->FileName;
 	bool pgdn = (info->OpMode & OPM_PGDN) != 0;
+	bool commands = (info->OpMode & OPM_COMMANDS) != 0;
 
 	options.arc_types = ArcAPI::formats().get_arc_types();
-	options.open_ex = !pgdn;
+	options.open_ex = !pgdn && !commands;
 	options.nochain = pgdn;
 
 	if (g_detect_next_time == triUndef) {
