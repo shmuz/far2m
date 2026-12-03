@@ -17,13 +17,10 @@ local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 -- LuaFAR replaces the string metatable with unicode.utf8).
 function M.base64_encode(data)
   local out = {}
-  local n = #data
   local byte, sub = string.byte, string.sub
   local floor = math.floor
-  for i = 1, n, 3 do
-    local a = byte(data, i)
-    local b = byte(data, i + 1)
-    local c = byte(data, i + 2)
+  for i = 1, #data, 3 do
+    local a, b, c = byte(data, i, i + 2)
     local v = a * 0x10000 + (b or 0) * 0x100 + (c or 0)
     local i1 = floor(v / 0x40000) % 64 + 1
     local i2 = floor(v / 0x1000) % 64 + 1
