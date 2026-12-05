@@ -291,6 +291,7 @@ public:
 	void InitCurDir(const wchar_t *CurDir);
 	virtual void CloseFile() {}
 	virtual void UpdateViewPanel() {}
+	virtual void UpdateViewPanelIfChanged() {}
 	virtual void CompareDir() {}
 	virtual void MoveToMouse(MOUSE_EVENT_RECORD *MouseEvent) {}
 	virtual void ClearSelection() {}

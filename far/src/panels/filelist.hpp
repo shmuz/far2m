@@ -324,6 +324,7 @@ public:
 	void ProcessHostFile();
 	bool GetPluginInfo(PluginInfo *PInfo);
 	void UpdateViewPanel() override;
+	void UpdateViewPanelIfChanged() override;
 	void CompareDir() override;
 	void ClearSelection() override;
 	void SaveSelection() override;

@@ -998,7 +998,6 @@ public:
 
 int FileList::ProcessKey(FarKey Key)
 {
-	LastCurFile = -1;
 	FileListItem *CurPtr = nullptr;
 	int N;
 	int CmdLength = CtrlObject->CmdLine->GetLength();
@@ -3557,14 +3556,23 @@ long FileList::SelectFiles(int Mode, const wchar_t *Mask)
 	return workCount;
 }
 
+void FileList::UpdateViewPanelIfChanged()
+{
+	CorrectPosition();
+	if (LastCurFile != CurFile)
+		UpdateViewPanel();
+}
+
 void FileList::UpdateViewPanel()
 {
+	CorrectPosition();
+	LastCurFile = CurFile;
 	Panel *AnotherPanel = CtrlObject->Cp()->GetAnotherPanel(this);
 
 	if (FileCount > 0 && AnotherPanel->IsVisible() && AnotherPanel->GetType() == QVIEW_PANEL
 			&& SetCurPath()) {
 		QuickView *ViewPanel = (QuickView *)AnotherPanel;
-		assert(CurFile < FileCount);
+		assert(CurFile >= 0 && CurFile < FileCount);
 		FileListItem *CurPtr = ListData[CurFile];
 
 		if (PanelMode != PLUGIN_PANEL || CtrlObject->Plugins.UseFarCommand(hPlugin, PLUGIN_FARGETFILE)) {
