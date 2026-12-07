@@ -137,7 +137,8 @@ static int su_FileWrite (lua_State *L)
 				return SysErrorReturn(L);
 		}
 	}
-	return 0;
+	lua_pushboolean(L, 1);
+	return 1;
 }
 
 // taken from MSDN help
