@@ -3385,8 +3385,10 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 		DWORD StartTime = WINPORT(GetTickCount)();
 		Edit *CurPtr = m_CurLine;
 		int FromPos = m_CurLine->GetCurPos();
+		bool SkipEmptyAtStart = false;
 
 		auto ChangeLine = [&] {
+			SkipEmptyAtStart = false;
 			if (!LS.Reverse) {
 				CurPtr = CurPtr->m_next;
 				FromPos = 0;
@@ -3403,8 +3405,10 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 
 		if (NextTp != NEXT_NONE) {
 			if (!LS.Reverse) {
-				if (CurPtr == m_LastSearchLine && FromPos == m_LastSearchPos)
+				if (CurPtr == m_LastSearchLine && FromPos == m_LastSearchPos) {
 					FromPos += Max(m_LastSearchLen, 1);
+					SkipEmptyAtStart = (m_LastSearchLen > 0);
+				}
 
 				if (FromPos > CurPtr->GetLength())
 					ChangeLine();
@@ -3435,10 +3439,21 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 
 			int SearchLength = 0;
 			FARString ReplaceStrCurrent(ReplaceMode ? LS.ReplaceStr : L"");
+			int SavedCurPos = CurPtr->GetCurPos();
 
 			if (CurPtr->Search(LS.SearchStr, ReplaceStrCurrent, FromPos, LS.CaseSens, LS.WholeWords,
 					LS.Reverse, LS.Regexp ? &re : nullptr, SearchLength))
 			{
+				if (SkipEmptyAtStart) {
+					SkipEmptyAtStart = false;
+					if (SearchLength == 0 && CurPtr->GetCurPos() == FromPos) {
+						CurPtr->SetCurPos(SavedCurPos);
+						if (++FromPos > CurPtr->GetLength())
+							ChangeLine();
+						continue;
+					}
+				}
+
 				const bool EmptyMatch = (SearchLength == 0);
 				bool Skip = false;
 
@@ -3644,6 +3659,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				}
 				else if (Skip) {
 					FromPos += (SearchLength > 0) ? SearchLength : 1;
+					SkipEmptyAtStart = !EmptyMatch;
 					if (FromPos > CurPtr->GetLength())
 						ChangeLine();
 				}
@@ -3651,6 +3667,9 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 					FromPos++;
 					if (FromPos > CurPtr->GetLength())
 						ChangeLine();
+				}
+				else {
+					SkipEmptyAtStart = true;
 				}
 			}
 			else {
