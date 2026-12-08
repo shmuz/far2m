@@ -3325,6 +3325,14 @@ void Editor::ScrollUp()
 */
 bool Editor::Search(bool ReplaceMode, NextType NextTp)
 {
+	if (ReplaceMode && soFlags.Check(FEDITOR_LOCKMODE))
+	{
+		if (NextTp == NEXT_NONE)
+			return false;
+
+		ReplaceMode = false;
+	}
+
 	const auto SearchHistoryName = L"SearchText";
 	const auto ReplaceHistoryName = L"ReplaceText";
 	const auto HelpTopic = L"EditorSearch";
@@ -3357,6 +3365,10 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 	if (LS.SearchStr.IsEmpty())
 		return true;
 
+	RegExp re;
+	if (LS.Regexp && !CompileRegexp(LS.SearchStr, LS.CaseSens, &re))
+		return false;
+
 	bool ReplaceAll = false;
 	bool MatchFound = false;
 	bool UserBreak = false;
@@ -3369,10 +3381,6 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 	{
 		SCOPED_ACTION(TPreRedrawFuncGuard)(Editor::PR_EditorShowMsg);
 		SetCursorType(false, -1);
-
-		RegExp re;
-		if (LS.Regexp && !CompileRegexp(LS.SearchStr, LS.CaseSens, &re))
-			return true;
 
 		const int StartLine = m_NumLine;
 		int NewNumLine = m_NumLine;
@@ -3433,7 +3441,6 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 			if (CurPtr->Search(LS.SearchStr, ReplaceStrCurrent, FromPos, LS.CaseSens, LS.WholeWords,
 					LS.Reverse, LS.Regexp ? &re : nullptr, SearchLength))
 			{
-				bool ReverseNewLine = false;
 				const bool EmptyMatch = (SearchLength == 0);
 				bool Skip = false;
 
@@ -3611,12 +3618,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 							}
 							else {
 								m_CurLine->SetBinaryString(NewStr, NewStrLen);
-								if (CurPos > 0)
-									m_CurLine->SetCurPos(CurPos - 1);
-								else {
-									m_CurLine->SetCurPos(CurPos);
-									ReverseNewLine = true;
-								}
+								m_CurLine->SetCurPos(CurPos);
 							}
 
 							delete[] NewStr;
@@ -3632,32 +3634,21 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				if (!ReplaceMode)
 					break;
 
-				if (ReverseNewLine) {
-					ChangeLine();
-				}
-				else {
-					FromPos = m_CurLine->GetCurPos();
+				FromPos = m_CurLine->GetCurPos();
 
-					if (Skip) {
-						if (!LS.Reverse) {
-							FromPos += (SearchLength > 0) ? SearchLength : 1;
-							if (FromPos > CurPtr->GetLength())
-								ChangeLine();
-						} else {
-							if (--FromPos < 0)
-								ChangeLine();
-						}
-					}
-					else if (EmptyMatch) {
-						if (!LS.Reverse) {
-							FromPos++;
-							if (FromPos > CurPtr->GetLength())
-								ChangeLine();
-						} else {
-							if (--FromPos < 0)
-								ChangeLine();
-						}
-					}
+				if (LS.Reverse) {
+					if (--FromPos < 0)
+						ChangeLine();
+				}
+				else if (Skip) {
+					FromPos += (SearchLength > 0) ? SearchLength : 1;
+					if (FromPos > CurPtr->GetLength())
+						ChangeLine();
+				}
+				else if (EmptyMatch) {
+					FromPos++;
+					if (FromPos > CurPtr->GetLength())
+						ChangeLine();
 				}
 			}
 			else {
