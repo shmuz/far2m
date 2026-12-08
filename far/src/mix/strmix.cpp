@@ -1521,38 +1521,60 @@ bool SearchString(const wchar_t *Source, int StrSize, const FARString& Str, FARS
 			return found;
 		}
 
-		int Length = SearchLength = (int)Str.GetLength();
+		const int Length = (int)Str.GetLength();
+		if (Length > StrSize)
+			return false;
 
-		for (int I=Position; (Reverse && I>=0) || (!Reverse && I<StrSize); Reverse ? I--:I++)
+		const wchar_t *Pattern = Str.CPtr();
+		const wchar_t FirstChar = Case ? Pattern[0] : Upper(Pattern[0]);
+		const int StartPos = Reverse ? Min(Position, StrSize - Length) : Max(Position, 0);
+		const int EndPos = Reverse ? 0 : (StrSize - Length);
+
+		for (int I = StartPos; Reverse ? (I >= EndPos) : (I <= EndPos); Reverse ? I-- : I++)
 		{
-			for (int J=0;; J++)
+			if (Case)
 			{
-				if (!Str[J])
-				{
-					CurPos = I;
-					return true;
-				}
-
-				if (WholeWords)
-				{
-					if (I > 0)
-					{
-						wchar_t ChLeft = Source[I-1];
-						if (!IsSpace(ChLeft) && !wcschr(WordDiv,ChLeft))
-							break;
-					}
-					if (I+Length < StrSize)
-					{
-						wchar_t ChRight = Source[I+Length];
-						if (!IsSpace(ChRight) && !wcschr(WordDiv,ChRight))
-							break;
-					}
-				}
-
-				wchar_t Ch = Source[I+J];
-				if ((Case && Ch != Str[J]) || (!Case && Upper(Ch) != Upper(Str[J])))
-					break;
+				if (Source[I] != FirstChar)
+					continue;
+				if (Length > 1 && wmemcmp(Source + I + 1, Pattern + 1, Length - 1) != 0)
+					continue;
 			}
+			else
+			{
+				if (Upper(Source[I]) != FirstChar)
+					continue;
+				bool Equal = true;
+				for (int J = 1; J < Length; J++)
+				{
+					if (Upper(Source[I + J]) != Upper(Pattern[J]))
+					{
+						Equal = false;
+						break;
+					}
+				}
+				if (!Equal)
+					continue;
+			}
+
+			if (WholeWords)
+			{
+				if (I > 0)
+				{
+					wchar_t ChLeft = Source[I - 1];
+					if (!IsSpace(ChLeft) && !wcschr(WordDiv, ChLeft))
+						continue;
+				}
+				if (I + Length < StrSize)
+				{
+					wchar_t ChRight = Source[I + Length];
+					if (!IsSpace(ChRight) && !wcschr(WordDiv, ChRight))
+						continue;
+				}
+			}
+
+			SearchLength = Length;
+			CurPos = I;
+			return true;
 		}
 	}
 

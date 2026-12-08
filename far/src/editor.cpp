@@ -3390,6 +3390,10 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 		bool SkipEmptyAtStart = false;
 		FARString ReplaceStrCurrent;
 		bool NeedResetReplaceStr = ReplaceMode;
+		std::vector<wchar_t> OutBuf;
+		std::vector<wchar_t> SegBuf;
+		std::vector<std::pair<int, int>> Segments;
+		std::vector<int> RevMatches;
 
 		auto ChangeLine = [&] {
 			SkipEmptyAtStart = false;
@@ -3404,6 +3408,218 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 					FromPos = CurPtr->GetLength();
 					NewNumLine--;
 				}
+			}
+		};
+
+		auto PositionView = [&](Edit *Line, int LineNum, int HighlightLen) {
+			/* $ 24.01.2003 KM
+			   ! По окончании поиска отступим от верха экрана на треть отображаемой высоты.
+			*/
+			/* $ 15.04.2003 VVM
+			   Отступим на четверть и проверим на перекрытие диалогом замены */
+			const int ViewHeight = Y2 - Y1 + 1;
+			int FromTop = (ViewHeight - 1) / 4;
+
+			if (FromTop < 0 || FromTop >= ((ScrY - 5) / 2 - 2))
+				FromTop = 0;
+
+			m_CurLine = Line;
+			m_TopScreen = Line;
+			for (int i = 0; (i < FromTop) && m_TopScreen->m_prev; i++) {
+				m_TopScreen = m_TopScreen->m_prev;
+			}
+
+			m_NumLine = LineNum;
+			int LeftPos = Line->GetLeftPos();
+			int CellCurPos = Line->GetCellCurPos();
+			int CellEndPos = (HighlightLen > 0)
+					? Line->RealPosToCell(Line->GetCurPos() + HighlightLen)
+					: CellCurPos;
+			int MatchWidth = CellEndPos - CellCurPos;
+
+			if (ObjWidth > 8 && CellEndPos - LeftPos > ObjWidth - 8) {
+				int NewLeftPos = (MatchWidth > ObjWidth - 8)
+						? Max(0, CellCurPos - 8)
+						: (CellEndPos - ObjWidth + 8);
+				Line->SetLeftPos(NewLeftPos);
+			}
+		};
+
+		auto CommitLine = [&](Edit *Line, int LineNum, int OrigStrLen, std::vector<wchar_t> &Content,
+				const wchar_t *Eol, int EolLen, int CursorOutPos, int FirstMatchPos, bool HasCR,
+				Edit *&OutLastLine, int &OutInsertedCnt)
+		{
+			OutLastLine = Line;
+			OutInsertedCnt = 0;
+
+			if (HasCR) {
+				FARString strOrigEol(Eol, EolLen);
+				const wchar_t *LineEol = EolLen
+						? strOrigEol.CPtr()
+						: (*m_GlobalEOL ? m_GlobalEOL : NATIVE_EOLW);
+				const int LineEolLen = StrLength(LineEol);
+
+				const int ContentLen = static_cast<int>(Content.size());
+				Segments.clear();
+				int SegStart = 0;
+				for (int i = 0; i < ContentLen; ++i) {
+					if (Content[i] == L'\r') {
+						Segments.emplace_back(SegStart, i - SegStart);
+						SegStart = i + 1;
+					}
+				}
+				Segments.emplace_back(SegStart, ContentLen - SegStart);
+
+				int SelStart = -1, SelEnd = 0;
+				Line->GetSelection(SelStart, SelEnd);
+
+				soFlags.Set(FEDITOR_NEWUNDO);
+				if (!ReplaceAllUndo)
+					AddUndoData(UNDO_BEGIN);
+				AddUndoData(Line, LineNum);
+
+				SegBuf.clear();
+				SegBuf.insert(SegBuf.end(), Content.begin() + Segments[0].first,
+						Content.begin() + Segments[0].first + Segments[0].second);
+				SegBuf.insert(SegBuf.end(), LineEol, LineEol + LineEolLen);
+				Line->SetBinaryString(SegBuf.empty() ? L"" : SegBuf.data(), static_cast<int>(SegBuf.size()));
+
+				const int Cnt = static_cast<int>(Segments.size()) - 1;
+				Edit *PrevLine = Line;
+				int InsertedCnt = 0;
+
+				for (int idx = 1; idx <= Cnt; ++idx) {
+					Edit *NewLine = InsertString(nullptr, 0, PrevLine, LineNum + idx - 1);
+					if (!NewLine)
+						break;
+
+					if (PrevLine == m_EndList)
+						m_EndList = NewLine;
+
+					const bool IsLast = (idx == Cnt);
+					const int SegOff = Segments[idx].first;
+					const int SegLen = Segments[idx].second;
+					const wchar_t *CurEol = IsLast ? strOrigEol.CPtr() : LineEol;
+					const int CurEolLen = IsLast ? EolLen : LineEolLen;
+
+					SegBuf.clear();
+					SegBuf.insert(SegBuf.end(), Content.begin() + SegOff, Content.begin() + SegOff + SegLen);
+					SegBuf.insert(SegBuf.end(), CurEol, CurEol + CurEolLen);
+
+					const wchar_t *NewData = SegBuf.empty() ? L"" : SegBuf.data();
+					const int NewLen = static_cast<int>(SegBuf.size());
+
+					if (IsLast && !LS.Reverse) {
+						const int LastSegCursor = Max(0, Min(SegLen, CursorOutPos - SegOff));
+						if (NewLine->GetConvertTabs() == EXPAND_ALLTABS) {
+							NewLine->SetConvertTabs(EXPAND_NOTABS);
+							NewLine->SetBinaryString(NewData, NewLen);
+							NewLine->SetCurPos(LastSegCursor);
+							NewLine->ExpandTabs();
+							NewLine->SetConvertTabs(EXPAND_ALLTABS);
+						}
+						else {
+							NewLine->SetBinaryString(NewData, NewLen);
+							NewLine->SetCurPos(LastSegCursor);
+						}
+					}
+					else {
+						NewLine->SetBinaryString(NewData, NewLen);
+					}
+
+					AddUndoData(UNDO_INSSTR, nullptr, CurEol, LineNum + idx, 0);
+					PrevLine = NewLine;
+					InsertedCnt++;
+				}
+
+				if (!ReplaceAllUndo)
+					AddUndoData(UNDO_END);
+
+				if (InsertedCnt > 0) {
+					for (size_t I = 0; I < ARRAYSIZE(m_SavePos.Line); I++)
+						if (m_SavePos.Line[I] != POS_NONE
+								&& (LineNum < (int)m_SavePos.Line[I]
+										|| (LineNum == (int)m_SavePos.Line[I] && !FirstMatchPos)))
+							m_SavePos.Line[I] += InsertedCnt;
+
+					if (m_StackPos) {
+						InternalEditorStackBookMark *sb_temp = m_StackPos;
+						while (sb_temp->prev)
+							sb_temp = sb_temp->prev;
+						while (sb_temp) {
+							if (LineNum < static_cast<int>(sb_temp->Line)
+									|| (LineNum == static_cast<int>(sb_temp->Line) && !FirstMatchPos))
+								sb_temp->Line += InsertedCnt;
+							sb_temp = sb_temp->next;
+						}
+					}
+
+					if (m_VBlockStart && LineNum < m_VBlockY + m_VBlockSizeY) {
+						if (LineNum < m_VBlockY) {
+							m_VBlockY += InsertedCnt;
+							m_BlockStartLine += InsertedCnt;
+						} else
+							m_VBlockSizeY += InsertedCnt;
+					}
+
+					if (SelStart != -1 && (SelEnd == -1 || FirstMatchPos < SelEnd)) {
+						if (FirstMatchPos >= SelStart) {
+							Line->Select(SelStart, -1);
+							for (Edit *p = Line->m_next; p && p != PrevLine; p = p->m_next)
+								p->Select(0, -1);
+							if (SelEnd == -1) {
+								PrevLine->Select(0, -1);
+							} else {
+								const int TailAfterSelEnd = Max(0, OrigStrLen - SelEnd);
+								PrevLine->Select(0, Max(0, PrevLine->GetLength() - TailAfterSelEnd));
+							}
+						} else {
+							Line->Select(-1, 0);
+							const int TailFromSelStart = Max(0, OrigStrLen - SelStart);
+							const int NewSelStart = Max(0, PrevLine->GetLength() - TailFromSelStart);
+							if (SelEnd == -1) {
+								PrevLine->Select(NewSelStart, -1);
+							} else {
+								const int TailAfterSelEnd = Max(0, OrigStrLen - SelEnd);
+								PrevLine->Select(NewSelStart, Max(0, PrevLine->GetLength() - TailAfterSelEnd));
+							}
+							if (m_BlockStart == Line) {
+								m_BlockStart = PrevLine;
+								m_BlockStartLine += InsertedCnt;
+							}
+						}
+					} else if (m_BlockStart && LineNum < m_BlockStartLine)
+						m_BlockStartLine += InsertedCnt;
+				}
+
+				if (LS.Reverse)
+					Line->SetCurPos(CursorOutPos);
+
+				OutLastLine = PrevLine;
+				OutInsertedCnt = InsertedCnt;
+				TextChanged(true);
+			}
+			else {
+				Content.insert(Content.end(), Eol, Eol + EolLen);
+				soFlags.Set(FEDITOR_NEWUNDO);
+				AddUndoData(Line, LineNum);
+
+				const wchar_t *NewData = Content.empty() ? L"" : Content.data();
+				const int NewLen = static_cast<int>(Content.size());
+
+				if (!LS.Reverse && Line->GetConvertTabs() == EXPAND_ALLTABS) {
+					Line->SetConvertTabs(EXPAND_NOTABS);      // change temporarily
+					Line->SetBinaryString(NewData, NewLen);
+					Line->SetCurPos(CursorOutPos);
+					Line->ExpandTabs();                       // ExpandTabs() adjusts m_CurPos
+					Line->SetConvertTabs(EXPAND_ALLTABS);     // restore
+				}
+				else {
+					Line->SetBinaryString(NewData, NewLen);
+					Line->SetCurPos(CursorOutPos);
+				}
+
+				TextChanged(true);
 			}
 		};
 
@@ -3440,6 +3656,141 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 					int Current = abs(NewNumLine - StartLine);
 					EditorShowMsg(Msg::EditSearchTitle, Msg::EditSearchingFor, strMsgStr, ToPercent64(Current, Total));
 				}
+			}
+
+			if (ReplaceAll) {
+				int StrLen;
+				const wchar_t *Str, *Eol;
+				CurPtr->GetBinaryString(&Str, &Eol, StrLen);
+				const int EolLen = StrLength(Eol);
+				const wchar_t *WordDiv = GetWordDiv();
+
+				int MatchesOnLine = 0;
+				int FirstMatchPos = 0;
+				int LastOutPos = 0;
+				bool LineHasCR = false;
+
+				if (!LS.Reverse || LS.Regexp) {
+					const bool IsRevRegex = (LS.Reverse != 0);
+					const int LimitPos = IsRevRegex ? Min(FromPos, StrLen) : StrLen;
+					const bool CheckEndLimit = IsRevRegex && (FromPos < StrLen);
+					int Pos = IsRevRegex ? 0 : FromPos;
+					int LastCopyPos = 0;
+					if (IsRevRegex)
+						SkipEmptyAtStart = false;
+
+					while (Pos <= LimitPos) {
+						int FoundPos = 0;
+						int FoundLen = 0;
+						if (NeedResetReplaceStr) {
+							ReplaceStrCurrent = LS.ReplaceStr;
+							NeedResetReplaceStr = false;
+						}
+
+						if (!SearchString(Str, StrLen, LS.SearchStr, ReplaceStrCurrent, FoundPos, Pos,
+								LS.CaseSens, LS.WholeWords, 0, LS.Regexp ? &re : nullptr, FoundLen, WordDiv))
+							break;
+
+						if (LS.Regexp)
+							NeedResetReplaceStr = true;
+
+						if (FoundPos > LimitPos)
+							break;
+
+						if (SkipEmptyAtStart) {
+							SkipEmptyAtStart = false;
+							if (FoundLen == 0 && FoundPos == Pos) {
+								Pos++;
+								continue;
+							}
+						}
+
+						if (CheckEndLimit && FoundPos + FoundLen > FromPos + 1) {
+							Pos = FoundPos + 1;
+							continue;
+						}
+
+						if (MatchesOnLine == 0) {
+							OutBuf.clear();
+							FirstMatchPos = FoundPos;
+						}
+
+						OutBuf.insert(OutBuf.end(), Str + LastCopyPos, Str + FoundPos);
+						const wchar_t *RStr = ReplaceStrCurrent.CPtr();
+						const int RStrLen = ReplaceStrCurrent.GetLength();
+						if (!LineHasCR && wmemchr(RStr, L'\r', RStrLen))
+							LineHasCR = true;
+						OutBuf.insert(OutBuf.end(), RStr, RStr + RStrLen);
+
+						LastOutPos = static_cast<int>(OutBuf.size());
+						LastCopyPos = FoundPos + FoundLen;
+						MatchesOnLine++;
+
+						if (FoundLen == 0) {
+							Pos = FoundPos + 1;
+						} else {
+							Pos = FoundPos + FoundLen;
+							SkipEmptyAtStart = true;
+						}
+					}
+
+					if (MatchesOnLine > 0)
+						OutBuf.insert(OutBuf.end(), Str + LastCopyPos, Str + StrLen);
+				}
+				else {
+					const int PatternLen = static_cast<int>(LS.SearchStr.GetLength());
+					const int SearchLimit = Min(StrLen, FromPos + 1);
+					int Pos = SearchLimit - PatternLen;
+					RevMatches.clear();
+
+					while (Pos >= 0) {
+						int FoundPos = 0;
+						int FoundLen = 0;
+						if (!SearchString(Str, StrLen, LS.SearchStr, ReplaceStrCurrent, FoundPos, Pos,
+								LS.CaseSens, LS.WholeWords, 1, nullptr, FoundLen, WordDiv))
+							break;
+
+						RevMatches.push_back(FoundPos);
+						Pos = FoundPos - PatternLen;
+					}
+
+					MatchesOnLine = static_cast<int>(RevMatches.size());
+					if (MatchesOnLine > 0) {
+						const wchar_t *RStr = LS.ReplaceStr.CPtr();
+						const int RStrLen = LS.ReplaceStr.GetLength();
+						LineHasCR = (wmemchr(RStr, L'\r', RStrLen) != nullptr);
+						FirstMatchPos = RevMatches.back();
+
+						OutBuf.clear();
+						int LastCopyPos = 0;
+						for (auto it = RevMatches.rbegin(); it != RevMatches.rend(); ++it) {
+							const int FoundPos = *it;
+							OutBuf.insert(OutBuf.end(), Str + LastCopyPos, Str + FoundPos);
+							OutBuf.insert(OutBuf.end(), RStr, RStr + RStrLen);
+							LastCopyPos = FoundPos + PatternLen;
+						}
+						OutBuf.insert(OutBuf.end(), Str + LastCopyPos, Str + StrLen);
+					}
+				}
+
+				if (MatchesOnLine > 0) {
+					Edit *LastLine = CurPtr;
+					int InsertedCnt = 0;
+					const int CursorOutPos = LS.Reverse ? FirstMatchPos : LastOutPos;
+					CommitLine(CurPtr, NewNumLine, StrLen, OutBuf, Eol, EolLen,
+							CursorOutPos, FirstMatchPos, LineHasCR, LastLine, InsertedCnt);
+
+					if (!LS.Reverse) {
+						CurPtr = LastLine;
+						NewNumLine += InsertedCnt;
+					}
+					m_CurLine = CurPtr;
+					m_NumLine = NewNumLine;
+					MatchFound = true;
+				}
+
+				ChangeLine();
+				continue;
 			}
 
 			int SearchLength = 0;
@@ -3485,37 +3836,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 					m_Pasting--;
 				}
 
-				/* $ 24.01.2003 KM
-				   ! По окончании поиска отступим от верха экрана на треть отображаемой высоты.
-				*/
-				/* $ 15.04.2003 VVM
-				   Отступим на четверть и проверим на перекрытие диалогом замены */
-				const int ViewHeight = Y2 - Y1 + 1;
-				int FromTop = (ViewHeight - 1) / 4;
-
-				if (FromTop < 0 || FromTop >= ((ScrY - 5) / 2 - 2))
-					FromTop = 0;
-
-				m_CurLine = CurPtr;
-				m_TopScreen = CurPtr;
-				for (int i = 0; (i < FromTop) && m_TopScreen->m_prev; i++) {
-					m_TopScreen = m_TopScreen->m_prev;
-				}
-
-				m_NumLine = NewNumLine;
-				int LeftPos = CurPtr->GetLeftPos();
-				int CellCurPos = CurPtr->GetCellCurPos();
-				int CellEndPos = (SearchLength > 0)
-						? CurPtr->RealPosToCell(CurPtr->GetCurPos() + SearchLength)
-						: CellCurPos;
-				int MatchWidth = CellEndPos - CellCurPos;
-
-				if (ObjWidth > 8 && CellEndPos - LeftPos > ObjWidth - 8) {
-					int NewLeftPos = (MatchWidth > ObjWidth - 8)
-							? Max(0, CellCurPos - 8)
-							: (CellEndPos - ObjWidth + 8);
-					CurPtr->SetLeftPos(NewLeftPos);
-				}
+				PositionView(CurPtr, NewNumLine, SearchLength);
 
 				if (ReplaceMode) {
 					int MsgCode = 0;
@@ -3570,183 +3891,23 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 						m_CurLine->GetBinaryString(&Str, &Eol, StrLen);
 						const int EolLen = StrLength(Eol);
 
-						if (wmemchr(RStr, L'\r', RStrLen)) {
-							std::vector<wchar_t> Tail(Str + CurPos + SStrLen, Str + StrLen);
-							FARString strOrigEol(Eol, EolLen);
-							const wchar_t *LineEol = EolLen
-									? strOrigEol.CPtr()
-									: (*m_GlobalEOL ? m_GlobalEOL : NATIVE_EOLW);
-							const int LineEolLen = StrLength(LineEol);
+						OutBuf.clear();
+						OutBuf.insert(OutBuf.end(), Str, Str + CurPos);
+						OutBuf.insert(OutBuf.end(), RStr, RStr + RStrLen);
+						OutBuf.insert(OutBuf.end(), Str + CurPos + SStrLen, Str + StrLen);
 
-							std::vector<std::pair<int, int>> Segments;
-							int SegStart = 0;
-							for (int i = 0; i < RStrLen; ++i) {
-								if (RStr[i] == L'\r') {
-									Segments.emplace_back(SegStart, i - SegStart);
-									SegStart = i + 1;
-								}
-							}
-							Segments.emplace_back(SegStart, RStrLen - SegStart);
+						const bool HasCR = (wmemchr(RStr, L'\r', RStrLen) != nullptr);
+						const int CursorOutPos = LS.Reverse ? CurPos : (CurPos + RStrLen);
+						Edit *LastLine = m_CurLine;
+						int InsertedCnt = 0;
+						CommitLine(m_CurLine, m_NumLine, StrLen, OutBuf, Eol, EolLen,
+								CursorOutPos, CurPos, HasCR, LastLine, InsertedCnt);
 
-							Edit *FirstLine = m_CurLine;
-							int SelStart = -1, SelEnd = 0;
-							FirstLine->GetSelection(SelStart, SelEnd);
-
-							soFlags.Set(FEDITOR_NEWUNDO);
-							if (!ReplaceAllUndo)
-								AddUndoData(UNDO_BEGIN);
-							AddUndoData(FirstLine, m_NumLine);
-
-							const int FirstSegLen = Segments[0].second;
-							std::vector<wchar_t> Buf;
-							Buf.reserve(CurPos + FirstSegLen + LineEolLen);
-							Buf.insert(Buf.end(), Str, Str + CurPos);
-							Buf.insert(Buf.end(), RStr + Segments[0].first, RStr + Segments[0].first + FirstSegLen);
-							Buf.insert(Buf.end(), LineEol, LineEol + LineEolLen);
-							FirstLine->SetBinaryString(Buf.data(), static_cast<int>(Buf.size()));
-
-							const int Cnt = static_cast<int>(Segments.size()) - 1;
-							Edit *PrevLine = FirstLine;
-							int InsertedCnt = 0;
-
-							for (int idx = 1; idx <= Cnt; ++idx) {
-								Edit *NewLine = InsertString(nullptr, 0, PrevLine, m_NumLine + idx - 1);
-								if (!NewLine)
-									break;
-
-								if (PrevLine == m_EndList)
-									m_EndList = NewLine;
-
-								const bool IsLast = (idx == Cnt);
-								const int SegOff = Segments[idx].first;
-								const int SegLen = Segments[idx].second;
-								const wchar_t *CurEol = IsLast ? strOrigEol.CPtr() : LineEol;
-								const int CurEolLen = IsLast ? EolLen : LineEolLen;
-
-								Buf.clear();
-								Buf.insert(Buf.end(), RStr + SegOff, RStr + SegOff + SegLen);
-								if (IsLast)
-									Buf.insert(Buf.end(), Tail.begin(), Tail.end());
-								Buf.insert(Buf.end(), CurEol, CurEol + CurEolLen);
-
-								const wchar_t *NewData = Buf.empty() ? L"" : Buf.data();
-								const int NewLen = static_cast<int>(Buf.size());
-
-								if (IsLast && !LS.Reverse && NewLine->GetConvertTabs() == EXPAND_ALLTABS) {
-									NewLine->SetConvertTabs(EXPAND_NOTABS);
-									NewLine->SetBinaryString(NewData, NewLen);
-									NewLine->SetCurPos(SegLen);
-									NewLine->ExpandTabs();
-									NewLine->SetConvertTabs(EXPAND_ALLTABS);
-								}
-								else {
-									NewLine->SetBinaryString(NewData, NewLen);
-									if (IsLast && !LS.Reverse)
-										NewLine->SetCurPos(SegLen);
-								}
-
-								AddUndoData(UNDO_INSSTR, nullptr, CurEol, m_NumLine + idx, 0);
-								PrevLine = NewLine;
-								InsertedCnt++;
-							}
-
-							if (!ReplaceAllUndo)
-								AddUndoData(UNDO_END);
-
-							if (InsertedCnt > 0) {
-								for (size_t I = 0; I < ARRAYSIZE(m_SavePos.Line); I++)
-									if (m_SavePos.Line[I] != POS_NONE
-											&& (m_NumLine < (int)m_SavePos.Line[I]
-													|| (m_NumLine == (int)m_SavePos.Line[I] && !CurPos)))
-										m_SavePos.Line[I] += InsertedCnt;
-
-								if (m_StackPos) {
-									InternalEditorStackBookMark *sb_temp = m_StackPos;
-									while (sb_temp->prev)
-										sb_temp = sb_temp->prev;
-									while (sb_temp) {
-										if (m_NumLine < static_cast<int>(sb_temp->Line)
-												|| (m_NumLine == static_cast<int>(sb_temp->Line) && !CurPos))
-											sb_temp->Line += InsertedCnt;
-										sb_temp = sb_temp->next;
-									}
-								}
-
-								if (m_VBlockStart && m_NumLine < m_VBlockY + m_VBlockSizeY) {
-									if (m_NumLine < m_VBlockY) {
-										m_VBlockY += InsertedCnt;
-										m_BlockStartLine += InsertedCnt;
-									} else
-										m_VBlockSizeY += InsertedCnt;
-								}
-
-								if (SelStart != -1 && (SelEnd == -1 || CurPos < SelEnd)) {
-									const int LastSegLen = !LS.Reverse
-											? PrevLine->GetCurPos()
-											: Segments[InsertedCnt].second;
-									if (CurPos >= SelStart) {
-										FirstLine->Select(SelStart, -1);
-										for (Edit *p = FirstLine->m_next; p && p != PrevLine; p = p->m_next)
-											p->Select(0, -1);
-										PrevLine->Select(0,
-												SelEnd == -1 ? -1 : Max(0, LastSegLen + SelEnd - CurPos - SStrLen));
-									} else {
-										FirstLine->Select(-1, 0);
-										PrevLine->Select(Max(0, LastSegLen + SelStart - CurPos - SStrLen),
-												SelEnd == -1 ? -1 : Max(0, LastSegLen + SelEnd - CurPos - SStrLen));
-										if (m_BlockStart == FirstLine) {
-											m_BlockStart = PrevLine;
-											m_BlockStartLine += InsertedCnt;
-										}
-									}
-								} else if (m_BlockStart && m_NumLine < m_BlockStartLine)
-									m_BlockStartLine += InsertedCnt;
-							}
-
-							if (!LS.Reverse) {
-								m_CurLine = PrevLine;
-								CurPtr = PrevLine;
-								m_NumLine += InsertedCnt;
-								NewNumLine += InsertedCnt;
-							} else {
-								FirstLine->SetCurPos(CurPos);
-							}
-
-							TextChanged(true);
-						}
-						else {
-							std::vector<wchar_t> Buf;
-							Buf.reserve(StrLen - SStrLen + RStrLen + EolLen);
-							Buf.insert(Buf.end(), Str, Str + CurPos);
-							Buf.insert(Buf.end(), RStr, RStr + RStrLen);
-							Buf.insert(Buf.end(), Str + CurPos + SStrLen, Str + StrLen);
-							Buf.insert(Buf.end(), Eol, Eol + EolLen);
-
-							soFlags.Set(FEDITOR_NEWUNDO);
-							AddUndoData(m_CurLine, m_NumLine);
-
-							const wchar_t *NewData = Buf.empty() ? L"" : Buf.data();
-							const int NewLen = static_cast<int>(Buf.size());
-
-							if (!LS.Reverse) {
-								if (m_CurLine->GetConvertTabs() == EXPAND_ALLTABS) {
-									m_CurLine->SetConvertTabs(EXPAND_NOTABS);      // change temporarily
-									m_CurLine->SetBinaryString(NewData, NewLen);
-									m_CurLine->SetCurPos(CurPos + RStrLen);
-									m_CurLine->ExpandTabs();                       // ExpandTabs() adjusts m_CurPos
-									m_CurLine->SetConvertTabs(EXPAND_ALLTABS);     // restore
-								}
-								else {
-									m_CurLine->SetBinaryString(NewData, NewLen);
-									m_CurLine->SetCurPos(CurPos + RStrLen);
-								}
-							}
-							else {
-								m_CurLine->SetBinaryString(NewData, NewLen);
-								m_CurLine->SetCurPos(CurPos);
-							}
-
-							TextChanged(true);
+						if (!LS.Reverse) {
+							m_CurLine = LastLine;
+							CurPtr = LastLine;
+							m_NumLine += InsertedCnt;
+							NewNumLine += InsertedCnt;
 						}
 					}
 				}
@@ -3781,6 +3942,9 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				ChangeLine();
 			}
 		}
+
+		if (ReplaceAll && MatchFound)
+			PositionView(m_CurLine, m_NumLine, 0);
 
 		if (ReplaceAllUndo)
 			AddUndoData(UNDO_END);
