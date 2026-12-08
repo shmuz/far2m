@@ -479,6 +479,7 @@ void Editor::TextChanged(bool State)
 {
 	soFlags.Change(FEDITOR_MODIFIED, State);
 	soFlags.Set(FEDITOR_JUSTMODIFIED);
+	ResetLastSearch();
 }
 
 bool Editor::CheckLine(Edit *line)
@@ -2997,9 +2998,6 @@ void Editor::DeleteString(Edit *DelPtr, int LineNumber, bool DeleteLast, int Und
 		m_LastGetLineNumber = 0;
 	}
 
-	if (DelPtr == m_LastSearchLine)
-		ResetLastSearch();
-
 	m_AutoDeletedColors.erase(DelPtr);
 
 	delete DelPtr;
@@ -3491,9 +3489,13 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 						Show();
 						SHORT CurX, CurY;
 						GetCursorPos(CurX, CurY);
-						ScrBuf.ApplyColor(CurX, CurY,
-								CurPtr->RealPosToCell(CurPtr->CellPosToReal(CurX) + SearchLength) - 1, CurY,
-								FarColorToReal(COL_EDITORSELECTEDTEXT));
+						if (SearchLength > 0) {
+							int EndCell = CurPtr->RealPosToCell(CurPtr->GetCurPos() + SearchLength);
+							int EndX = Min(m_XX2, X1 + EndCell - CurPtr->GetLeftPos() - 1);
+							if (EndX >= CurX) {
+								ScrBuf.ApplyColor(CurX, CurY, EndX, CurY, FarColorToReal(COL_EDITORSELECTEDTEXT));
+							}
+						}
 						FARString QSearchStr(CurPtr->GetString() + CurPtr->GetCurPos(), SearchLength);
 						FARString QReplaceStr = ReplaceStrCurrent;
 						InsertQuote(ReplaceNulls(QSearchStr));
@@ -4392,7 +4394,6 @@ void Editor::Undo(bool redo)
 	if (level)
 		uend = ustart;
 
-	ResetLastSearch();
 	UnmarkBlock();
 	auto ud = ustart;
 
@@ -5096,9 +5097,6 @@ int Editor::EditorControl(int Command, void *Param)
 				if (DestLine == -1)
 					DestLine = m_NumLine;
 
-				if (CurPtr == m_LastSearchLine)
-					ResetLastSearch();
-
 				wmemcpy(NewStr, SetString->StringText, Length);
 				wmemcpy(NewStr + Length, EOL, LengthEOL);
 				AddUndoData(CurPtr, DestLine);
@@ -5332,6 +5330,9 @@ int Editor::EditorControl(int Command, void *Param)
 
 				AddUndoData(CurPtr, StringNumber);
 				CurPtr->ExpandTabs();
+
+				if (CurPtr == m_LastSearchLine)
+					ResetLastSearch();
 			}
 
 			return TRUE;
@@ -6192,6 +6193,9 @@ void Editor::SetConvertTabs(int NewMode)
 
 			CurPtr = CurPtr->m_next;
 		}
+
+		if (NewMode == EXPAND_ALLTABS)
+			ResetLastSearch();
 	}
 }
 
