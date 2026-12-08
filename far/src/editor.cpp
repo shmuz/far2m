@@ -3368,10 +3368,11 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 		return false;
 
 	bool ReplaceAll = false;
+	bool ReplaceAllUndo = false;
 	bool MatchFound = false;
 	bool UserBreak = false;
 	FARString strMsgStr = LS.SearchStr;
-	InsertQuote(strMsgStr);
+	InsertQuote(ReplaceNulls(strMsgStr));
 
 	if (!m_EdOpt.PersistentBlocks || (LS.SelectFound && !ReplaceMode))
 		UnmarkBlock();
@@ -3383,9 +3384,12 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 		const int StartLine = m_NumLine;
 		int NewNumLine = m_NumLine;
 		DWORD StartTime = WINPORT(GetTickCount)();
+		unsigned int LinesChecked = 0;
 		Edit *CurPtr = m_CurLine;
 		int FromPos = m_CurLine->GetCurPos();
 		bool SkipEmptyAtStart = false;
+		FARString ReplaceStrCurrent;
+		bool NeedResetReplaceStr = ReplaceMode;
 
 		auto ChangeLine = [&] {
 			SkipEmptyAtStart = false;
@@ -3421,29 +3425,36 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 		}
 
 		while (CurPtr) {
-			DWORD CurTime = WINPORT(GetTickCount)();
+			if ((++LinesChecked & 0x3F) == 0) {
+				DWORD CurTime = WINPORT(GetTickCount)();
 
-			if (CurTime - StartTime > RedrawTimeout) {
-				StartTime = CurTime;
+				if (CurTime - StartTime > RedrawTimeout) {
+					if (CheckForEscSilent() && ConfirmAbortOp()) {
+						UserBreak = true;
+						break;
+					}
 
-				if (CheckForEscSilent() && ConfirmAbortOp()) {
-					UserBreak = true;
-					break;
+					StartTime = WINPORT(GetTickCount)();
+					SetCursorType(false, -1);
+					int Total = LS.Reverse ? StartLine : m_NumLastLine - StartLine;
+					int Current = abs(NewNumLine - StartLine);
+					EditorShowMsg(Msg::EditSearchTitle, Msg::EditSearchingFor, strMsgStr, ToPercent64(Current, Total));
 				}
-
-				SetCursorType(false, -1);
-				int Total = LS.Reverse ? StartLine : m_NumLastLine - StartLine;
-				int Current = abs(NewNumLine - StartLine);
-				EditorShowMsg(Msg::EditSearchTitle, Msg::EditSearchingFor, strMsgStr, ToPercent64(Current, Total));
 			}
 
 			int SearchLength = 0;
-			FARString ReplaceStrCurrent(ReplaceMode ? LS.ReplaceStr : L"");
+			if (NeedResetReplaceStr) {
+				ReplaceStrCurrent = LS.ReplaceStr;
+				NeedResetReplaceStr = false;
+			}
 			int SavedCurPos = CurPtr->GetCurPos();
 
 			if (CurPtr->Search(LS.SearchStr, ReplaceStrCurrent, FromPos, LS.CaseSens, LS.WholeWords,
 					LS.Reverse, LS.Regexp ? &re : nullptr, SearchLength))
 			{
+				if (ReplaceMode && LS.Regexp)
+					NeedResetReplaceStr = true;
+
 				if (SkipEmptyAtStart) {
 					SkipEmptyAtStart = false;
 					if (SearchLength == 0 && CurPtr->GetCurPos() == FromPos) {
@@ -3461,7 +3472,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				m_LastSearchPos = CurPtr->GetCurPos();
 				m_LastSearchLen = SearchLength;
 
-				if (LS.SelectFound && !ReplaceMode) {
+				if (LS.SelectFound && !ReplaceMode && SearchLength > 0) {
 					m_Pasting++;
 					Lock();
 					UnmarkBlock();
@@ -3479,7 +3490,8 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				*/
 				/* $ 15.04.2003 VVM
 				   Отступим на четверть и проверим на перекрытие диалогом замены */
-				int FromTop = (ScrY - 2) / 4;
+				const int ViewHeight = Y2 - Y1 + 1;
+				int FromTop = (ViewHeight - 1) / 4;
 
 				if (FromTop < 0 || FromTop >= ((ScrY - 5) / 2 - 2))
 					FromTop = 0;
@@ -3493,9 +3505,17 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				m_NumLine = NewNumLine;
 				int LeftPos = CurPtr->GetLeftPos();
 				int CellCurPos = CurPtr->GetCellCurPos();
+				int CellEndPos = (SearchLength > 0)
+						? CurPtr->RealPosToCell(CurPtr->GetCurPos() + SearchLength)
+						: CellCurPos;
+				int MatchWidth = CellEndPos - CellCurPos;
 
-				if (ObjWidth > 8 && CellCurPos - LeftPos + SearchLength > ObjWidth - 8)
-					CurPtr->SetLeftPos(CellCurPos + SearchLength - ObjWidth + 8);
+				if (ObjWidth > 8 && CellEndPos - LeftPos > ObjWidth - 8) {
+					int NewLeftPos = (MatchWidth > ObjWidth - 8)
+							? Max(0, CellCurPos - 8)
+							: (CellEndPos - ObjWidth + 8);
+					CurPtr->SetLeftPos(NewLeftPos);
+				}
 
 				if (ReplaceMode) {
 					int MsgCode = 0;
@@ -3520,10 +3540,18 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 								Msg::EditAskReplace, QSearchStr, Msg::EditAskReplaceWith, QReplaceStr,
 								Msg::EditReplace, Msg::EditReplaceAll, Msg::EditSkip, Msg::EditCancel);
 						PreRedraw.Push(pitem);
+						StartTime = WINPORT(GetTickCount)();
 
 						switch (MsgCode) {
 							case 0:  break;
-							case 1:  ReplaceAll = true; break;
+							case 1:
+								ReplaceAll = true;
+								if (!ReplaceAllUndo) {
+									soFlags.Set(FEDITOR_NEWUNDO);
+									AddUndoData(UNDO_BEGIN);
+									ReplaceAllUndo = true;
+								}
+								break;
 							case 2:  Skip = true; break;
 							default: UserBreak = true;  break;
 						}
@@ -3565,7 +3593,8 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 							FirstLine->GetSelection(SelStart, SelEnd);
 
 							soFlags.Set(FEDITOR_NEWUNDO);
-							AddUndoData(UNDO_BEGIN);
+							if (!ReplaceAllUndo)
+								AddUndoData(UNDO_BEGIN);
 							AddUndoData(FirstLine, m_NumLine);
 
 							const int FirstSegLen = Segments[0].second;
@@ -3621,7 +3650,8 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 								InsertedCnt++;
 							}
 
-							AddUndoData(UNDO_END);
+							if (!ReplaceAllUndo)
+								AddUndoData(UNDO_END);
 
 							if (InsertedCnt > 0) {
 								for (size_t I = 0; I < ARRAYSIZE(m_SavePos.Line); I++)
@@ -3751,6 +3781,9 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				ChangeLine();
 			}
 		}
+
+		if (ReplaceAllUndo)
+			AddUndoData(UNDO_END);
 	}
 
 	Show();
