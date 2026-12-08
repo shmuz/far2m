@@ -3533,116 +3533,191 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 					}
 
 					if (!MsgCode || MsgCode == 1) {
-						m_Pasting++;
+						const int SStrLen = SearchLength;
+						const int RStrLen = ReplaceStrCurrent.GetLength();
+						const wchar_t *RStr = ReplaceStrCurrent.CPtr();
+						const int CurPos = m_CurLine->GetCurPos();
+						int StrLen;
+						const wchar_t *Str, *Eol;
+						m_CurLine->GetBinaryString(&Str, &Eol, StrLen);
+						const int EolLen = StrLength(Eol);
 
-						ResetLastSearch();
+						if (wmemchr(RStr, L'\r', RStrLen)) {
+							std::vector<wchar_t> Tail(Str + CurPos + SStrLen, Str + StrLen);
+							FARString strOrigEol(Eol, EolLen);
+							const wchar_t *LineEol = EolLen
+									? strOrigEol.CPtr()
+									: (*m_GlobalEOL ? m_GlobalEOL : NATIVE_EOLW);
+							const int LineEolLen = StrLength(LineEol);
 
-						/*$ 15.08.2000 skv
-						  If Replace FARString doesn't contain control symbols (tab and return),
-						  processed with fast method, otherwise use improved old one.
-						*/
-						if (ReplaceStrCurrent.Contains(L'\r')) {
-							bool SaveOvertypeMode = soFlags.Check(FEDITOR_OVERTYPE);
-							soFlags.Set(FEDITOR_OVERTYPE);
-							m_CurLine->SetOvertypeMode(true);
+							std::vector<std::pair<int, int>> Segments;
+							int SegStart = 0;
+							for (int i = 0; i < RStrLen; ++i) {
+								if (RStr[i] == L'\r') {
+									Segments.emplace_back(SegStart, i - SegStart);
+									SegStart = i + 1;
+								}
+							}
+							Segments.emplace_back(SegStart, RStrLen - SegStart);
 
-							int I = 0;
-							for (; SearchLength && ReplaceStrCurrent[I]; I++, SearchLength--) {
-								int Ch = ReplaceStrCurrent[I];
+							Edit *FirstLine = m_CurLine;
+							int SelStart = -1, SelEnd = 0;
+							FirstLine->GetSelection(SelStart, SelEnd);
 
-								if (Ch == L'\t') {
-									soFlags.Clear(FEDITOR_OVERTYPE);
-									m_CurLine->SetOvertypeMode(false);
-									ProcessKey(KEY_DEL);
-									ProcessKey(KEY_TAB);
-									soFlags.Set(FEDITOR_OVERTYPE);
-									m_CurLine->SetOvertypeMode(true);
-									continue;
+							soFlags.Set(FEDITOR_NEWUNDO);
+							AddUndoData(UNDO_BEGIN);
+							AddUndoData(FirstLine, m_NumLine);
+
+							const int FirstSegLen = Segments[0].second;
+							std::vector<wchar_t> Buf;
+							Buf.reserve(CurPos + FirstSegLen + LineEolLen);
+							Buf.insert(Buf.end(), Str, Str + CurPos);
+							Buf.insert(Buf.end(), RStr + Segments[0].first, RStr + Segments[0].first + FirstSegLen);
+							Buf.insert(Buf.end(), LineEol, LineEol + LineEolLen);
+							FirstLine->SetBinaryString(Buf.data(), static_cast<int>(Buf.size()));
+
+							const int Cnt = static_cast<int>(Segments.size()) - 1;
+							Edit *PrevLine = FirstLine;
+							int InsertedCnt = 0;
+
+							for (int idx = 1; idx <= Cnt; ++idx) {
+								Edit *NewLine = InsertString(nullptr, 0, PrevLine, m_NumLine + idx - 1);
+								if (!NewLine)
+									break;
+
+								if (PrevLine == m_EndList)
+									m_EndList = NewLine;
+
+								const bool IsLast = (idx == Cnt);
+								const int SegOff = Segments[idx].first;
+								const int SegLen = Segments[idx].second;
+								const wchar_t *CurEol = IsLast ? strOrigEol.CPtr() : LineEol;
+								const int CurEolLen = IsLast ? EolLen : LineEolLen;
+
+								Buf.clear();
+								Buf.insert(Buf.end(), RStr + SegOff, RStr + SegOff + SegLen);
+								if (IsLast)
+									Buf.insert(Buf.end(), Tail.begin(), Tail.end());
+								Buf.insert(Buf.end(), CurEol, CurEol + CurEolLen);
+
+								const wchar_t *NewData = Buf.empty() ? L"" : Buf.data();
+								const int NewLen = static_cast<int>(Buf.size());
+
+								if (IsLast && !LS.Reverse && NewLine->GetConvertTabs() == EXPAND_ALLTABS) {
+									NewLine->SetConvertTabs(EXPAND_NOTABS);
+									NewLine->SetBinaryString(NewData, NewLen);
+									NewLine->SetCurPos(SegLen);
+									NewLine->ExpandTabs();
+									NewLine->SetConvertTabs(EXPAND_ALLTABS);
+								}
+								else {
+									NewLine->SetBinaryString(NewData, NewLen);
+									if (IsLast && !LS.Reverse)
+										NewLine->SetCurPos(SegLen);
 								}
 
-								/* $ 24.05.2002 SKV
-								  Если реплэйсим на Enter, то overtype не спасёт.
-								  Нужно сначала удалить то, что заменяем.
-								*/
-								if (Ch == L'\r') {
-									ProcessKey(KEY_DEL);
-								}
-
-								if (Ch != KEY_BS && !(Ch == KEY_DEL || Ch == KEY_NUMDEL))
-									ProcessKey(Ch);
+								AddUndoData(UNDO_INSSTR, nullptr, CurEol, m_NumLine + idx, 0);
+								PrevLine = NewLine;
+								InsertedCnt++;
 							}
 
-							if (!SearchLength) {
-								soFlags.Clear(FEDITOR_OVERTYPE);
-								m_CurLine->SetOvertypeMode(false);
+							AddUndoData(UNDO_END);
 
-								for (; ReplaceStrCurrent[I]; I++) {
-									int Ch = ReplaceStrCurrent[I];
+							if (InsertedCnt > 0) {
+								for (size_t I = 0; I < ARRAYSIZE(m_SavePos.Line); I++)
+									if (m_SavePos.Line[I] != POS_NONE
+											&& (m_NumLine < (int)m_SavePos.Line[I]
+													|| (m_NumLine == (int)m_SavePos.Line[I] && !CurPos)))
+										m_SavePos.Line[I] += InsertedCnt;
 
-									if (Ch != KEY_BS && !(Ch == KEY_DEL || Ch == KEY_NUMDEL))
-										ProcessKey(Ch);
+								if (m_StackPos) {
+									InternalEditorStackBookMark *sb_temp = m_StackPos;
+									while (sb_temp->prev)
+										sb_temp = sb_temp->prev;
+									while (sb_temp) {
+										if (m_NumLine < static_cast<int>(sb_temp->Line)
+												|| (m_NumLine == static_cast<int>(sb_temp->Line) && !CurPos))
+											sb_temp->Line += InsertedCnt;
+										sb_temp = sb_temp->next;
+									}
 								}
+
+								if (m_VBlockStart && m_NumLine < m_VBlockY + m_VBlockSizeY) {
+									if (m_NumLine < m_VBlockY) {
+										m_VBlockY += InsertedCnt;
+										m_BlockStartLine += InsertedCnt;
+									} else
+										m_VBlockSizeY += InsertedCnt;
+								}
+
+								if (SelStart != -1 && (SelEnd == -1 || CurPos < SelEnd)) {
+									const int LastSegLen = !LS.Reverse
+											? PrevLine->GetCurPos()
+											: Segments[InsertedCnt].second;
+									if (CurPos >= SelStart) {
+										FirstLine->Select(SelStart, -1);
+										for (Edit *p = FirstLine->m_next; p && p != PrevLine; p = p->m_next)
+											p->Select(0, -1);
+										PrevLine->Select(0,
+												SelEnd == -1 ? -1 : Max(0, LastSegLen + SelEnd - CurPos - SStrLen));
+									} else {
+										FirstLine->Select(-1, 0);
+										PrevLine->Select(Max(0, LastSegLen + SelStart - CurPos - SStrLen),
+												SelEnd == -1 ? -1 : Max(0, LastSegLen + SelEnd - CurPos - SStrLen));
+										if (m_BlockStart == FirstLine) {
+											m_BlockStart = PrevLine;
+											m_BlockStartLine += InsertedCnt;
+										}
+									}
+								} else if (m_BlockStart && m_NumLine < m_BlockStartLine)
+									m_BlockStartLine += InsertedCnt;
+							}
+
+							if (!LS.Reverse) {
+								m_CurLine = PrevLine;
+								CurPtr = PrevLine;
+								m_NumLine += InsertedCnt;
+								NewNumLine += InsertedCnt;
 							} else {
-								for (; SearchLength; SearchLength--) {
-									ProcessKey(KEY_DEL);
-								}
+								FirstLine->SetCurPos(CurPos);
 							}
 
-							int Cnt = 0;
-							const wchar_t *Tmp = ReplaceStrCurrent;
-
-							while ((Tmp = wcschr(Tmp, L'\r'))) {
-								Cnt++;
-								Tmp++;
-							}
-
-							if (Cnt > 0) {
-								CurPtr = m_CurLine;
-								NewNumLine+= Cnt;
-							}
-
-							soFlags.Change(FEDITOR_OVERTYPE, SaveOvertypeMode);
+							TextChanged(true);
 						}
 						else {
-							/* Fast method */
-							const int SStrLen = SearchLength;
-							const int RStrLen = ReplaceStrCurrent.GetLength();
-							int StrLen;
-							const wchar_t *Str, *Eol;
-							m_CurLine->GetBinaryString(&Str, &Eol, StrLen);
-							int EolLen = StrLength(Eol);
-							int NewStrLen = StrLen - SStrLen + RStrLen + EolLen;
-							wchar_t *NewStr = new wchar_t[NewStrLen + 1];
-							int CurPos = m_CurLine->GetCurPos();
-							wmemcpy(NewStr, Str, CurPos);
-							wmemcpy(NewStr + CurPos, ReplaceStrCurrent, RStrLen);
-							wmemcpy(NewStr + CurPos + RStrLen, Str + CurPos + SStrLen, StrLen - CurPos - SStrLen);
-							wmemcpy(NewStr + NewStrLen - EolLen, Eol, EolLen);
+							std::vector<wchar_t> Buf;
+							Buf.reserve(StrLen - SStrLen + RStrLen + EolLen);
+							Buf.insert(Buf.end(), Str, Str + CurPos);
+							Buf.insert(Buf.end(), RStr, RStr + RStrLen);
+							Buf.insert(Buf.end(), Str + CurPos + SStrLen, Str + StrLen);
+							Buf.insert(Buf.end(), Eol, Eol + EolLen);
+
+							soFlags.Set(FEDITOR_NEWUNDO);
 							AddUndoData(m_CurLine, m_NumLine);
+
+							const wchar_t *NewData = Buf.empty() ? L"" : Buf.data();
+							const int NewLen = static_cast<int>(Buf.size());
 
 							if (!LS.Reverse) {
 								if (m_CurLine->GetConvertTabs() == EXPAND_ALLTABS) {
 									m_CurLine->SetConvertTabs(EXPAND_NOTABS);      // change temporarily
-									m_CurLine->SetBinaryString(NewStr, NewStrLen);
+									m_CurLine->SetBinaryString(NewData, NewLen);
 									m_CurLine->SetCurPos(CurPos + RStrLen);
 									m_CurLine->ExpandTabs();                       // ExpandTabs() adjusts m_CurPos
 									m_CurLine->SetConvertTabs(EXPAND_ALLTABS);     // restore
 								}
 								else {
-									m_CurLine->SetBinaryString(NewStr, NewStrLen);
+									m_CurLine->SetBinaryString(NewData, NewLen);
 									m_CurLine->SetCurPos(CurPos + RStrLen);
 								}
 							}
 							else {
-								m_CurLine->SetBinaryString(NewStr, NewStrLen);
+								m_CurLine->SetBinaryString(NewData, NewLen);
 								m_CurLine->SetCurPos(CurPos);
 							}
 
-							delete[] NewStr;
 							TextChanged(true);
 						}
-
-						m_Pasting--;
 					}
 				}
 
