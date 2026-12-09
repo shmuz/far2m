@@ -52,8 +52,6 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "TPreRedrawFunc.hpp"
 #include "xlat.hpp"
 
-size_t EditorUndoData::UndoDataSize = 0;
-
 static bool GlobalReplaceMode;
 
 static int EditorID = 0;
@@ -74,6 +72,7 @@ Editor::Editor(ScreenObject *Owner, bool DialogUsed)
 	m_UndoPos(m_UndoData.end()),
 	m_UndoSavePos(m_UndoData.end()),
 	m_UndoSkipLevel(0),
+	m_UndoDataSize(0),
 	m_LastChangeStrPos(0),
 	m_NumLastLine(0),
 	m_NumLine(0),
@@ -148,6 +147,7 @@ void Editor::FreeAllocatedData(bool FreeUndo)
 	m_UndoSavePos = m_UndoData.end();
 	m_UndoPos = m_UndoData.end();
 	m_UndoSkipLevel = 0;
+	m_UndoDataSize = 0;
 	ClearStackBookmarks();
 	m_TopList = m_EndList = m_CurLine = nullptr;
 	m_NumLastLine = 0;
@@ -3343,8 +3343,10 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 		}
 
 		if (GetSearchReplaceParams(ReplaceMode, LS, SearchHistoryName, ReplaceHistoryName, HelpTopic,
-					ReplaceMode ? &EditorReplaceId : &EditorSearchId))
+					ReplaceMode ? &EditorReplaceId : &EditorSearchId)) {
 			m_LastSearch = LS;
+			ScrBuf.Flush();
+		}
 		else
 			return false;
 	}
@@ -3371,9 +3373,12 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 		SetCursorType(false, -1);
 
 		const int StartLine = m_NumLine;
+		const int OrigTotal = LS.Reverse ? StartLine : (m_NumLastLine - StartLine);
+		int OrigLinesProcessed = 0;
 		int NewNumLine = m_NumLine;
 		DWORD StartTime = WINPORT(GetTickCount)();
 		unsigned int LinesChecked = 0;
+		size_t CharsChecked = 0;
 		Edit *CurPtr = m_CurLine;
 		int FromPos = m_CurLine->GetCurPos();
 		bool SkipEmptyAtStart = false;
@@ -3386,6 +3391,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 
 		auto ChangeLine = [&] {
 			SkipEmptyAtStart = false;
+			OrigLinesProcessed++;
 			if (!LS.Reverse) {
 				CurPtr = CurPtr->m_next;
 				FromPos = 0;
@@ -3630,7 +3636,9 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 		}
 
 		while (CurPtr) {
-			if ((++LinesChecked & 0x3F) == 0) {
+			CharsChecked += static_cast<size_t>(CurPtr->GetLength()) + 1;
+			if ((++LinesChecked & 0x3F) == 0 || CharsChecked >= 0x10000) {
+				CharsChecked = 0;
 				DWORD CurTime = WINPORT(GetTickCount)();
 
 				if (CurTime - StartTime > RedrawTimeout) {
@@ -3641,9 +3649,8 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 
 					StartTime = WINPORT(GetTickCount)();
 					SetCursorType(false, -1);
-					int Total = LS.Reverse ? StartLine : m_NumLastLine - StartLine;
-					int Current = abs(NewNumLine - StartLine);
-					EditorShowMsg(Msg::EditSearchTitle, Msg::EditSearchingFor, strMsgStr, ToPercent64(Current, Total));
+					EditorShowMsg(Msg::EditSearchTitle, Msg::EditSearchingFor, strMsgStr,
+							ToPercent64(OrigLinesProcessed, OrigTotal));
 				}
 			}
 
@@ -3850,6 +3857,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 								Msg::EditAskReplace, QSearchStr, Msg::EditAskReplaceWith, QReplaceStr,
 								Msg::EditReplace, Msg::EditReplaceAll, Msg::EditSkip, Msg::EditCancel);
 						PreRedraw.Push(pitem);
+						ScrBuf.Flush();
 						StartTime = WINPORT(GetTickCount)();
 
 						switch (MsgCode) {
@@ -4576,6 +4584,31 @@ void Editor::AddUndoData(int Type, const wchar_t *Str, const wchar_t *Eol, int S
 	if (soFlags.Check(FEDITOR_DISABLEUNDO))
 		return;
 
+	if (!m_EdOpt.UndoSize) {
+		if (!m_UndoData.empty()) {
+			m_UndoData.clear();
+			m_UndoDataSize = 0;
+			m_UndoPos = m_UndoData.end();
+			m_UndoSavePos = m_UndoData.end();
+		}
+		m_UndoSkipLevel = 0;
+		soFlags.Clear(FEDITOR_NEWUNDO);
+		soFlags.Set(FEDITOR_UNDOSAVEPOSLOST);
+		return;
+	}
+
+	if (m_UndoSkipLevel > 0) {
+		if (Type == UNDO_BEGIN)
+			++m_UndoSkipLevel;
+		else if (Type == UNDO_END)
+			--m_UndoSkipLevel;
+
+		soFlags.Clear(FEDITOR_NEWUNDO);
+		if (m_UndoSavePos == m_UndoData.end())
+			soFlags.Set(FEDITOR_UNDOSAVEPOSLOST);
+		return;
+	}
+
 	if (StrNum == -1)
 		StrNum = m_NumLine;
 
@@ -4586,6 +4619,7 @@ void Editor::AddUndoData(int Type, const wchar_t *Str, const wchar_t *Eol, int S
 			soFlags.Set(FEDITOR_UNDOSAVEPOSLOST);
 		}
 
+		m_UndoDataSize -= u->MemoryUsage();
 		u = m_UndoData.erase(u);
 	}
 
@@ -4597,6 +4631,7 @@ void Editor::AddUndoData(int Type, const wchar_t *Str, const wchar_t *Eol, int S
 
 		if (PrevUndo != m_UndoData.end() && PrevUndo->Type == UNDO_BEGIN) {
 			const bool WasSavePos = (PrevUndo == m_UndoSavePos);
+			m_UndoDataSize -= PrevUndo->MemoryUsage();
 			m_UndoData.erase(PrevUndo);
 			m_UndoPos = m_UndoData.empty() ? m_UndoData.end() : std::prev(m_UndoData.end());
 
@@ -4616,12 +4651,47 @@ void Editor::AddUndoData(int Type, const wchar_t *Str, const wchar_t *Eol, int S
 	}
 
 	soFlags.Clear(FEDITOR_NEWUNDO);
-	m_UndoData.push_back(EditorUndoData());
-	m_UndoPos = --m_UndoData.end();
+
+	const size_t NeedBytes = EditorUndoData::EstimateMemoryUsage(Str != nullptr, Length);
+	if (NeedBytes > m_EdOpt.UndoSize) {
+		while (!m_UndoData.empty()) {
+			auto first = m_UndoData.begin();
+
+			if (first->Type == UNDO_BEGIN)
+				++m_UndoSkipLevel;
+
+			if (first->Type == UNDO_END && m_UndoSkipLevel > 0)
+				--m_UndoSkipLevel;
+
+			if (m_UndoSavePos == m_UndoData.end())
+				soFlags.Set(FEDITOR_UNDOSAVEPOSLOST);
+
+			if (first == m_UndoSavePos)
+				m_UndoSavePos = m_UndoData.end();
+
+			m_UndoDataSize -= first->MemoryUsage();
+			m_UndoData.erase(first);
+		}
+
+		if (Type == UNDO_BEGIN)
+			++m_UndoSkipLevel;
+		else if (Type == UNDO_END && m_UndoSkipLevel > 0)
+			--m_UndoSkipLevel;
+
+		if (m_UndoSavePos == m_UndoData.end())
+			soFlags.Set(FEDITOR_UNDOSAVEPOSLOST);
+
+		m_UndoPos = m_UndoData.end();
+		return;
+	}
+
+	m_UndoData.emplace_back();
+	m_UndoPos = std::prev(m_UndoData.end());
 	m_UndoPos->SetData(Type, Str, Eol, StrNum, StrPos, Length);
+	m_UndoDataSize += m_UndoPos->MemoryUsage();
 
 	while (!m_UndoData.empty()
-			&& (EditorUndoData::GetUndoDataSize() > m_EdOpt.UndoSize || m_UndoSkipLevel > 0)) {
+			&& (m_UndoDataSize > m_EdOpt.UndoSize || m_UndoSkipLevel > 0)) {
 		auto u = m_UndoData.begin();
 
 		if (u->Type == UNDO_BEGIN)
@@ -4636,6 +4706,7 @@ void Editor::AddUndoData(int Type, const wchar_t *Str, const wchar_t *Eol, int S
 		if (u == m_UndoSavePos)
 			m_UndoSavePos = m_UndoData.end();
 
+		m_UndoDataSize -= u->MemoryUsage();
 		m_UndoData.erase(u);
 	}
 
@@ -4697,8 +4768,10 @@ void Editor::Undo(bool redo)
 
 		switch (ud->Type) {
 			case UNDO_INSSTR:
+				m_UndoDataSize -= ud->MemoryUsage();
 				ud->SetData(UNDO_DELSTR, m_CurLine->GetString(), m_CurLine->GetEOL(), ud->StrNum, ud->StrPos,
 						m_CurLine->GetLength());
+				m_UndoDataSize += ud->MemoryUsage();
 				DeleteString(m_CurLine, m_NumLine, true, m_NumLine > 0 ? m_NumLine - 1 : m_NumLine);
 				break;
 			case UNDO_DELSTR:
@@ -4733,7 +4806,9 @@ void Editor::Undo(bool redo)
 				}
 
 				m_CurLine->SetCurPos(ud->StrPos);
+				m_UndoDataSize -= ud->MemoryUsage();
 				ud->SetData(tmp.Type, tmp.Str, tmp.EOL, tmp.StrNum, tmp.StrPos, tmp.Length);
+				m_UndoDataSize += ud->MemoryUsage();
 				break;
 			}
 		}

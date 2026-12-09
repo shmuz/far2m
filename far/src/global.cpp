@@ -93,7 +93,7 @@ FARString g_strDirToSet;
 
 int Macro_DskShowPosType=0; // для какой панели вызывали меню выбора дисков (0 - ничерта не вызывали, 1 - левая (AltF1), 2 - правая (AltF2))
 
-DWORD RedrawTimeout=200;
+const DWORD RedrawTimeout=200;
 
 FormatScreen FS;
 

@@ -87,7 +87,7 @@ extern FARString g_strDirToSet; //RAVE!!!
 
 extern int Macro_DskShowPosType; // для какой панели вызывали меню выбора дисков (0 - ничерта не вызывали, 1 - левая (AltF1), 2 - правая (AltF2))
 
-extern DWORD RedrawTimeout;
+extern const DWORD RedrawTimeout;
 
 extern FormatScreen FS;
 

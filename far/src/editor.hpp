@@ -83,38 +83,46 @@ struct EditorUndoData
 	int Length {0};
 	wchar_t *Str {nullptr};
 
-private:
-	static size_t UndoDataSize;
-
 public:
 	EditorUndoData() = default;
-	~EditorUndoData() {
-		UndoDataSize -= Length;
-		delete[] Str;
+	EditorUndoData(const EditorUndoData &) = delete;
+	EditorUndoData &operator=(const EditorUndoData &) = delete;
+	~EditorUndoData() { delete[] Str; }
+
+	static size_t EstimateMemoryUsage(bool HasStr, int aLength)
+	{
+		return sizeof(EditorUndoData) + 2 * sizeof(void *)
+				+ (HasStr ? (static_cast<size_t>(aLength > 0 ? aLength : 0) + 1) * sizeof(wchar_t) : 0);
 	}
 
-	static size_t GetUndoDataSize() { return UndoDataSize; }
+	size_t MemoryUsage() const
+	{
+		return EstimateMemoryUsage(Str != nullptr, Length);
+	}
 
 	void SetData(int aType, const wchar_t *aStr, const wchar_t *aEol, int aStrNum, int aStrPos, int aLength)
 	{
 		Type = aType;
 		StrPos = aStrPos;
 		StrNum = aStrNum;
-		UndoDataSize -= Length;
-		UndoDataSize += aLength;
-		Length = aLength;
-		far_wcsncpy(EOL, aEol ? aEol : L"", ARRAYSIZE(EOL) - 1);
+		if (aEol != EOL)
+			far_wcsncpy(EOL, aEol ? aEol : L"", ARRAYSIZE(EOL) - 1);
 
 		delete[] Str;
+		Str = nullptr;
+		Length = 0;
 
 		if (aStr) {
-			Str = new (std::nothrow) wchar_t[aLength + 1];
+			const int SafeLen = aLength > 0 ? aLength : 0;
+			Str = new (std::nothrow) wchar_t[SafeLen + 1];
 
-			if (Str)
-				wmemmove(Str, aStr, aLength);
+			if (Str) {
+				if (SafeLen > 0)
+					wmemmove(Str, aStr, SafeLen);
+				Str[SafeLen] = 0;
+				Length = SafeLen;
+			}
 		}
-		else
-			Str = nullptr;
 	}
 };
 
@@ -172,6 +180,7 @@ private:
 	std::list<EditorUndoData>::iterator m_UndoPos;
 	std::list<EditorUndoData>::iterator m_UndoSavePos;
 	int m_UndoSkipLevel;
+	size_t m_UndoDataSize;
 
 	int m_LastChangeStrPos;
 	int m_NumLastLine;
