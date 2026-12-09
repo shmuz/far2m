@@ -1473,13 +1473,18 @@ int Edit::ProcessKey(FarKey Key)
 // обработка Ctrl-Q
 int Edit::ProcessCtrlQ()
 {
-	INPUT_RECORD rec;
+	if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
+		return TRUE;
+
+	INPUT_RECORD rec{};
 	FarKey Key;
 
 	for (;;) {
 		Key = GetInputRecord(&rec);
 
-		if (Key != KEY_NONE && Key != KEY_IDLE && rec.Event.KeyEvent.uChar.AsciiChar)
+		if (Key != KEY_NONE && Key != KEY_IDLE
+				&& rec.EventType == KEY_EVENT && rec.Event.KeyEvent.bKeyDown
+				&& rec.Event.KeyEvent.uChar.UnicodeChar)
 			break;
 
 		if (Key == KEY_CONSOLE_BUFFER_RESIZE) {
@@ -1500,10 +1505,14 @@ int Edit::ProcessCtrlQ()
 		soFlags.Clear(FEDITLINE_CLEARFLAG);
 	  EditOutDisabled--;
 	*/
-	CHAR ch = rec.Event.KeyEvent.uChar.UnicodeChar;
-	if( rec.Event.KeyEvent.dwControlKeyState & (LEFT_CTRL_PRESSED |RIGHT_CTRL_PRESSED ) && ch >= 'A' && ch <= 'Z'  )
-		ch -= ('A' - 1); // convert to binary
-	return InsertKey(ch);
+	WCHAR ch = rec.Event.KeyEvent.uChar.UnicodeChar;
+	if (rec.Event.KeyEvent.dwControlKeyState & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) {
+		if (ch >= L'A' && ch <= L'Z')
+			ch -= (L'A' - 1); // convert to binary
+		else if (ch >= L'a' && ch <= L'z')
+			ch -= (L'a' - 1); // convert to binary
+	}
+	return InsertKey(static_cast<FarKey>(ch));
 }
 
 bool Edit::ProcessInsPlainText(const wchar_t *str)
