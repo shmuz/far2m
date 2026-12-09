@@ -51,19 +51,37 @@ FilePositionCache::~FilePositionCache()
 void FilePositionCache::ApplyElementsLimit()
 {
 	ConfigOptAssertLoaded();
-	int MaxPositionCache = Opt.MaxPositionCache;
+	const uint64_t MaxPositionCache =
+			Opt.MaxPositionCache > 0 ? static_cast<uint64_t>(Opt.MaxPositionCache) : 0;
+	const uint64_t LimitThreshold = MaxPositionCache + MaxPositionCache / 4 + 16;
 
-	if ((int)_kfh->SectionsCount() > MaxPositionCache + MaxPositionCache / 4 + 16)
+	if (static_cast<uint64_t>(_kfh->SectionsCount()) > LimitThreshold)
 	{
 		std::vector<std::string> sections = _kfh->EnumSections();
-		std::sort(sections.begin(), sections.end(),
-			[&](const std::string &a, const std::string &b) -> bool {
-			return _kfh->GetULL(a, "TS", 0) <  _kfh->GetULL(b, "TS", 0);
+		if (sections.size() <= MaxPositionCache)
+			return;
+
+		if (MaxPositionCache == 0) {
+			for (const auto &sec : sections) {
+				_kfh->RemoveSection(sec);
+			}
+			return;
+		}
+
+		std::vector<std::pair<unsigned long long, std::string>> entries;
+		entries.reserve(sections.size());
+		for (auto &sec : sections) {
+			entries.emplace_back(_kfh->GetULL(sec, "TS", 0), std::move(sec));
+		}
+
+		const size_t cnt = entries.size() - static_cast<size_t>(MaxPositionCache);
+		std::nth_element(entries.begin(), entries.begin() + cnt, entries.end(),
+			[](const auto &a, const auto &b) -> bool {
+			return a.first < b.first;
 		});
 
-		int cnt = (int)sections.size() - MaxPositionCache;
-		for (int i = 0; i < cnt; ++i) {
-			_kfh->RemoveSection(sections[i]);
+		for (size_t i = 0; i < cnt; ++i) {
+			_kfh->RemoveSection(entries[i].second);
 		}
 	}
 }
@@ -88,6 +106,11 @@ void FilePositionCache::CheckForSave()
 
 static void MakeSectionName(const wchar_t *name, std::string &section)
 {
+	if (!name || !*name) {
+		section.clear();
+		return;
+	}
+
 	if (*name != L'<') {
 		FARString full_name;
 		ConvertNameToFull(name, full_name);
@@ -126,6 +149,9 @@ static size_t PositionCountToSave(const DWORD64 *position)
 
 void FilePositionCache::AddPosition(const wchar_t *name, PosCache& poscache)
 {
+	if (!name || !*name)
+		return;
+
 	if (!_kfh) {
 		_kfh.reset(new KeyFileHelper(_kf_path));
 	}
@@ -169,7 +195,8 @@ void FilePositionCache::AddPosition(const wchar_t *name, PosCache& poscache)
 			}
 		}
 
-		_kfh->SetULL(section, "TS", time(NULL));
+		const time_t now = time(NULL);
+		_kfh->SetULL(section, "TS", now > 0 ? static_cast<unsigned long long>(now) : 0ULL);
 
 	} else {
 		_kfh->RemoveSection(section);
@@ -180,6 +207,9 @@ void FilePositionCache::AddPosition(const wchar_t *name, PosCache& poscache)
 
 bool FilePositionCache::GetPosition(const wchar_t *name, PosCache& poscache)
 {
+	if (!name || !*name)
+		return false;
+
 	std::string section;
 	MakeSectionName(name, section);
 
