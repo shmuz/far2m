@@ -120,9 +120,22 @@ void History::ResetPosition()
 
 bool History::IsAllowedForHistory(const wchar_t *Str) const
 {
+	if (!Str)
+		return false;
+
 	if (mHistoryType == HISTORYTYPE_CMD) {
 		static FileMasksProcessor fmp;
-		return !(fmp.Set(Opt.AutoComplete.Exceptions, FMF_SILENT) && fmp.Compare(Str, true));
+		static FARString sLastExceptions;
+		static bool sInitialized = false;
+		static bool sMaskValid = false;
+
+		if (!sInitialized || sLastExceptions != Opt.AutoComplete.Exceptions) {
+			sLastExceptions = Opt.AutoComplete.Exceptions;
+			sMaskValid = fmp.Set(sLastExceptions, FMF_SILENT);
+			sInitialized = true;
+		}
+
+		return !(sMaskValid && fmp.Compare(Str, true));
 	}
 	return true;
 }
@@ -130,7 +143,7 @@ bool History::IsAllowedForHistory(const wchar_t *Str) const
 void History::AddToHistory(const wchar_t *Str, int Type, const wchar_t *Data, uint32_t PluginId,
 		const wchar_t *File)
 {
-	if (!mEnableAdd)
+	if (!mEnableAdd || !Str || mMaxCount == 0)
 		return;
 
 	if (CtrlObject->Macro.IsExecuting() && CtrlObject->Macro.IsHistoryDisabled(mHistoryType))
@@ -177,23 +190,29 @@ void History::AddToHistory(const wchar_t *Str, int Type, const wchar_t *Data, ui
 	mList.push_back(std::move(AddRecord));
 	ResetPosition();
 
-	if (*mEnableSave)
+	if (mEnableSave && *mEnableSave)
 		SaveHistory();
 }
 
 bool History::SaveHistory()
 {
-	if (!*mEnableSave)
+	if (!mEnableSave || !*mEnableSave)
 		return true;
 
 	if (mList.empty()) {
-		ConfigWriter(mStrRegKey).RemoveSection();
-		return true;
+		ConfigWriter cfg_writer(mStrRegKey);
+		cfg_writer.RemoveSection();
+		const bool ret = cfg_writer.Save();
+		if (ret) {
+			mLoadedStat = ConfigReader::SavedSectionStat(mStrRegKey);
+		}
+		return ret;
 	}
 
 	// for dialogs, locked items should show first (be last in the list)
 	if (mHistoryType == HISTORYTYPE_DIALOG) {
 		std::stable_partition(mList.begin(), mList.end(), [](const auto &x) { return !x.Lock; });
+		ResetPosition();
 	}
 
 	bool ret = false;
@@ -304,8 +323,10 @@ bool History::ReadHistory()
 
 	ConfigReader cfg_reader(mStrRegKey);
 
-	if (!cfg_reader.GetString(strLines, NKeyLines))
+	if (!cfg_reader.GetString(strLines, NKeyLines)) {
+		mLoadedStat = ConfigReader::SavedSectionStat(mStrRegKey);
 		return false;
+	}
 
 	int Version = cfg_reader.GetInt(NKeyVersion, SAVE_VERSION - 1);
 	cfg_reader.GetBytes(vTimes, NKeyTimes);
@@ -560,13 +581,13 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 
 		if (SetUpMenuPos) {
 			const auto ItemCount = HistoryMenu.GetItemCount();
-			Pos.SelectPos = ItemCount ? Min(Pos.SelectPos, ItemCount - 1) : 0;
-			Pos.TopPos = Min(Pos.TopPos, ItemCount - Height);
+			Pos.SelectPos = ItemCount ? Max(0, Min(Pos.SelectPos, ItemCount - 1)) : 0;
+			Pos.TopPos = Max(0, Min(Pos.TopPos, ItemCount - Height));
 			HistoryMenu.SetSelectPos(&Pos);
 			SetUpMenuPos = false;
 		}
 		else if (DeltaMenuPos >= 0) {
-			Pos.TopPos = Min(Pos.SelectPos - DeltaMenuPos, HistoryMenu.GetItemCount() - Height);
+			Pos.TopPos = Max(0, Min(Pos.SelectPos - DeltaMenuPos, HistoryMenu.GetItemCount() - Height));
 			HistoryMenu.SetSelectPos(&Pos);
 			DeltaMenuPos = -1;
 		}
@@ -610,7 +631,11 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 						std::vector<std::list<HistoryRecord>::iterator> to_remove;
 
 						for (auto it = mList.begin(); it != mList.end(); ++it) {
-							if (!it->Lock && apiGetFileAttributes(it->strName) == INVALID_FILE_ATTRIBUTES)
+							if (!it->Lock
+									&& it->PluginId == SYSID_FAR
+									&& it->Type != HR_EXTERNAL && it->Type != HR_EXTERNAL_WAIT
+									&& (mHistoryType == HISTORYTYPE_VIEW || it->Type == HR_DEFAULT)
+									&& apiGetFileAttributes(it->strName) == INVALID_FILE_ATTRIBUTES)
 								to_remove.push_back(it);
 						}
 
@@ -821,10 +846,13 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 
 void History::GetPrev(FARString &strStr)
 {
-	if (!mList.empty() && mIterCmdLine != mList.begin()) {
-		mIterCmdLine--;
-	}
-	else {
+	if (mIterCmdLine == mList.end()) {
+		SyncChanges();
+		if (!mList.empty())
+			mIterCmdLine = std::prev(mList.end());
+	} else if (mIterCmdLine != mList.begin()) {
+		--mIterCmdLine;
+	} else {
 		SyncChanges();
 		mIterCmdLine = mList.begin();
 	}
@@ -902,6 +930,9 @@ bool History::GetSimilar(FARString &strStr, int LastCmdPartLength, bool bAppend)
 
 bool History::GetAllSimilar(VMenu &HistoryMenu, const wchar_t *Str)
 {
+	if (!Str)
+		return false;
+
 	SyncChanges();
 	int Length = StrLength(Str);
 	for (auto Item = mList.rbegin(); Item != mList.rend(); Item++) {
