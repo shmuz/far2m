@@ -273,12 +273,17 @@ int Editor::GetRawData(wchar_t **DestBuf, int &SizeDestBuf, bool TextFormat)
 	// посчитаем количество строк и общий размер памяти (чтобы не дергать realloc)
 	Edit *CurPtr = m_TopList;
 
-	DWORD AllLength = 0;
+	size_t AllLength = 0;
 
 	while (CurPtr) {
 		CurPtr->GetBinaryString(&SaveStr, &EndSeq, Length);
-		AllLength+= Length + StrLength(!TextFormat ? EndSeq : m_GlobalEOL) + 1;
+		AllLength+= Length + StrLength(!TextFormat ? EndSeq : m_GlobalEOL);
 		CurPtr = CurPtr->m_next;
+	}
+
+	if (!DestBuf) {
+		SizeDestBuf = static_cast<int>(AllLength);
+		return TRUE;
 	}
 
 	wchar_t *MemEditStr = reinterpret_cast<wchar_t *>(malloc((AllLength + 8) * sizeof(wchar_t)));
@@ -316,8 +321,7 @@ int Editor::GetRawData(wchar_t **DestBuf, int &SizeDestBuf, bool TextFormat)
 		*PDest = 0;
 
 		SizeDestBuf = (int)(PDest - MemEditStr);
-		if (DestBuf)
-			*DestBuf = MemEditStr;
+		*DestBuf = MemEditStr;
 		return TRUE;
 	} else
 		return FALSE;
@@ -857,15 +861,9 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 
 		if (m_BlockStart || m_VBlockStart) {
 			TurnOffMarkingBlock();
-		}
-
-		if ((m_BlockStart || m_VBlockStart) && !m_EdOpt.PersistentBlocks)
-		//    if (m_BlockStart || m_VBlockStart && !m_EdOpt.PersistentBlocks)
-		{
-			TurnOffMarkingBlock();
 
 			if (!m_EdOpt.PersistentBlocks) {
-				static FarKey UnmarkKeys[] = {
+				static const FarKey UnmarkKeys[] = {
 						KEY_LEFT,
 						KEY_NUMPAD4,
 						KEY_RIGHT,
@@ -893,7 +891,7 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 						KEY_CTRLLEFT,
 						KEY_CTRLNUMPAD4,
 						KEY_CTRLRIGHT,
-						KEY_CTRLNUMPAD7,
+						KEY_CTRLNUMPAD6,
 						KEY_CTRLUP,
 						KEY_CTRLNUMPAD8,
 						KEY_CTRLDOWN,
@@ -908,15 +906,6 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 						UnmarkBlock();
 						break;
 					}
-			} else {
-				int StartSel, EndSel;
-				//        Edit *BStart=!m_BlockStart?m_VBlockStart:m_BlockStart;
-				//        BStart->GetRealSelection(StartSel,EndSel);
-				m_BlockStart->GetRealSelection(StartSel, EndSel);
-				_SVS(SysLog(L"[%d] PersistentBlocks! StartSel=%d, EndSel=%d", __LINE__, StartSel, EndSel));
-
-				if (StartSel == -1 || StartSel == EndSel)
-					UnmarkBlock();
 			}
 		}
 	}
@@ -1420,7 +1409,7 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 				if (SelStart != -1)
 					SelStart = m_CurLine->m_prev->RealPosToCell(SelStart);
 
-				if (SelStart != -1)
+				if (SelEnd != -1)
 					SelEnd = m_CurLine->m_prev->RealPosToCell(SelEnd);
 
 				if (SelStart == -1) {
