@@ -4590,8 +4590,8 @@ void Editor::AddUndoData(int Type, const wchar_t *Str, const wchar_t *Eol, int S
 	if (StrNum == -1)
 		StrNum = m_NumLine;
 
-	auto u = m_UndoPos;
-	for (u++; u != m_UndoData.end();) {
+	auto u = (m_UndoPos == m_UndoData.end()) ? m_UndoData.begin() : std::next(m_UndoPos);
+	while (u != m_UndoData.end()) {
 		if (u == m_UndoSavePos) {
 			m_UndoSavePos = m_UndoData.end();
 			soFlags.Set(FEDITOR_UNDOSAVEPOSLOST);
@@ -4600,17 +4600,18 @@ void Editor::AddUndoData(int Type, const wchar_t *Str, const wchar_t *Eol, int S
 		u = m_UndoData.erase(u);
 	}
 
-	auto PrevUndo = --m_UndoData.end();
+	auto PrevUndo = m_UndoData.empty() ? m_UndoData.end() : std::prev(m_UndoData.end());
 
 	if (Type == UNDO_END) {
 		if (PrevUndo != m_UndoData.end() && PrevUndo->Type != UNDO_BEGIN)
-			PrevUndo--;
+			PrevUndo = (PrevUndo == m_UndoData.begin()) ? m_UndoData.end() : std::prev(PrevUndo);
 
 		if (PrevUndo != m_UndoData.end() && PrevUndo->Type == UNDO_BEGIN) {
+			const bool WasSavePos = (PrevUndo == m_UndoSavePos);
 			m_UndoData.erase(PrevUndo);
-			m_UndoPos = --m_UndoData.end();
+			m_UndoPos = m_UndoData.empty() ? m_UndoData.end() : std::prev(m_UndoData.end());
 
-			if (PrevUndo == m_UndoSavePos)
+			if (WasSavePos)
 				m_UndoSavePos = m_UndoPos;
 
 			return;
@@ -4649,7 +4650,7 @@ void Editor::AddUndoData(int Type, const wchar_t *Str, const wchar_t *Eol, int S
 		m_UndoData.erase(u);
 	}
 
-	m_UndoPos = --m_UndoData.end();
+	m_UndoPos = m_UndoData.empty() ? m_UndoData.end() : std::prev(m_UndoData.end());
 }
 
 void Editor::AddUndoData(Edit *pEdit, int StrNum)
@@ -4660,9 +4661,12 @@ void Editor::AddUndoData(Edit *pEdit, int StrNum)
 
 void Editor::Undo(bool redo)
 {
+	if (m_UndoData.empty())
+		return;
+
 	auto ustart = m_UndoPos;
 	if (redo)
-		ustart++;
+		ustart = (ustart == m_UndoData.end()) ? m_UndoData.begin() : std::next(ustart);
 
 	if (ustart == m_UndoData.end())
 		return;
@@ -4672,7 +4676,7 @@ void Editor::Undo(bool redo)
 	int level = 0;
 	auto uend = ustart;
 
-	for (; uend != m_UndoData.end(); redo ? uend++ : uend--) {
+	for (;;) {
 		if (uend->Type == UNDO_BEGIN || uend->Type == UNDO_END) {
 			int l = uend->Type == UNDO_BEGIN ? -1 : 1;
 			level+= redo ? -l : l;
@@ -4680,6 +4684,16 @@ void Editor::Undo(bool redo)
 
 		if (level <= 0)
 			break;
+
+		if (redo) {
+			++uend;
+			if (uend == m_UndoData.end())
+				break;
+		} else {
+			if (uend == m_UndoData.begin())
+				break;
+			--uend;
+		}
 	}
 
 	if (level)
@@ -4741,7 +4755,7 @@ void Editor::Undo(bool redo)
 		redo ? ud++ : ud--;
 	}
 
-	m_UndoPos = redo ? ud : --ud;
+	m_UndoPos = redo ? ud : (ud == m_UndoData.begin() ? m_UndoData.end() : std::prev(ud));
 
 	if (!soFlags.Check(FEDITOR_UNDOSAVEPOSLOST) && m_UndoPos == m_UndoSavePos)
 		TextChanged(false);
