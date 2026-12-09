@@ -6362,33 +6362,38 @@ void Editor::AdjustVBlock(int PrevX)
 
 void Editor::Xlat()
 {
+	if (soFlags.Check(FEDITOR_LOCKMODE))
+		return;
+
 	Edit *CurPtr;
 	int Line;
 	bool DoXlat = false;
 	AddUndoData(UNDO_BEGIN);
 
 	if (m_VBlockStart) {
-		CurPtr = m_VBlockStart;
+		if (m_VBlockSizeX > 0 && m_VBlockSizeY > 0) {
+			CurPtr = m_VBlockStart;
 
-		for (Line = 0; CurPtr && Line < m_VBlockSizeY; Line++, CurPtr = CurPtr->m_next) {
-			int TBlockX = CurPtr->CellPosToReal(m_VBlockX);
-			int TBlockSizeX = CurPtr->CellPosToReal(m_VBlockX + m_VBlockSizeX) - CurPtr->CellPosToReal(m_VBlockX);
-			const wchar_t *CurStr, *EndSeq;
-			int Length;
-			CurPtr->GetBinaryString(&CurStr, &EndSeq, Length);
-			int CopySize = Length - TBlockX;
+			for (Line = 0; CurPtr && Line < m_VBlockSizeY; Line++, CurPtr = CurPtr->m_next) {
+				int TBlockX = CurPtr->CellPosToReal(m_VBlockX);
+				int TBlockSizeX = CurPtr->CellPosToReal(m_VBlockX + m_VBlockSizeX) - TBlockX;
+				const wchar_t *CurStr, *EndSeq;
+				int Length;
+				CurPtr->GetBinaryString(&CurStr, &EndSeq, Length);
 
-			if (CopySize > TBlockSizeX)
-				CopySize = TBlockSizeX;
+				if (TBlockX >= Length || TBlockSizeX <= 0)
+					continue;
 
-			AddUndoData(UNDO_EDIT, CurPtr->GetString(), CurPtr->GetEOL(), m_BlockStartLine + Line,
-					m_CurLine->GetCurPos(), CurPtr->GetLength());
-			auto Buf = CurPtr->m_Str.GetBuffer();
-			::Xlat(Buf, TBlockX, TBlockX + CopySize, Opt.XLat.Flags);
-			CurPtr->m_Str.ReleaseBuffer(Length);
+				int CopySize = Min(Length - TBlockX, TBlockSizeX);
+
+				AddUndoData(UNDO_EDIT, CurPtr->GetString(), CurPtr->GetEOL(), m_BlockStartLine + Line,
+						m_CurLine->GetCurPos(), Length);
+				auto Buf = CurPtr->m_Str.GetBuffer();
+				::Xlat(Buf, TBlockX, TBlockX + CopySize, Opt.XLat.Flags);
+				CurPtr->m_Str.ReleaseBuffer(Length);
+				DoXlat = true;
+			}
 		}
-
-		DoXlat = true;
 	} else {
 		Line = 0;
 		CurPtr = m_BlockStart;
@@ -6405,49 +6410,53 @@ void Editor::Xlat()
 					break;
 
 				const int CurLen = CurPtr->GetLength();
-				if (EndSel == -1)
+				if (EndSel == -1 || EndSel > CurLen)
 					EndSel = CurLen;    // StrLength(CurPtr->Str);
 
-				AddUndoData(UNDO_EDIT, CurPtr->GetString(), CurPtr->GetEOL(), m_BlockStartLine + Line,
-						m_CurLine->GetCurPos(), CurLen);
-				auto Buf = CurPtr->m_Str.GetBuffer();
-				::Xlat(Buf, StartSel, EndSel, Opt.XLat.Flags);
-				CurPtr->m_Str.ReleaseBuffer(CurLen);
+				if (StartSel < EndSel) {
+					AddUndoData(UNDO_EDIT, CurPtr->GetString(), CurPtr->GetEOL(), m_BlockStartLine + Line,
+							m_CurLine->GetCurPos(), CurLen);
+					auto Buf = CurPtr->m_Str.GetBuffer();
+					::Xlat(Buf, StartSel, EndSel, Opt.XLat.Flags);
+					CurPtr->m_Str.ReleaseBuffer(CurLen);
+					DoXlat = true;
+				}
+
 				Line++;
 				CurPtr = CurPtr->m_next;
 			}
-
-			DoXlat = true;
 		} else {
 			FARString &Str = m_CurLine->m_Str;
 			int start = m_CurLine->GetCurPos(), end, StrSize = m_CurLine->GetLength();    // StrLength(Str);
 			// $ 10.12.2000 IS
 			//   Обрабатываем только то слово, на котором стоит курсор, или то слово,
 			//   что находится левее позиции курсора на 1 символ
-			DoXlat = true;
+			if (StrSize > 0 && start >= 0 && start <= StrSize) {
+				if (start == StrSize || IsWordDiv(Opt.XLat.strWordDivForXlat, Str[start])) {
+					if (start > 0) {
+						start--;
+						DoXlat = !IsWordDiv(Opt.XLat.strWordDivForXlat, Str[start]);
+					}
+				} else {
+					DoXlat = true;
+				}
 
-			if (IsWordDiv(Opt.XLat.strWordDivForXlat, Str[start])) {
-				if (start)
-					start--;
+				if (DoXlat) {
+					while (start >= 0 && !IsWordDiv(Opt.XLat.strWordDivForXlat, Str[start]))
+						start--;
 
-				DoXlat = !IsWordDiv(Opt.XLat.strWordDivForXlat, Str[start]);
-			}
+					start++;
+					end = start + 1;
 
-			if (DoXlat) {
-				while (start >= 0 && !IsWordDiv(Opt.XLat.strWordDivForXlat, Str[start]))
-					start--;
+					while (end < StrSize && !IsWordDiv(Opt.XLat.strWordDivForXlat, Str[end]))
+						end++;
 
-				start++;
-				end = start + 1;
-
-				while (end < StrSize && !IsWordDiv(Opt.XLat.strWordDivForXlat, Str[end]))
-					end++;
-
-				AddUndoData(UNDO_EDIT, m_CurLine->GetString(), m_CurLine->GetEOL(), m_NumLine, start,
-						StrSize);
-				auto Buf = Str.GetBuffer();
-				::Xlat(Buf, start, end, Opt.XLat.Flags);
-				Str.ReleaseBuffer(StrSize);
+					AddUndoData(UNDO_EDIT, m_CurLine->GetString(), m_CurLine->GetEOL(), m_NumLine, start,
+							StrSize);
+					auto Buf = Str.GetBuffer();
+					::Xlat(Buf, start, end, Opt.XLat.Flags);
+					Str.ReleaseBuffer(StrSize);
+				}
 			}
 		}
 	}
