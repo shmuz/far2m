@@ -1153,26 +1153,33 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 				} else {
 					codepage = SelectCodePage(m_codepage, false, true, false, true);
 					if (codepage == CP_AUTODETECT) {
-						if (!GetFileFormat2(strFileName, codepage, nullptr, true, true)) {
+						const FARString &strDetectName =
+								strLoadedFileName.IsEmpty() ? strFullFileName : strLoadedFileName;
+						if (!GetFileFormat2(strDetectName, codepage, nullptr, true, true)) {
 							codepage = (UINT)-1;
 						}
 					}
 				}
 				if (codepage != (UINT)-1 && codepage != m_codepage) {
-					const bool need_reload = 0
+					const bool is_unicode_switch = 0
 							//								|| IsFixedSingleCharCodePage(m_codepage) != IsFixedSingleCharCodePage(codepage)
 							|| IsUTF8(m_codepage) != IsUTF8(codepage)
 							|| IsUTF7(m_codepage) != IsUTF7(codepage)
 							|| IsUTF16(m_codepage) != IsUTF16(codepage)
 							|| IsUTF32(m_codepage) != IsUTF32(codepage);
-					if (!IsFileModified() || !need_reload) {
+					const bool need_reload = is_unicode_switch && !strLoadedFileName.IsEmpty();
+					if (!IsFileModified() || !is_unicode_switch) {
 						soFlags.Set(FFILEEDIT_CODEPAGECHANGEDBYUSER);
 						if (need_reload) {
+							UINT OldCodePage = m_codepage;
 							m_editor->ProcessKey(KEY_CTRLU);
+							SaveToCache();
 							m_codepage = codepage;
 							int UserBreak = 0;
-							SaveToCache();
-							LoadFile(strLoadedFileName, UserBreak);
+							if (!LoadFile(strLoadedFileName, UserBreak) && m_editor->GetCodePage() != m_codepage) {
+								m_codepage = OldCodePage;
+								soFlags.Clear(FFILEEDIT_OPENFAILED);
+							}
 						} else {
 							SetCodePage(codepage);
 						}
@@ -1332,11 +1339,19 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 	}
 
 	m_editor->FreeAllocatedData(false);
+	auto AbortLoad = [&]() {
+		SysErrorCode = WINPORT(GetLastError)();
+		EditFile.Close();
+		soFlags.Set(FFILEEDIT_OPENFAILED);
+		if (!m_editor->m_TopList)
+			m_editor->InsertString(L"", 0);
+		return FALSE;
+	};
 	bool bCached = LoadFromCache(&cp);
 
 	DWORD FileAttributes = apiGetFileAttributes(Name);
 	if ((m_editor->m_EdOpt.ReadOnlyLock & 1) && IsLockAttributes(FileAttributes)) {
-		m_editor->soFlags.Swap(FEDITOR_LOCKMODE);
+		m_editor->soFlags.Set(FEDITOR_LOCKMODE);
 	}
 
 	// Проверяем поддерживается или нет загруженная кодовая страница
@@ -1349,16 +1364,13 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 	int StrLength, GetCode;
 	UINT dwCP = 0;
 	bool Detect = false;
+	bool bSignatureDetected = false;
 	if (m_codepage == CP_AUTODETECT || IsUnicodeOrUtfCodePage(m_codepage)) {
-		bool bSignatureDetected = false;
 		Detect = GetFileFormat(EditFile, dwCP, &bSignatureDetected, Opt.EdOpt.AutoDetectCodePage != 0);
 
 		// Проверяем поддерживается или нет задетектировання кодовая страница
 		if (Detect) {
 			Detect = IsCodePageSupported(dwCP);
-			if (Detect) {
-				m_AddSignature = (bSignatureDetected ? FB_YES : FB_NO);
-			}
 		}
 	}
 
@@ -1382,7 +1394,10 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 
 	m_editor->SetCodePage(m_codepage);    // BUGBUG
 
-	if (!IsUnicodeOrUtfCodePage(m_codepage)) {
+	const bool MatchingSignature = Detect && bSignatureDetected && (m_codepage == dwCP);
+	m_AddSignature = MatchingSignature ? FB_YES : FB_NO;
+
+	if (!MatchingSignature) {
 		EditFile.SetPointer(0, nullptr, FILE_BEGIN);
 	}
 
@@ -1392,8 +1407,7 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 
 	while ((GetCode = GetStr.GetString(&Str, m_codepage, StrLength))) {
 		if (GetCode == -1) {
-			EditFile.Close();
-			return FALSE;
+			return AbortLoad();
 		}
 
 		LastLineCR = false;
@@ -1405,8 +1419,7 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 			if (CheckForEscSilent()) {
 				if (ConfirmAbortOp()) {
 					UserBreak = 1;
-					EditFile.Close();
-					return FALSE;
+					return AbortLoad();
 				}
 			}
 
@@ -1438,8 +1451,7 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 		}
 
 		if (!m_editor->InsertString(Str, StrLength)) {
-			EditFile.Close();
-			return FALSE;
+			return AbortLoad();
 		}
 	}
 
@@ -1455,6 +1467,7 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 	EditFile.Close();
 	// if ( bCached )
 	m_editor->SetCacheParams(&cp);
+	m_editor->SetStartPos(-1, -1);
 	SysErrorCode = WINPORT(GetLastError)();
 	apiGetFindDataForExactPathName(Name, FileInfo);
 	EditorGetFileAttributes(Name);
