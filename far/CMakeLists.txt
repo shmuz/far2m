@@ -123,6 +123,7 @@ src/cfg/MaskGroups.cpp
 
 src/hist/history.cpp
 src/hist/poscache.cpp
+src/hist/statedb.cpp
 
 src/plug/plugapi.cpp
 src/plug/plugins.cpp
@@ -207,6 +208,8 @@ else()
     target_compile_definitions(far2m PRIVATE -DUSEUCD)
 endif()
 
+find_package(SQLite3 REQUIRED)
+
 target_compile_definitions(far2m PRIVATE -DUNICODE)
 
 target_include_directories(far2m PRIVATE
@@ -253,6 +256,8 @@ else()
     PRIVATE dl
     PRIVATE ${UCHARDET_LIBRARIES})
 endif()
+
+target_link_libraries(far2m PRIVATE SQLite::SQLite3)
 
 add_custom_command(TARGET far2m POST_BUILD
     COMMAND ln -sf ${EXECUTABLE_NAME} ${INSTALL_DIR}/far2m_askpass

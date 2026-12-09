@@ -1,5 +1,4 @@
 #pragma once
-#include "KeyFileHelper.h"
 /*
 poscache.hpp
 
@@ -34,6 +33,10 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 #include <WinCompat.h>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 const DWORD64 POS_NONE = _UI64_MAX;
 
@@ -48,9 +51,9 @@ const DWORD64 POS_NONE = _UI64_MAX;
 
 struct PosCache
 {
-    /*
-    Param:
-    	Editor:
+	/*
+	Param:
+		Editor:
 			Param[0] = Line
 			Param[1] = ScreenLine
 			Param[2] = LinePos
@@ -62,12 +65,12 @@ struct PosCache
 			Param[2] = Hex?
 			Param[3] = 0
 			Param[4] = CodePage
-    */
+	*/
 	DWORD64 Param[POSCACHE_PARAM_COUNT];
 
-    /*
-    Position
-    	Editor:
+	/*
+	Position
+		Editor:
 			Position[0] = [POSCACHE_BOOKMARK_COUNT] Line
 			Position[1] = [POSCACHE_BOOKMARK_COUNT] Cursor
 			Position[2] = [POSCACHE_BOOKMARK_COUNT] ScreenLine
@@ -77,7 +80,7 @@ struct PosCache
 			Position[1] = [POSCACHE_BOOKMARK_COUNT] SavePosLeft
 			Position[2] = [POSCACHE_BOOKMARK_COUNT] 0
 			Position[3] = [POSCACHE_BOOKMARK_COUNT] 0
-    */
+	*/
 	DWORD64 *Position[POSCACHE_POSITION_COUNT];
 };
 
@@ -90,12 +93,23 @@ enum FilePositionCacheKind
 class FilePositionCache
 {
 	private:
-		FilePositionCacheKind _kind;
-		std::string _kf_path;
-		std::unique_ptr<KeyFileHelper> _kfh;
+		struct MemEntry
+		{
+			bool Deleted = false;
+			DWORD64 Param[POSCACHE_PARAM_COUNT] {};
+			std::vector<uint8_t> Bookmarks;
+			int64_t Ts = 0;
+		};
 
-		void ApplyElementsLimit();
-		void CheckForSave();
+		FilePositionCacheKind _kind;
+		std::string _legacy_path;
+		bool _migration_checked = false;
+		std::unordered_map<std::string, MemEntry> _mem_cache;
+
+		bool IsSaveEnabled() const;
+		const char *MigrationMetaKey() const;
+		void MigrateLegacyIfNeeded();
+		void FlushMemCache();
 
 	public:
 		FilePositionCache(FilePositionCacheKind kind);
@@ -104,3 +118,4 @@ class FilePositionCache
 		void AddPosition(const wchar_t *Name, PosCache& poscache);
 		bool GetPosition(const wchar_t *Name, PosCache& poscache);
 };
+
