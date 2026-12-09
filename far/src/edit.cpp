@@ -177,6 +177,11 @@ DWORD Edit::SetCodePage(UINT codepage)
 			if (UsedDefaultChar)
 				Ret|= SETCP_WC2MBERROR;
 
+			if (length <= 0) {
+				Ret|= SETCP_OTHERERROR;
+				return Ret;
+			}
+
 			char *decoded = (char *)malloc(length);
 
 			if (!decoded) {
@@ -184,12 +189,24 @@ DWORD Edit::SetCodePage(UINT codepage)
 				return Ret;
 			}
 
-			WINPORT(WideCharToMultiByte)(m_codepage, 0, m_Str, StrSize(), decoded, length, nullptr, nullptr);
+			length = WINPORT(WideCharToMultiByte)(m_codepage, 0, m_Str, StrSize(), decoded, length, nullptr, nullptr);
+			if (length <= 0) {
+				free(decoded);
+				Ret|= SETCP_OTHERERROR;
+				return Ret;
+			}
+
 			int length2 = WINPORT(MultiByteToWideChar)(codepage, mb2wcFlags, decoded, length, nullptr, 0);
 
 			if (!length2 && WINPORT(GetLastError)() == ERROR_NO_UNICODE_TRANSLATION) {
 				Ret|= SETCP_MB2WCERROR;
 				length2 = WINPORT(MultiByteToWideChar)(codepage, 0, decoded, length, nullptr, 0);
+			}
+
+			if (length2 <= 0) {
+				free(decoded);
+				Ret|= SETCP_OTHERERROR;
+				return Ret;
 			}
 
 			wchar_t *encoded = (wchar_t *)malloc((length2 + 1) * sizeof(wchar_t));
@@ -201,8 +218,14 @@ DWORD Edit::SetCodePage(UINT codepage)
 			}
 
 			length2 = WINPORT(MultiByteToWideChar)(codepage, 0, decoded, length, encoded, length2);
-			encoded[length2] = L'\0';
 			free(decoded);
+			if (length2 <= 0) {
+				free(encoded);
+				Ret|= SETCP_OTHERERROR;
+				return Ret;
+			}
+
+			encoded[length2] = L'\0';
 			m_Str.Copy(encoded, length2);
 			free(encoded);
 			m_HasSpecialWidthChars = false;
@@ -1260,12 +1283,14 @@ int Edit::ProcessKey(FarKey Key)
 			if (m_CurPos >= StrSize())
 				return FALSE;
 
-			if (m_SelStart != -1) {
+			const int DelCount = m_Mask.IsEmpty() ? Max(0, CalcPosFwd() - m_CurPos) : 1;
+
+			if (m_SelStart != -1 && DelCount > 0) {
 				if (m_SelEnd != -1 && m_CurPos < m_SelEnd)
-					m_SelEnd--;
+					m_SelEnd -= Min(DelCount, m_SelEnd - m_CurPos);
 
 				if (m_CurPos < m_SelStart)
-					m_SelStart--;
+					m_SelStart -= Min(DelCount, m_SelStart - m_CurPos);
 
 				if (m_SelEnd != -1 && m_SelEnd <= m_SelStart) {
 					m_SelStart = -1;
@@ -1291,11 +1316,8 @@ int Edit::ProcessKey(FarKey Key)
 
 				if (j < Limit && CheckCharMask(m_Mask[j]))
 					m_Str.ReplaceChar(j, L' ');
-			} else {
-				auto NextPos = CalcPosFwd();
-				if (NextPos > m_CurPos) {
-					m_Str.Replace(m_CurPos, NextPos - m_CurPos, L"", 0);
-				}
+			} else if (DelCount > 0) {
+				m_Str.Replace(m_CurPos, DelCount, L"", 0);
 			}
 
 			Changed(true);
@@ -2035,11 +2057,16 @@ void Edit::InsertTab()
 		return;
 
 	const int Pos = m_CurPos;
-	const int S = m_TabSize - (Pos % m_TabSize);
+	int S = m_TabSize - (Pos % m_TabSize);
+	if (m_MaxLength != -1) {
+		S = Min(S, m_MaxLength - StrSize());
+		if (S <= 0)
+			return;
+	}
 
 	if (m_SelStart != -1) {
-		if (Pos <= m_SelStart) {
-			m_SelStart+= S - (Pos == m_SelStart ? 0 : 1);
+		if (Pos < m_SelStart) {
+			m_SelStart+= S;
 		}
 
 		if (m_SelEnd != -1 && Pos < m_SelEnd) {
@@ -2047,6 +2074,7 @@ void Edit::InsertTab()
 		}
 	}
 
+	m_PrevCurPos = m_CurPos;
 	m_CurPos+= S;
 	m_Str.Replace(Pos, 0, L' ', S);
 	Changed();
@@ -2065,10 +2093,12 @@ void Edit::ExpandTabs()
 		changed = true;
 		Pos = (int)(TabPtr - m_Str);
 		int S = m_TabSize - (Pos % m_TabSize);
+		if (m_MaxLength != -1)
+			S = Min(S, Max(1, m_MaxLength - StrSize() + 1));
 
 		if (m_SelStart != -1) {
-			if (Pos <= m_SelStart) {
-				m_SelStart+= S - (Pos == m_SelStart ? 0 : 1);
+			if (Pos < m_SelStart) {
+				m_SelStart+= S - 1;
 			}
 
 			if (m_SelEnd != -1 && Pos < m_SelEnd) {
@@ -2080,6 +2110,7 @@ void Edit::ExpandTabs()
 			m_CurPos+= S - 1;
 
 		m_Str.Replace(Pos, 1, L' ', S);
+		Pos+= S;
 	}
 
 	if (changed)
