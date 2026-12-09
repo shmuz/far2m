@@ -1574,7 +1574,6 @@ void FileEditor::SaveContent(const wchar_t *Name, BaseContentWriter *Writer, boo
 
 		if (TextFormat && *EndSeq) {
 			EndSeq = m_editor->m_GlobalEOL;
-			CurPtr->SetEOL(EndSeq);
 		}
 
 		Writer->EncodeAndWrite(codepage, SaveStr, Length);
@@ -1671,20 +1670,30 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 
 	bool NewFile = true;
 
-	FileUnmakeWritable = apiMakeWritable(Name);
-	if (FileUnmakeWritable.get()) {
+	IUnmakeWritablePtr UnmakeWritable = apiMakeWritable(Name);
+	struct WritableRestorer
+	{
+		IUnmakeWritablePtr &Ptr;
+		void Restore()
+		{
+			if (Ptr) {
+				Ptr->Unmake();
+				Ptr.reset();
+			}
+		}
+		~WritableRestorer() { Restore(); }
+	} WritableGuard{UnmakeWritable};
+
+	if (UnmakeWritable.get()) {
 		// BUGBUG
 		int AskOverwrite = Message(MSG_WARNING, 2, &EditorSavedROId, Msg::EditTitle, Name, Msg::EditRO,
 				Msg::EditOvr, Msg::Yes, Msg::No);
 
-		if (AskOverwrite) {
-			FileUnmakeWritable->Unmake();
-			FileUnmakeWritable.reset();
+		if (AskOverwrite)
 			return SAVEFILE_CANCEL;
-		}
 	}
 
-	DWORD FileAttributes = EditorGetFileAttributes(Name);
+	DWORD FileAttributes = apiGetFileAttributes(Name);
 	if (FileAttributes != INVALID_FILE_ATTRIBUTES) {
 		// Проверка времени модификации...
 		if (!soFlags.Check(FFILEEDIT_SAVEWQUESTIONS)) {
@@ -1702,6 +1711,7 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 							return SAVEFILE_CANCEL;
 
 						case 1:    // Save as
+							WritableGuard.Restore();
 							if (ProcessKey(KEY_SHIFTF2))
 								return SAVEFILE_SUCCESS;
 							else
@@ -1723,33 +1733,50 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 
 		if (Ptr) {
 			CutToSlash(strCreatedPath);
-			DWORD FAttr = 0;
+			DWORD FAttr = apiGetFileAttributes(strCreatedPath);
 
-			if (apiGetFileAttributes(strCreatedPath) == INVALID_FILE_ATTRIBUTES) {
+			if (FAttr == INVALID_FILE_ATTRIBUTES) {
 				// и попробуем создать.
 				// Раз уж
 				CreatePath(strCreatedPath);
 				FAttr = apiGetFileAttributes(strCreatedPath);
 			}
 
-			if (FAttr == INVALID_FILE_ATTRIBUTES)
+			if (FAttr == INVALID_FILE_ATTRIBUTES) {
+				SysErrorCode = WINPORT(GetLastError)();
 				return SAVEFILE_ERROR;
+			}
 		}
 	}
 
+	bool ClearBadConversion = false;
 	if (BadConversion) {
 		if (Message(MSG_WARNING, 2, Msg::Warning, Msg::EditDataLostWarn, Msg::EditorSaveNotRecommended,
 					Msg::Ok, Msg::Cancel)) {
 			return SAVEFILE_CANCEL;
 		} else {
-			BadConversion = false;
+			ClearBadConversion = true;
 		}
 	}
 
 	int RetCode = SAVEFILE_SUCCESS;
 
-	if (TextFormat)
-		m_editor->soFlags.Set(FEDITOR_WASCHANGED);
+	wchar_t OldGlobalEOL[ARRAYSIZE(m_editor->m_GlobalEOL)];
+	wcscpy(OldGlobalEOL, m_editor->m_GlobalEOL);
+	struct EOLRestorer
+	{
+		wchar_t *Dst;
+		const wchar_t *Src;
+		bool Committed;
+		void Restore()
+		{
+			if (!Committed) {
+				wcscpy(Dst, Src);
+				Committed = true;
+			}
+		}
+		~EOLRestorer() { Restore(); }
+	} EOLGuard{m_editor->m_GlobalEOL, OldGlobalEOL, false};
 
 	switch (TextFormat) {
 		case 1:
@@ -1766,8 +1793,7 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 			break;
 	}
 
-	if (apiGetFileAttributes(Name) == INVALID_FILE_ATTRIBUTES)
-		soFlags.Set(FFILEEDIT_NEW);
+	const bool TargetIsNew = (apiGetFileAttributes(Name) == INVALID_FILE_ATTRIBUTES);
 
 	{
 		// SaveScreen SaveScr;
@@ -1784,8 +1810,10 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 				BOOL UsedDefaultCharStr = FALSE, UsedDefaultCharEOL = FALSE;
 				if (Length
 						&& !WINPORT(WideCharToMultiByte)(codepage, WC_NO_BEST_FIT_CHARS, SaveStr, Length,
-								nullptr, 0, nullptr, &UsedDefaultCharStr))
+								nullptr, 0, nullptr, &UsedDefaultCharStr)) {
+					SysErrorCode = WINPORT(GetLastError)();
 					return SAVEFILE_ERROR;
+				}
 
 				if (!*EndSeq && CurPtr->m_next)
 					EndSeq = *m_editor->m_GlobalEOL ? m_editor->m_GlobalEOL : DOS_EOL_fmt;
@@ -1796,8 +1824,10 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 				int EndSeqLen = StrLength(EndSeq);
 				if (EndSeqLen
 						&& !WINPORT(WideCharToMultiByte)(codepage, WC_NO_BEST_FIT_CHARS, EndSeq, EndSeqLen,
-								nullptr, 0, nullptr, &UsedDefaultCharEOL))
+								nullptr, 0, nullptr, &UsedDefaultCharEOL)) {
+					SysErrorCode = WINPORT(GetLastError)();
 					return SAVEFILE_ERROR;
+				}
 
 				if (!BadSaveConfirmed && (UsedDefaultCharStr || UsedDefaultCharEOL)) {
 					// SetMessageHelp(L"EditorDataLostWarning")
@@ -1836,8 +1866,6 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 		EditorSaveFile esf { NameForPlugin.CPtr(), m_editor->m_GlobalEOL, codepage };
 		CtrlObject->Plugins.ProcessEditorEvent(EE_SAVE, &esf, m_editor);
 
-		m_editor->m_UndoSavePos = m_editor->m_UndoPos;
-		m_editor->soFlags.Clear(FEDITOR_UNDOSAVEPOSLOST);
 		//    ConvertNameToFull(Name,FileName, sizeof(FileName));
 		/*
 			if (ConvertNameToFull(Name,m_editor->m_FileName, sizeof(m_editor->m_FileName)) >= sizeof(m_editor->m_FileName))
@@ -1854,6 +1882,7 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 			ContentMeasurer cm;
 			SaveContent(Name, &cm, bSaveAs, TextFormat, codepage, AddSignature, 0);
 
+			bool TargetCreated = false;
 			try {
 				File EditFile;
 				bool EditFileOpened = EditFile.Open(Name, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
@@ -1870,8 +1899,9 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 				if (!EditFileOpened) {
 					throw WINPORT(GetLastError)();
 				}
+				TargetCreated = TargetIsNew;
 
-				if (!soFlags.Check(FFILEEDIT_NEW)) {
+				if (!TargetIsNew) {
 					if (!EditFile.AllocationRequire(cm.MeasuredSize))
 						throw WINPORT(GetLastError)();
 				}
@@ -1883,7 +1913,7 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 				EditFile.SetEnd();
 
 			} catch (...) {
-				if (soFlags.Check(FFILEEDIT_NEW))
+				if (TargetCreated)
 					apiDeleteFile(Name);
 
 				throw;
@@ -1897,21 +1927,6 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 		}
 	}
 
-	if (FHP && RetCode != SAVEFILE_ERROR)
-		FHP->OnFileEdited(Name);
-
-	if (FileUnmakeWritable) {
-		FileUnmakeWritable->Unmake();
-		FileUnmakeWritable.reset();
-		//		apiSetFileAttributes(Name,FileAttributes|FILE_ATTRIBUTE_ARCHIVE);
-	}
-
-	apiGetFindDataForExactPathName(Name, FileInfo);
-	EditorGetFileAttributes(Name);
-
-	if (m_editor->soFlags.Check(FEDITOR_MODIFIED) || NewFile)
-		m_editor->soFlags.Set(FEDITOR_WASCHANGED);
-
 	/* Этот кусок раскомметировать в том случае, если народ решит, что
 	   для если файл был залочен и мы его переписали под други именем...
 	   ...то "лочка" должна быть снята.
@@ -1922,16 +1937,44 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 	/* 28.12.2001 VVM
 	  ! Проверить на успешную запись */
 	if (RetCode == SAVEFILE_SUCCESS) {
+		EOLGuard.Committed = true;
+		if (TextFormat && *m_editor->m_GlobalEOL) {
+			for (Edit *CurPtr = m_editor->m_TopList; CurPtr; CurPtr = CurPtr->m_next) {
+				const wchar_t *EndSeq = CurPtr->GetEOL();
+				if (*EndSeq || CurPtr->m_next)
+					CurPtr->SetEOL(m_editor->m_GlobalEOL);
+			}
+		}
+
+		if (FHP)
+			FHP->OnFileEdited(Name);
+
+		WritableGuard.Restore();
+		apiGetFindDataForExactPathName(Name, FileInfo);
+		EditorGetFileAttributes(Name);
+
+		if (m_editor->soFlags.Check(FEDITOR_MODIFIED) || NewFile || TextFormat)
+			m_editor->soFlags.Set(FEDITOR_WASCHANGED);
+
+		m_editor->m_UndoSavePos = m_editor->m_UndoPos;
+		m_editor->soFlags.Clear(FEDITOR_UNDOSAVEPOSLOST);
 		m_editor->TextChanged(false);
 		m_editor->soFlags.Set(FEDITOR_NEWUNDO);
-	}
 
-	if (GetDynamicallyBorn())    // принудительно сбросим Title // soFlags.Check(FFILEEDIT_SAVETOSAVEAS) ????????
-		strTitle.Clear();
+		if (ClearBadConversion)
+			BadConversion = false;
+
+		if (GetDynamicallyBorn())    // принудительно сбросим Title // soFlags.Check(FFILEEDIT_SAVETOSAVEAS) ????????
+			strTitle.Clear();
+
+		soFlags.Clear(FFILEEDIT_NEW);
+	} else {
+		WritableGuard.Restore();
+		EOLGuard.Restore();
+	}
 
 	Show();
 	// ************************************
-	soFlags.Clear(FFILEEDIT_NEW);
 	return RetCode;
 }
 
