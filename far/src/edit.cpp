@@ -548,7 +548,7 @@ bool Edit::ProcessInsPath(FarKey Key, int PrevSelStart, int PrevSelEnd)
 	}
 
 	// Если что-нить получилось, именно его и вставим (PathName)
-	if (RetCode) {
+	if (RetCode && !soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX)) {
 		if (soFlags.Check(FEDITLINE_CLEARFLAG)) {
 			m_LeftPos = 0;
 			SetString(L"");
@@ -831,7 +831,7 @@ int Edit::ProcessKey(FarKey Key)
 		m_SelEnd = StrSize();
 	}
 
-	if (soFlags.Check(FEDITLINE_CLEARFLAG)
+	if (soFlags.Check(FEDITLINE_CLEARFLAG) && !soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX)
 			&& ((Key <= 0xFFFF && Key != KEY_BS) || Key == KEY_CTRLBRACKET || Key == KEY_CTRLBACKBRACKET
 					|| Key == KEY_CTRLSHIFTBRACKET || Key == KEY_CTRLSHIFTBACKBRACKET || Key == KEY_SHIFTENTER
 					|| Key == KEY_SHIFTNUMENTER)) {
@@ -994,6 +994,9 @@ int Edit::ProcessKey(FarKey Key)
 		}
 
 		case KEY_BS: {
+			if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
+				return TRUE;
+
 			if (m_CurPos <= 0)
 				return FALSE;
 
@@ -1015,6 +1018,9 @@ int Edit::ProcessKey(FarKey Key)
 		}
 
 		case KEY_CTRLSHIFTBS: {
+			if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
+				return TRUE;
+
 			DisableCallback DC(m_Callback);
 
 			// BUGBUG
@@ -1028,6 +1034,9 @@ int Edit::ProcessKey(FarKey Key)
 		}
 
 		case KEY_CTRLBS: {
+			if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
+				return TRUE;
+
 			if (m_CurPos > StrSize()) {
 				m_PrevCurPos = m_CurPos;
 				m_CurPos = StrSize();
@@ -1061,6 +1070,9 @@ int Edit::ProcessKey(FarKey Key)
 		}
 
 		case KEY_CTRLQ: {
+			if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
+				return TRUE;
+
 			Lock();
 
 			if (!soFlags.Check(FEDITLINE_PERSISTENTBLOCKS)
@@ -1110,6 +1122,9 @@ int Edit::ProcessKey(FarKey Key)
 		case KEY_CTRLDEL:
 		case KEY_CTRLNUMDEL:
 		case KEY_CTRLDECIMAL: {
+			if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
+				return TRUE;
+
 			if (m_CurPos >= StrSize())
 				return FALSE;
 
@@ -1364,6 +1379,9 @@ int Edit::ProcessKey(FarKey Key)
 
 		case KEY_SHIFTINS:
 		case KEY_SHIFTNUMPAD0: {
+			if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
+				return TRUE;
+
 			size_t ClipLen = 0;
 			wchar_t *ClipText = PasteFromClipboardEx(ClipLen, m_MaxLength);
 
