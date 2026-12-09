@@ -288,7 +288,7 @@ int Edit::GetNextCursorPos(int Position, int Where)
 		}
 
 		if (!PosChanged) {
-			for (int i = Position; i >= 0; i--) {
+			for (int i = Min(Position, MaskLen - 1); i >= 0; i--) {
 				if (CheckCharMask(m_Mask[i])) {
 					Result = i;
 					PosChanged = true;
@@ -298,7 +298,7 @@ int Edit::GetNextCursorPos(int Position, int Where)
 		}
 
 		if (!PosChanged) {
-			for (int i = Position; i < MaskLen; i++) {
+			for (int i = Max(Position, 0); i < MaskLen; i++) {
 				if (CheckCharMask(m_Mask[i])) {
 					Result = i;
 					break;
@@ -1131,13 +1131,14 @@ int Edit::ProcessKey(FarKey Key)
 			Lock();
 			DisableCallback DC(m_Callback);
 			if (!m_Mask.IsEmpty()) {
-				int MaskLen = StrLength(m_Mask);
+				int Limit = Min(static_cast<int>(StrLength(m_Mask)), StrSize());
 				int ptr = m_CurPos;
 
-				while (ptr < MaskLen) {
+				while (ptr < Limit) {
 					ptr++;
 
-					if (!CheckCharMask(m_Mask[ptr]) || (IsSpaceX(ptr) && !IsSpaceX(ptr + 1)) || (IsWordDivX(ptr)))
+					if (ptr >= Limit || !CheckCharMask(m_Mask[ptr])
+							|| (IsSpaceX(ptr) && (ptr + 1 >= Limit || !IsSpaceX(ptr + 1))) || IsWordDivX(ptr))
 						break;
 				}
 
@@ -1273,14 +1274,14 @@ int Edit::ProcessKey(FarKey Key)
 			}
 
 			if (!m_Mask.IsEmpty()) {
-				const size_t MaskLen = wcslen(m_Mask);
+				const size_t Limit = Min(wcslen(m_Mask), static_cast<size_t>(StrSize()));
 				size_t j = m_CurPos;
-				for (size_t i = m_CurPos; i < MaskLen; ++i) {
-					if (i + 1 < MaskLen && CheckCharMask(m_Mask[i + 1])) {
-						while (j < MaskLen && !CheckCharMask(m_Mask[j]))
+				for (size_t i = m_CurPos; i + 1 < Limit; ++i) {
+					if (CheckCharMask(m_Mask[i + 1])) {
+						while (j < Limit && !CheckCharMask(m_Mask[j]))
 							j++;
 
-						if (!CharInMask(m_Str[i + 1], m_Mask[j]))
+						if (j >= Limit || !CharInMask(m_Str[i + 1], m_Mask[j]))
 							break;
 
 						m_Str.ReplaceChar(j, m_Str[i + 1]);
@@ -1288,7 +1289,8 @@ int Edit::ProcessKey(FarKey Key)
 					}
 				}
 
-				m_Str.ReplaceChar(j, L' ');
+				if (j < Limit && CheckCharMask(m_Mask[j]))
+					m_Str.ReplaceChar(j, L' ');
 			} else {
 				auto NextPos = CalcPosFwd();
 				if (NextPos > m_CurPos) {
@@ -1529,9 +1531,9 @@ bool Edit::InsertKey(FarKey Key)
 	}
 
 	if (!m_Mask.IsEmpty()) {
-		int MaskLen = StrLength(m_Mask);
+		int MaskLen = Min(static_cast<int>(StrLength(m_Mask)), StrSize());
 
-		if (m_CurPos < MaskLen) {
+		if (m_CurPos >= 0 && m_CurPos < MaskLen) {
 			if (KeyMatchedMask(Key)) {
 				if (!soFlags.Check(FEDITLINE_OVERTYPE)) {
 					int i = MaskLen - 1;
@@ -1541,12 +1543,11 @@ bool Edit::InsertKey(FarKey Key)
 
 					for (int j = i; i > m_CurPos; i--) {
 						if (CheckCharMask(m_Mask[i])) {
-							while (!CheckCharMask(m_Mask[j - 1])) {
-								if (j <= m_CurPos)
-									break;
-
+							while (j > m_CurPos && !CheckCharMask(m_Mask[j - 1]))
 								j--;
-							}
+
+							if (j <= m_CurPos)
+								break;
 
 							m_Str.ReplaceChar(i, m_Str[j - 1]);
 							j--;
@@ -1739,25 +1740,27 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 		RefreshStrByMask(true);
 		int maskLen = StrLength(m_Mask);
 
-		for (int i = 0, j = 0; j < maskLen && j < Length;) {
-			if (CheckCharMask(m_Mask[i])) {
-				bool goLoop = false;
+		if (Str && Length > 0) {
+			for (int i = 0, j = 0; i < maskLen && j < Length;) {
+				if (CheckCharMask(m_Mask[i])) {
+					bool goLoop = false;
 
-				if (KeyMatchedMask(Str[j]))
-					InsertKey(Str[j]);
-				else
-					goLoop = true;
+					if (KeyMatchedMask(Str[j]))
+						InsertKey(Str[j]);
+					else
+						goLoop = true;
 
-				j++;
+					j++;
 
-				if (goLoop)
-					continue;
-			} else {
-				m_PrevCurPos = m_CurPos;
-				m_CurPos++;
+					if (goLoop)
+						continue;
+				} else {
+					m_PrevCurPos = m_CurPos;
+					m_CurPos++;
+				}
+
+				i++;
 			}
-
-			i++;
 		}
 
 		/* Здесь необходимо условие (!Str || !Length), т.к. для очистки строки
@@ -1846,19 +1849,18 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 		int Pos = m_CurPos;
 		int MaskLen = StrLength(m_Mask);
 
-		if (Pos < MaskLen) {
+		if (Str && Length > 0 && Pos >= 0 && Pos < MaskLen) {
 			//_SVS(SysLog(L"InsertBinaryString ==> m_Str='%ls' (Length=%d) m_Mask='%ls'",m_Str,Length,m_Mask+Pos));
-			int StrLen = (MaskLen - Pos > Length) ? Length : MaskLen - Pos;
 
 			/* $ 15.11.2000 KM
 			   Внесены исправления для правильной работы PasteFromClipboard
 			   в строке с маской
 			*/
-			for (int i = Pos, j = 0; j < StrLen + Pos;) {
+			for (int i = Pos, j = 0; i < MaskLen && j < Length;) {
 				if (CheckCharMask(m_Mask[i])) {
 					bool goLoop = false;
 
-					if (j < Length && KeyMatchedMask(Str[j])) {
+					if (KeyMatchedMask(Str[j])) {
 						InsertKey(Str[j]);
 						//_SVS(SysLog(L"InsertBinaryString ==> InsertKey(m_Str[%d]='%c');",j,m_Str[j]));
 					} else
@@ -1869,7 +1871,7 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 					if (goLoop)
 						continue;
 				} else {
-					if (m_Mask[j] == Str[j]) {
+					if (m_Mask[i] == Str[j]) {
 						j++;
 					}
 					m_PrevCurPos = m_CurPos;
@@ -2278,12 +2280,14 @@ void Edit::DeleteBlock()
 	m_PrevCurPos = m_CurPos;
 
 	if (!m_Mask.IsEmpty()) {
-		for (int i = m_SelStart; i < m_SelEnd; i++) {
+		const int From = Max(m_SelStart, 0);
+		const int To = Min(m_SelEnd, Min(StrSize(), static_cast<int>(StrLength(m_Mask))));
+		for (int i = From; i < To; i++) {
 			if (CheckCharMask(m_Mask[i]))
 				m_Str.ReplaceChar(i, L' ');
 		}
 
-		m_CurPos = m_SelStart;
+		m_CurPos = From;
 	} else {
 		int From = Min(m_SelStart, StrSize());
 		int To = Min(m_SelEnd, StrSize());
@@ -2523,6 +2527,9 @@ void Edit::Xlat(bool All)
 */
 bool Edit::KeyMatchedMask(int Key) const
 {
+	if (m_CurPos < 0 || m_CurPos >= static_cast<int>(m_Mask.GetLength()))
+		return false;
+
 	return CharInMask(Key, m_Mask[m_CurPos]);
 }
 
