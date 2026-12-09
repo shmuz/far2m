@@ -1456,9 +1456,10 @@ int Edit::ProcessKey(FarKey Key)
 
 		case KEY_SHIFTTAB: {
 			m_PrevCurPos = m_CurPos;
-			m_CursorPos-= (m_CursorPos - 1) % m_TabSize + 1;
+			m_CursorPos = GetCellCurPos();
+			if (m_CursorPos > 0)
+				m_CursorPos-= (m_CursorPos - 1) % m_TabSize + 1;
 
-			m_CursorPos = Max(m_CursorPos, 0); // m_CursorPos=0,m_TabSize=1 case
 			SetCellCurPos(m_CursorPos);
 			Show();
 			return TRUE;
@@ -1556,6 +1557,7 @@ bool Edit::InsertKey(FarKey Key)
 
 	if (Key == KEY_TAB && soFlags.Check(FEDITLINE_OVERTYPE)) {
 		m_PrevCurPos = m_CurPos;
+		m_CursorPos = GetCellCurPos();
 		m_CursorPos+= m_TabSize - (m_CursorPos % m_TabSize);
 		SetCellCurPos(m_CursorPos);
 		return true;
@@ -2013,7 +2015,7 @@ int Edit::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 		Select(-1, 0);
 
 	if (MouseEvent->dwButtonState & FROM_LEFT_1ST_BUTTON_PRESSED) {
-		static int PrevDoubleClick = 0;
+		static DWORD PrevDoubleClick = 0;
 		static COORD PrevPosition = {0, 0};
 
 		if (WINPORT(GetTickCount)() - PrevDoubleClick <= WINPORT(GetDoubleClickTime)()
@@ -2416,10 +2418,9 @@ void Edit::ApplyColor()
 	// Обрабатываем элементы ракраски
 	for (auto &CurItem : m_ColorList) {
 		// Пропускаем элементы у которых начало больше конца
-		if (CurItem.StartPos > CurItem.EndPos)
+		const int StartPos = Max(CurItem.StartPos, 0);
+		if (StartPos > CurItem.EndPos)
 			continue;
-
-		int Length = Min(CurItem.EndPos + 1, StrSize()) - CurItem.StartPos;
 
 		// Получаем начальную позицию
 		int RealStart, Start;
@@ -2428,7 +2429,7 @@ void Edit::ApplyColor()
 			Если предыдущая позиция равна текущей, то ничего не вычисляем
 			и сразу берём ранее вычисленное значение
 		*/
-		if (xPos == CurItem.StartPos) {
+		if (xPos == StartPos) {
 			RealStart = xTabPos;
 			Start = xTabEditorPos;
 		}
@@ -2436,18 +2437,18 @@ void Edit::ApplyColor()
 			Если вычисление идёт первый раз или предыдущая позиция больше текущей,
 			то производим вычисление с начала строки
 		*/
-		else if (xPos == INT_MIN || CurItem.StartPos < xPos) {
-			RealStart = RealPosToCell(CurItem.StartPos);
+		else if (xPos == INT_MIN || StartPos < xPos) {
+			RealStart = RealPosToCell(StartPos);
 			Start = RealStart - m_LeftPos;
 		}
 		// Для оптимизации делаем вычисление относительно предыдущей позиции
 		else {
-			RealStart = RealPosToCell(xTabPos, xPos, CurItem.StartPos, nullptr);
+			RealStart = RealPosToCell(xTabPos, xPos, StartPos, nullptr);
 			Start = RealStart - m_LeftPos;
 		}
 
 		// Запоминаем вычисленные значения для их дальнейшего повторного использования
-		xPos = CurItem.StartPos;
+		xPos = StartPos;
 		xTabPos = RealStart;
 		xTabEditorPos = Start;
 
@@ -2499,13 +2500,10 @@ void Edit::ApplyColor()
 		xTabEditorPos = End;
 
 		Start = Max(Start, 0);
-		End = Min(End, ObjWidth - 1);
+		End = Min(End - CorrectPos, ObjWidth - 1);
 
 		// Устанавливаем длину раскрашиваемого элемента
-		Length = End - Start + 1;
-
-		if (Length < X2)
-			Length-= CorrectPos;
+		int Length = End - Start + 1;
 
 		if (Length > 0) {
 			ScrBuf.ApplyColor(X1 + Start, Y1, X1 + Start + Length - 1, Y1, Attr, m_SelColor );
@@ -2880,7 +2878,8 @@ void EditControl::AutoCompleteProcMenu(int &Result, bool Manual, bool DelBlock, 
 								} else if (MenuKey == KEY_RIGHT || MenuKey == KEY_NUMPAD6) {
 									MenuKey = KEY_CTRLD;
 								}
-								pOwner->ProcessKey(MenuKey);
+								if (pOwner)
+									pOwner->ProcessKey(MenuKey);
 								break;
 							}
 
