@@ -766,9 +766,13 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 						case 0:
 
 							if (ProcessKey(KEY_F2)) {
-								FirstSave = false;
+								cp = m_codepage;
+								UpdateFileList();
+								FirstSave = NeedQuestion = false;
 								break;
 							}
+
+							return FALSE;
 
 						default:
 							return FALSE;
@@ -883,6 +887,7 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 			case KEY_F2:
 			case KEY_SHIFTF2: {
 				bool Done = false;
+				bool Saved = false;
 				FARString strOldCurDir;
 				apiGetCurrentDirectory(strOldCurDir);
 
@@ -919,17 +924,17 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 					UINT codepage = m_codepage;
 					bool SaveAs = Key == KEY_SHIFTF2 || soFlags.Check(FFILEEDIT_SAVETOSAVEAS);
 					bool NameChanged = false;
+					bool AddSignature = DecideAboutSignature();
 					FARString strFullSaveAsName = strFullFileName;
 
 					if (SaveAs) {
 						FARString strSaveAsName =
 								soFlags.Check(FFILEEDIT_SAVETOSAVEAS) ? strFullFileName : strFileName;
 
-						bool AddSignature = DecideAboutSignature();
-						if (!dlgSaveFileAs(strSaveAsName, SaveAsTextFormat, codepage, AddSignature))
+						if (!dlgSaveFileAs(strSaveAsName, SaveAsTextFormat, codepage, AddSignature)) {
+							FarChDir(strOldCurDir);
 							return FALSE;
-
-						m_AddSignature = AddSignature ? FB_YES : FB_NO;
+						}
 
 						apiExpandEnvironmentStrings(strSaveAsName, strSaveAsName);
 						NameChanged = StrCmpI(strSaveAsName,
@@ -941,7 +946,7 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 						if (NameChanged) {
 							if (!AskOverwrite(strSaveAsName)) {
 								FarChDir(strOldCurDir);
-								return TRUE;
+								return FALSE;
 							}
 						}
 
@@ -966,19 +971,25 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 					ShowConsoleTitle();
 					FarChDir(strStartDir);    //???
 					int SaveResult = SaveFile(strFullSaveAsName, false, SaveAs, SaveAsTextFormat, codepage,
-							DecideAboutSignature());
+							AddSignature);
+					FarChDir(strOldCurDir);
 
 					if (SaveResult == SAVEFILE_ERROR) {
 						WINPORT(SetLastError)(SysErrorCode);
 
 						if (Message(MSG_WARNING | MSG_ERRORTYPE, 2, Msg::EditTitle, Msg::EditCannotSave,
-									strFileName, Msg::Retry, Msg::Cancel)) {
+									SaveAs ? strFullSaveAsName : strFileName, Msg::Retry, Msg::Cancel)) {
 							Done = true;
 							break;
 						}
 					} else if (SaveResult == SAVEFILE_SUCCESS) {
 						// здесь идет полная жопа, проверка на ошибки вообще пока отсутствует
 						{
+							if (SaveAs) {
+								m_AddSignature = AddSignature ? FB_YES : FB_NO;
+								soFlags.Clear(FFILEEDIT_SAVETOSAVEAS);
+							}
+
 							bool bInPlace = /*(!IsUnicodeOrUtfCodePage(m_codepage) && !IsUnicodeOrUtfCodePage(codepage)) || */
 									(m_codepage == codepage);
 
@@ -999,12 +1010,15 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 								// TODO: возможно подобный ниже код здесь нужен (copy/paste из FileEditor::Init()). оформить его нужно по иному
 								// if(!Opt.Confirm.Esc && UserBreak && ExitCode==XC_LOADING_INTERRUPTED && FrameManager)
 								//  FrameManager->RefreshFrame();
+							} else {
+								strLoadedFileName = strFullFileName;
 							}
 
 							// перерисовывать надо как минимум когда изменилась кодировка или имя файла
 							ShowConsoleTitle();
 							Show();    //!!! BUGBUG
 						}
+						Saved = true;
 						Done = true;
 					} else {
 						Done = true;
@@ -1012,7 +1026,8 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 					}
 				}
 
-				return TRUE;
+				FarChDir(strOldCurDir);
+				return Saved ? TRUE : FALSE;
 			}
 			// $ 30.05.2003 SVS - Shift-F4 в редакторе/вьювере позволяет открывать другой редактор/вьювер (пока только редактор)
 			case KEY_SHIFTF4: {
@@ -1117,9 +1132,10 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 						switch (Res) {
 							case 0:
 								if (!ProcessKey(KEY_F2))    // попытка сначала сохранить
-									NeedQuestion = false;
+									return FALSE;
 
-								FirstSave = false;
+								UpdateFileList();
+								FirstSave = NeedQuestion = false;
 								break;
 							case 1:
 								FirstSave = NeedQuestion = false;
@@ -1225,11 +1241,36 @@ int FileEditor::ProcessQuitKey(bool FirstSave, bool NeedQuestion)
 	apiGetCurrentDirectory(strOldCurDir);
 
 	for (;;) {
-		FarChDir(strStartDir);    // ПОЧЕМУ? А нужно ли???
 		int SaveCode = SAVEFILE_SUCCESS;
 
 		if (NeedQuestion) {
-			SaveCode = SaveFile(strFullFileName, FirstSave, false, 0);
+			if (soFlags.Check(FFILEEDIT_SAVETOSAVEAS) || !StrCmp(strFileName, Msg::NewFileName)) {
+				if (FirstSave) {
+					if (!m_editor->soFlags.Check(FEDITOR_MODIFIED)) {
+						SaveCode = SAVEFILE_SUCCESS;
+					} else {
+						switch (Message(MSG_WARNING, 3, &EditAskSaveId, Msg::EditTitle, Msg::EditAskSave,
+								Msg::HYes, Msg::HNo, Msg::HCancel)) {
+							case 0:    // Save
+								SaveCode = ProcessKey(KEY_SHIFTF2) ? SAVEFILE_SUCCESS : SAVEFILE_CANCEL;
+								break;
+							case 1:    // Don't Save
+								m_editor->TextChanged(false);
+								SaveCode = SAVEFILE_SUCCESS;
+								break;
+							default:   // Continue Edit
+								SaveCode = SAVEFILE_CANCEL;
+								break;
+						}
+					}
+				} else {
+					SaveCode = ProcessKey(KEY_SHIFTF2) ? SAVEFILE_SUCCESS : SAVEFILE_CANCEL;
+				}
+			} else {
+				FarChDir(strStartDir);    // ПОЧЕМУ? А нужно ли???
+				SaveCode = SaveFile(strFullFileName, FirstSave, false, 0);
+				FarChDir(strOldCurDir);
+			}
 		}
 
 		if (SaveCode == SAVEFILE_CANCEL)
@@ -1247,14 +1288,6 @@ int FileEditor::ProcessQuitKey(bool FirstSave, bool NeedQuestion)
 			FrameManager->DeleteFrame();
 			SetExitCode(XC_QUIT);
 			break;
-		}
-
-		if (!StrCmp(strFileName, Msg::NewFileName)) {
-			if (!ProcessKey(KEY_SHIFTF2)) {
-				FarChDir(strOldCurDir);
-				return FALSE;
-			} else
-				break;
 		}
 
 		WINPORT(SetLastError)(SysErrorCode);
@@ -2363,7 +2396,7 @@ int FileEditor::EditorControl(int Command, void *Param)
 
 				if (SetFileName(strName)) {
 					if (StrCmpI(strFullFileName, strOldFullFileName)) {
-						if (!AskOverwrite(strName)) {
+						if (!AskOverwrite(strFullFileName)) {
 							SetFileName(strOldFullFileName);
 							return FALSE;
 						}
@@ -2371,7 +2404,15 @@ int FileEditor::EditorControl(int Command, void *Param)
 
 					soFlags.Set(FFILEEDIT_SAVEWQUESTIONS);
 					// всегда записываем в режиме save as - иначе не сменить кодировку и концы линий.
-					return SaveFile(strName, false, true, EOL, codepage, DecideAboutSignature());
+					if (SaveFile(strFullFileName, false, true, EOL, codepage, DecideAboutSignature())
+							== SAVEFILE_SUCCESS) {
+						soFlags.Clear(FFILEEDIT_SAVETOSAVEAS);
+						if (m_codepage == codepage)
+							strLoadedFileName = strFullFileName;
+						return TRUE;
+					}
+
+					SetFileName(strOldFullFileName);
 				}
 			}
 
