@@ -268,18 +268,33 @@ bool History::ReadLastItem(const FARString &RegKey, FARString &Str)
 
 static bool ExtractHistoryString(FARString &Trg, const FARString &Src, size_t &Pos)
 {
-	if (Src[Pos] == L'[') {
-		++Pos;
-		const auto Len = _wtoi(Src.CPtr() + Pos);
-		while (iswdigit(Src[Pos]))
-			++Pos;
-		if (Src[Pos] == L']') {
-			Trg = Src.SubStr(++Pos, Len);
-			Pos += Len;
-			return true;
-		}
+	const size_t SrcLen = Src.GetLength();
+	if (Pos >= SrcLen || Src[Pos] != L'[')
+		return false;
+
+	size_t Cur = Pos + 1;
+	if (Cur >= SrcLen || !iswdigit(Src[Cur]))
+		return false;
+
+	size_t Len = 0;
+	while (Cur < SrcLen && iswdigit(Src[Cur])) {
+		const size_t Digit = static_cast<size_t>(Src[Cur] - L'0');
+		if (Digit > SrcLen || Len > (SrcLen - Digit) / 10)
+			return false;
+		Len = Len * 10 + Digit;
+		++Cur;
 	}
-	return false;
+
+	if (Cur >= SrcLen || Src[Cur] != L']')
+		return false;
+
+	++Cur;
+	if (Len > SrcLen - Cur)
+		return false;
+
+	Trg = Src.SubStr(Cur, Len);
+	Pos = Cur + Len;
+	return true;
 }
 
 bool History::ReadHistory()
@@ -319,13 +334,16 @@ bool History::ReadHistory()
 			if (!strLines.Pos(LineEnd, L'\n', LinesPos))
 				LineEnd = strLines.GetLength();
 
-			if (!strExtras.Pos(ExtraEnd, L'\n', ExtrasPos))
-				ExtraEnd = strExtras.GetLength();
-
 			AddRecord.strName = strLines.SubStr(LinesPos, LineEnd - LinesPos);
-			LinesPos = LineEnd + 1;
-			AddRecord.strData = strExtras.SubStr(ExtrasPos, ExtraEnd - ExtrasPos);
-			ExtrasPos = ExtraEnd + 1;
+			LinesPos = (LineEnd < strLines.GetLength()) ? (LineEnd + 1) : strLines.GetLength();
+
+			if (ExtrasPos < strExtras.GetLength()) {
+				if (!strExtras.Pos(ExtraEnd, L'\n', ExtrasPos))
+					ExtraEnd = strExtras.GetLength();
+
+				AddRecord.strData = strExtras.SubStr(ExtrasPos, ExtraEnd - ExtrasPos);
+				ExtrasPos = (ExtraEnd < strExtras.GetLength()) ? (ExtraEnd + 1) : strExtras.GetLength();
+			}
 		}
 
 		if (TypesPos < strTypes.GetLength()) {
@@ -468,6 +486,16 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 	int DeltaMenuPos = -1;
 	std::vector<Iter> IterVector;
 
+	auto GetIterAt = [&](int MenuPos) -> Iter {
+		if (MenuPos < 0)
+			return mList.end();
+		const auto RawIndex = reinterpret_cast<uintptr_t>(
+				HistoryMenu.GetUserData(nullptr, sizeof(void*), MenuPos));
+		if (RawIndex == 0 || RawIndex > IterVector.size())
+			return mList.end();
+		return IterVector[RawIndex - 1];
+	};
+
 	SyncChanges();
 	if (mHistoryType == HISTORYTYPE_DIALOG && mList.empty())
 		return HRT_CANCEL;
@@ -485,11 +513,10 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 			HistoryMenu.SetTitle(FARString().Format(L"%ls (%lu)", Title, (unsigned long)mList.size()));
 		}
 
+		const auto LastItem = mList.empty() ? mList.end() : std::prev(mList.end());
+
 		// заполнение пунктов меню
-		for (auto Item = mHistoryType == HISTORYTYPE_DIALOG ? --mList.end() : mList.begin();
-				Item != mList.end();
-				mHistoryType == HISTORYTYPE_DIALOG ? --Item : ++Item)
-		{
+		auto AddMenuItem = [&](Iter Item) {
 			if (Opt.HistoryShowDates && !IsSameDay(Item->Timestamp, CurTimestamp)) {
 				FARString strDate, strTime;
 				ConvertDate(Item->Timestamp, strDate, strTime, 0, 0, false);
@@ -505,16 +532,25 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 			MenuItem.SetCheck(Item->Lock ? 1 : 0);
 
 			if (!SetUpMenuPos) {
-				if (mIterCommon == Item || (mIterCommon == mList.end() && Item == --mList.end())) {
+				if (mIterCommon == Item || (mIterCommon == mList.end() && Item == LastItem)) {
 					Pos.SelectPos = HistoryMenu.GetItemCount();
 					MenuItem.SetSelect(true);
 				}
 			}
 
 			// NB: VMenu just copies userdata pointers, no memory allocation takes place
-			HistoryMenu.SetUserData(reinterpret_cast<void*>(IterVector.size()), sizeof(void*),
+			// Store 1-based index so missing/separator userdata (0) cannot alias index 0.
+			HistoryMenu.SetUserData(reinterpret_cast<void*>(IterVector.size() + 1), sizeof(void*),
 					HistoryMenu.AddItem(&MenuItem));
 			IterVector.push_back(Item);
+		};
+
+		if (mHistoryType == HISTORYTYPE_DIALOG) {
+			for (auto rit = mList.rbegin(); rit != mList.rend(); ++rit)
+				AddMenuItem(std::prev(rit.base()));
+		} else {
+			for (auto Item = mList.begin(); Item != mList.end(); ++Item)
+				AddMenuItem(Item);
 		}
 
 		if (mHistoryType == HISTORYTYPE_DIALOG)
@@ -565,9 +601,7 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 			}
 
 			HistoryMenu.GetSelectPos(&Pos);
-			auto IterIndex = reinterpret_cast<uintptr_t>
-					(HistoryMenu.GetUserData(nullptr, sizeof(void*), Pos.SelectPos));
-			auto CurrentIter = IterVector.empty() ? mList.end() : IterVector[IterIndex];
+			auto CurrentIter = GetIterAt(Pos.SelectPos);
 
 			switch (Key) {
 				case KEY_CTRLR:    // обновить с удалением недоступных
@@ -604,7 +638,7 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 				case KEY_SHIFTENTER:
 				case KEY_CTRLALTENTER:
 				case KEY_CTRLALTNUMENTER: {
-					if (mHistoryType == HISTORYTYPE_DIALOG)
+					if (mHistoryType == HISTORYTYPE_DIALOG || CurrentIter == mList.end())
 						break;
 
 					HistoryMenu.Modal::SetExitCode(Pos.SelectPos);
@@ -619,7 +653,7 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 				case KEY_F4:
 				case KEY_NUMPAD5:
 				case KEY_SHIFTNUMPAD5:
-					if (mHistoryType == HISTORYTYPE_VIEW) {
+					if (mHistoryType == HISTORYTYPE_VIEW && CurrentIter != mList.end()) {
 						HistoryMenu.Modal::SetExitCode(Pos.SelectPos);
 						Done = true;
 						RetCode = (Key == KEY_F4) ? HRT_F4 : HRT_F3;
@@ -639,7 +673,7 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 				// Lock/Unlock
 				case KEY_INS:
 				case KEY_NUMPAD0: {
-					if (HistoryMenu.GetItemCount() /* > 1*/) {
+					if (CurrentIter != mList.end()) {
 						mIterCommon = CurrentIter;
 						mIterCommon->Lock = !mIterCommon->Lock;
 						HistoryMenu.Hide();
@@ -656,7 +690,7 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 
 				case KEY_SHIFTNUMDEL:
 				case KEY_SHIFTDEL: {
-					if (HistoryMenu.GetShowItemCount() /* > 1*/) {
+					if (CurrentIter != mList.end()) {
 						if (!CurrentIter->Lock) {
 							HistoryMenu.Hide();
 							mList.erase(CurrentIter);
@@ -719,9 +753,7 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 
 		if (MenuExitCode >= 0)
 		{
-			auto IterIndex = reinterpret_cast<uintptr_t>
-					(HistoryMenu.GetUserData(nullptr, sizeof(void*), Pos.SelectPos));
-			SelectedRecord = IterVector[IterIndex];
+			SelectedRecord = GetIterAt(MenuExitCode);
 
 			if (SelectedRecord == mList.end())
 				return HRT_CANCEL;
@@ -823,6 +855,7 @@ bool History::DeleteMatching(const FARString &strStr)
 	for (auto Item = mList.cbegin(); Item != mList.cend(); ++Item) {
 		if (!Item->Lock && Item->strName == strStr) {
 			mList.erase(Item);
+			ResetPosition();
 			SaveHistory();
 			return true;
 		}
@@ -836,14 +869,20 @@ bool History::GetSimilar(FARString &strStr, int LastCmdPartLength, bool bAppend)
 	SyncChanges();
 	int Length = (int)strStr.GetLength();
 
-	if (LastCmdPartLength != -1 && LastCmdPartLength < Length)
+	if (LastCmdPartLength >= 0 && LastCmdPartLength < Length)
 		Length = LastCmdPartLength;
 
 	if (LastCmdPartLength == -1)
 		ResetPosition();
 
-	auto Item = mIterCommon;
-	for (Item--; Item != mIterCommon; Item--) {
+	if (mList.empty())
+		return false;
+
+	auto StepBack = [&](Iter it) -> Iter {
+		return (it == mList.begin()) ? mList.end() : std::prev(it);
+	};
+
+	for (auto Item = StepBack(mIterCommon); Item != mIterCommon; Item = StepBack(Item)) {
 		if (Item == mList.end())
 			continue;
 
