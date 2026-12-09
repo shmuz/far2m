@@ -247,6 +247,9 @@ bool dlgSaveFileAs(FARString &strFileName, int &TextFormat, UINT &codepage, bool
 		if (EditDlg[ID_SF_FILENAME].strData.Pos(pos, Msg::NewFileName))
 			EditDlg[ID_SF_FILENAME].strData.Truncate(pos);
 	}
+	if (TextFormat < 0 || TextFormat > 3)
+		TextFormat = 0;
+
 	EditDlg[ID_SF_DONOTCHANGE + TextFormat].Selected = TRUE;
 	Dialog Dlg(EditDlg, ARRAYSIZE(EditDlg), (FARWINDOWPROC)hndSaveFileAs, (LONG_PTR)&codepage);
 	Dlg.SetPosition(-1, -1, 76, 17);
@@ -334,7 +337,7 @@ FileEditor::~FileEditor()
 	// AY: флаг оповещающий закрытие редактора.
 	m_bClosing = true;
 
-	if (m_editor->m_EdOpt.SavePos && CtrlObject)
+	if (m_editor && m_editor->m_EdOpt.SavePos && CtrlObject)
 		SaveToCache();
 
 	if (bEE_READ_Sent && CtrlObject) {
@@ -369,6 +372,7 @@ void FileEditor::Init(const wchar_t *Name, UINT codepage, const wchar_t *Title, 
 	m_bClosing = false;
 	bEE_READ_Sent = false;
 	m_AddSignature = FB_NO;
+	EditNamesList = nullptr;
 
 	m_editor = new (std::nothrow) Editor;
 	if (!m_editor) {
@@ -382,7 +386,6 @@ void FileEditor::Init(const wchar_t *Name, UINT codepage, const wchar_t *Title, 
 	m_editor->SetCodePage(m_codepage);
 	*AttrStr = 0;
 	SetTitle(Title);
-	EditNamesList = nullptr;
 	KeyBarVisible = Opt.EdOpt.ShowKeyBar;
 	TitleBarVisible = Opt.EdOpt.ShowTitleBar;
 	// $ 17.08.2001 KM - Добавлено для поиска по AltF7. При редактировании найденного файла из архива для клавиши F2 сделать вызов ShiftF2.
@@ -1410,12 +1413,12 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 			SetCursorType(false, 0);
 			INT64 CurPos = 0;
 			EditFile.GetPointer(CurPos);
-			int Percent = static_cast<int>(CurPos * 100 / FileSize);
+			int Percent = (FileSize > 0 && CurPos > 0) ? static_cast<int>(CurPos * 100 / FileSize) : 0;
 			// В случае если во время загрузки файл увеличивается размере, то количество
 			// процентов может быть больше 100. Обрабатываем эту ситуацию.
 			if (Percent > 100) {
 				EditFile.GetSize(FileSize);
-				Percent = static_cast<int>(CurPos * 100 / FileSize);
+				Percent = (FileSize > 0 && CurPos > 0) ? static_cast<int>(CurPos * 100 / FileSize) : 100;
 				if (Percent > 100) {
 					Percent = 100;
 				}
@@ -1508,12 +1511,10 @@ void FileEditor::SaveContent(const wchar_t *Name, BaseContentWriter *Writer, boo
 
 		if (CurTime - StartTime > RedrawTimeout) {
 			StartTime = CurTime;
-			if (Phase == 0)
-				Editor::EditorShowMsg(Msg::EditTitle, Msg::EditSaving, Name,
-						(int)(LineNumber * 50 / m_editor->m_NumLastLine));
-			else
-				Editor::EditorShowMsg(Msg::EditTitle, Msg::EditSaving, Name,
-						(int)(50 + (LineNumber * 50 / m_editor->m_NumLastLine)));
+			int Pct = m_editor->m_NumLastLine > 0
+					? static_cast<int>(LineNumber * 50 / m_editor->m_NumLastLine)
+					: 50;
+			Editor::EditorShowMsg(Msg::EditTitle, Msg::EditSaving, Name, Phase == 0 ? Pct : (50 + Pct));
 		}
 
 		const wchar_t *SaveStr, *EndSeq;
@@ -1891,10 +1892,17 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 int FileEditor::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 {
 	F4KeyOnly = false;
-	if (!EditKeyBar.ProcessMouse(MouseEvent))
-		if (!ProcessEditorInput(FrameManager->GetLastInputRecord()))
-			if (!m_editor->ProcessMouse(MouseEvent))
-				return FALSE;
+	if (!EditKeyBar.ProcessMouse(MouseEvent)) {
+		if (ProcessEditorInput(FrameManager->GetLastInputRecord()))
+			return TRUE;
+
+		// ProcessEditorInput() may have closed and deleted this FileEditor.
+		if (!FrameManager->InList(this) && !FrameManager->InStack(this))
+			return TRUE;
+
+		if (!m_editor->ProcessMouse(MouseEvent))
+			return FALSE;
+	}
 
 	return TRUE;
 }
@@ -2058,10 +2066,10 @@ void FileEditor::ShowStatus()
 	strLineNum.Format(L"%d/%d", m_editor->m_NumLastLine, m_editor->m_NumLastLine);
 	int SizeLineNum = Max(12, (int)strLineNum.GetLength());
 
-	int SizeTitle = (bShowClock ? 17 : 23) + Max(0, X2 - 80) - Max(0, SizeLineNum - 12);
+	int SizeTitle = Max(0, (bShowClock ? 17 : 23) + Max(0, X2 - 80) - Max(0, SizeLineNum - 12));
 	FARString strLocalTitle;
 	GetTitle(strLocalTitle);
-	TruncPathStr(strLocalTitle, Min(ObjWidth, SizeTitle));
+	TruncPathStr(strLocalTitle, Min(Max(0, ObjWidth), SizeTitle));
 
 	strLineNum.Format(L"%d/%d", m_editor->m_NumLine + 1, m_editor->m_NumLastLine);
 	FormatString FString;
@@ -2084,14 +2092,16 @@ void FileEditor::ShowStatus()
 		int Length;
 		m_editor->m_CurLine->GetBinaryString(&Str, nullptr, Length);
 		int CurPos = m_editor->m_CurLine->GetCurPos();
+		int CharCodeX = X2 - (bShowClock ? 15 : 9);
 
-		if (CurPos < Length) {
-			GotoXY(X2 - (bShowClock ? 15 : 9), Y1);
+		if (CurPos >= 0 && CurPos < Length && CharCodeX >= X1) {
+			GotoXY(CharCodeX, Y1);
 			SetFarColor(COL_EDITORSTATUS);
 			/* $ 27.02.2001 SVS
 			Показываем в зависимости от базы */
 			static const wchar_t *FmtWCharCode[] = {L"%05o", L"%5d", L"%04Xh"};
-			mprintf(FmtWCharCode[m_editor->m_EdOpt.CharCodeBase % ARRAYSIZE(FmtWCharCode)], Str[CurPos]);
+			const size_t BaseIdx = static_cast<unsigned>(m_editor->m_EdOpt.CharCodeBase) % ARRAYSIZE(FmtWCharCode);
+			mprintf(FmtWCharCode[BaseIdx], Str[CurPos]);
 
 			if (!IsUnicodeOrUtfCodePage(m_codepage)) {
 				char C = 0;
@@ -2103,7 +2113,7 @@ void FileEditor::ShowStatus()
 				if (UC && !UsedDefaultChar && UC != Str[CurPos]) {
 					static const wchar_t *FmtCharCode[] = {L"%o", L"%d", L"%Xh"};
 					Text(L"/");
-					mprintf(FmtCharCode[m_editor->m_EdOpt.CharCodeBase % ARRAYSIZE(FmtCharCode)], UC);
+					mprintf(FmtCharCode[BaseIdx], UC);
 				}
 			}
 		}
@@ -2141,7 +2151,12 @@ DWORD FileEditor::EditorGetFileAttributes(const wchar_t *Name)
  */
 bool FileEditor::UpdateFileList()
 {
+	if (!CtrlObject || !CtrlObject->Cp())
+		return false;
+
 	Panel *ActivePanel = CtrlObject->Cp()->ActivePanel;
+	if (!ActivePanel)
+		return false;
 	const wchar_t *FileName = PointToName(strFullFileName);
 	FARString strFilePath, strPanelPath;
 	strFilePath = strFullFileName;
@@ -2362,6 +2377,10 @@ int FileEditor::EditorControl(int Command, void *Param)
 				if (ProcessEditorInput(rec))
 					return TRUE;
 
+				// ProcessEditorInput() may have closed and deleted this FileEditor.
+				if (!FrameManager->InList(this) && !FrameManager->InStack(this))
+					return TRUE;
+
 				if (rec->EventType == MOUSE_EVENT)
 					ProcessMouse(&rec->Event.MouseEvent);
 				else {
@@ -2540,7 +2559,7 @@ bool FileEditor::AskOverwrite(const FARString &FileName)
 
 int FileEditor::GetEditorID() const
 {
-	return m_editor->m_EditorID;
+	return m_editor ? m_editor->m_EditorID : -1;
 }
 
 bool FileEditor::IsLockAttributes(DWORD FileAttributes)
