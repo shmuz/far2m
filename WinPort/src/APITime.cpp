@@ -401,10 +401,12 @@ static DWORD64 GetTickCountInner()
 	return mach_absolute_time() * g_timebase_info.numer / g_timebase_info.denom / 1000000u;
 #else
 
-#if defined(CLOCK_MONOTONIC_COARSE) || defined(CLOCK_REALTIME_COARSE)
+#if defined(CLOCK_MONOTONIC) || defined(CLOCK_MONOTONIC_COARSE) || defined(CLOCK_REALTIME_COARSE)
 	if (LIKELY((s_time_failmask & 1) == 0)) {
 		struct timespec spec{};
-# ifdef CLOCK_MONOTONIC_COARSE
+# if defined(CLOCK_MONOTONIC)
+		if (LIKELY(clock_gettime(CLOCK_MONOTONIC, &spec) == 0)) {
+# elif defined(CLOCK_MONOTONIC_COARSE)
 		if (LIKELY(clock_gettime(CLOCK_MONOTONIC_COARSE, &spec) == 0)) {
 # else
 		if (LIKELY(clock_gettime(CLOCK_REALTIME_COARSE, &spec) == 0)) {
