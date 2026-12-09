@@ -1437,6 +1437,7 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 	UINT64 FileSize = 0;
 	EditFile.GetSize(FileSize);
 	DWORD StartTime = WINPORT(GetTickCount)();
+	unsigned int LinesLoaded = 0;
 
 	while ((GetCode = GetStr.GetString(&Str, m_codepage, StrLength))) {
 		if (GetCode == -1) {
@@ -1444,32 +1445,33 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 		}
 
 		LastLineCR = false;
-		DWORD CurTime = WINPORT(GetTickCount)();
+		if ((++LinesLoaded & 0x3F) == 0) {
+			DWORD CurTime = WINPORT(GetTickCount)();
 
-		if (CurTime - StartTime > RedrawTimeout) {
-			StartTime = CurTime;
-
-			if (CheckForEscSilent()) {
-				if (ConfirmAbortOp()) {
-					UserBreak = 1;
-					return AbortLoad();
+			if (CurTime - StartTime > RedrawTimeout) {
+				if (CheckForEscSilent()) {
+					if (ConfirmAbortOp()) {
+						UserBreak = 1;
+						return AbortLoad();
+					}
 				}
-			}
 
-			SetCursorType(false, 0);
-			INT64 CurPos = 0;
-			EditFile.GetPointer(CurPos);
-			int Percent = (FileSize > 0 && CurPos > 0) ? static_cast<int>(CurPos * 100 / FileSize) : 0;
-			// В случае если во время загрузки файл увеличивается размере, то количество
-			// процентов может быть больше 100. Обрабатываем эту ситуацию.
-			if (Percent > 100) {
-				EditFile.GetSize(FileSize);
-				Percent = (FileSize > 0 && CurPos > 0) ? static_cast<int>(CurPos * 100 / FileSize) : 100;
+				StartTime = WINPORT(GetTickCount)();
+				SetCursorType(false, 0);
+				INT64 CurPos = 0;
+				EditFile.GetPointer(CurPos);
+				int Percent = (FileSize > 0 && CurPos > 0) ? static_cast<int>(CurPos * 100 / FileSize) : 0;
+				// В случае если во время загрузки файл увеличивается размере, то количество
+				// процентов может быть больше 100. Обрабатываем эту ситуацию.
 				if (Percent > 100) {
-					Percent = 100;
+					EditFile.GetSize(FileSize);
+					Percent = (FileSize > 0 && CurPos > 0) ? static_cast<int>(CurPos * 100 / FileSize) : 100;
+					if (Percent > 100) {
+						Percent = 100;
+					}
 				}
+				Editor::EditorShowMsg(Msg::EditTitle, Msg::EditReading, Name, Percent);
 			}
-			Editor::EditorShowMsg(Msg::EditTitle, Msg::EditReading, Name, Percent);
 		}
 
 		const wchar_t *CurEOL;
@@ -1478,8 +1480,10 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 
 		if ((CurEOL = wmemchr(Str + Offset, L'\r', StrLength - Offset))
 						|| (CurEOL = wmemchr(Str + Offset, L'\n', StrLength - Offset))) {
-			far_wcsncpy(m_editor->m_GlobalEOL, CurEOL, ARRAYSIZE(m_editor->m_GlobalEOL));
-			m_editor->m_GlobalEOL[ARRAYSIZE(m_editor->m_GlobalEOL) - 1] = 0;
+			const size_t EolLen = Min(static_cast<size_t>(Str + StrLength - CurEOL),
+					ARRAYSIZE(m_editor->m_GlobalEOL) - 1);
+			wmemcpy(m_editor->m_GlobalEOL, CurEOL, EolLen);
+			m_editor->m_GlobalEOL[EolLen] = 0;
 			LastLineCR = true;
 		}
 
@@ -1553,14 +1557,16 @@ void FileEditor::SaveContent(const wchar_t *Name, BaseContentWriter *Writer, boo
 	size_t LineNumber = 0;
 
 	for (Edit *CurPtr = m_editor->m_TopList; CurPtr; CurPtr = CurPtr->m_next, LineNumber++) {
-		DWORD CurTime = WINPORT(GetTickCount)();
+		if ((LineNumber & 0x3F) == 0) {
+			DWORD CurTime = WINPORT(GetTickCount)();
 
-		if (CurTime - StartTime > RedrawTimeout) {
-			StartTime = CurTime;
-			int Pct = m_editor->m_NumLastLine > 0
-					? static_cast<int>(LineNumber * 50 / m_editor->m_NumLastLine)
-					: 50;
-			Editor::EditorShowMsg(Msg::EditTitle, Msg::EditSaving, Name, Phase == 0 ? Pct : (50 + Pct));
+			if (CurTime - StartTime > RedrawTimeout) {
+				StartTime = CurTime;
+				int Pct = m_editor->m_NumLastLine > 0
+						? Min(50, static_cast<int>(LineNumber * 50 / m_editor->m_NumLastLine))
+						: 50;
+				Editor::EditorShowMsg(Msg::EditTitle, Msg::EditSaving, Name, Phase == 0 ? Pct : (50 + Pct));
+			}
 		}
 
 		const wchar_t *SaveStr, *EndSeq;
