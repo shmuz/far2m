@@ -33,7 +33,10 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include <cstdint>
 #include <list>
+#include <string>
+#include <vector>
 
 class Dialog;
 class VMenu;
@@ -89,7 +92,12 @@ struct HistoryRecord
 class History
 {
 private:
-	typedef std::list<HistoryRecord>::iterator Iter;
+	struct Entry : HistoryRecord
+	{
+		int64_t Id = 0;
+	};
+
+	typedef std::list<Entry>::iterator Iter;
 
 	const enumHISTORYTYPE mHistoryType;
 	const size_t mMaxCount;
@@ -99,25 +107,34 @@ private:
 	bool mKeepSelectedPos;
 	const int *mEnableSave;
 	history_remove_dups mRemoveDups;
-	std::list<HistoryRecord> mList;
+	std::list<Entry> mList;
 	Iter mIterCommon;
 	Iter mIterCmdLine;
-	struct stat mLoadedStat {};
+	bool mLoaded = false;
+	bool mDirty = false;
+	bool mMigrationChecked = false;
+	uint32_t mLoadedDataVersion = 0;
+	uint64_t mLoadedLocalSeq = 0;
+	uint64_t mLoadedRev = 0;
 
 private:
+	bool IsSaveEnabled() const { return mEnableSave && *mEnableSave; }
 	bool EqualType(int Type1, int Type2) const;
 	const wchar_t *GetDelTitle() const;
 	bool IsAllowedForHistory(const wchar_t *Str) const;
 	int ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, HistoryRecord &RecOut, int &TypeOut);
 	bool ReadHistory();
 	bool SaveHistory();
+	bool UpdateRecordLock(int64_t Id, bool Locked);
+	bool DeleteRecordsByIds(const std::vector<int64_t> &Ids);
+	bool ClearUnlockedInDB();
 	void SyncChanges();
 	void MakeItemText(const HistoryRecord &Rec, FARString &strText);
 
 public:
 	History(enumHISTORYTYPE TypeHistory, size_t HistoryCount, const std::string &RegKey,
 		const int *EnableSave, bool SaveType);
-	~History() {}
+	~History();
 
 public:
 	void AddToHistory(const wchar_t *Str,
@@ -134,3 +151,4 @@ public:
 	void SetAddMode(bool EnableAdd, history_remove_dups RemoveDups, bool KeepSelectedPos);
 	void ResetPosition();
 };
+
