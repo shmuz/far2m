@@ -1628,6 +1628,9 @@ void Edit::SetObjectColor(uint64_t Color, uint64_t SelColor, uint64_t ColorUnCha
 
 void Edit::GetString(wchar_t *Str, int MaxSize) const
 {
+	if (!Str || MaxSize <= 0)
+		return;
+
 	const auto Len = Min(StrSize(), MaxSize - 1);
 	wmemmove(Str, m_Str, Len);
 	Str[Len] = 0;
@@ -1703,6 +1706,11 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 {
 	if (soFlags.Check(FEDITLINE_READONLY))
 		return;
+
+	if (!Str || Length < 0) {
+		Str = L"";
+		Length = 0;
+	}
 
 	// коррекция вставляемого размера, если определен m_MaxLength
 	if (m_MaxLength != -1)
@@ -1796,7 +1804,10 @@ void Edit::GetBinaryString(const wchar_t **Str, const wchar_t **EOL, int &Length
 
 bool Edit::GetSelString(wchar_t *Str, int MaxSize)
 {
-	if (m_SelStart == -1 || (m_SelEnd != -1 && m_SelEnd <= m_SelStart) || m_SelStart >= StrSize()) {
+	if (!Str || MaxSize <= 0)
+		return false;
+
+	if (m_SelStart < 0 || (m_SelEnd != -1 && m_SelEnd <= m_SelStart) || m_SelStart >= StrSize()) {
 		*Str = 0;
 		return false;
 	}
@@ -1842,6 +1853,14 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 {
 	if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
 		return;
+
+	if (Length < 0)
+		return;
+
+	if (!Str) {
+		Str = L"";
+		Length = 0;
+	}
 
 	soFlags.Clear(FEDITLINE_CLEARFLAG);
 
@@ -2190,7 +2209,7 @@ void Edit::SanitizeSelectionRange()
 {
 	if (m_HasSpecialWidthChars && m_SelEnd >= m_SelStart && m_SelStart >= 0) {
 		bool joining = false;
-		for ( ; m_SelStart > 0; m_SelStart--) {
+		for ( ; m_SelStart > 0 && m_SelStart < StrSize(); m_SelStart--) {
 			if (m_Str[m_SelStart] == CharClasses::ZERO_WIDTH_JOINER) {
 				joining = true;
 			} else if (CharClasses::IsXxxfix(m_Str[m_SelStart])) {
@@ -2342,7 +2361,7 @@ size_t Edit::DeleteColor(int ColorPos)
 
 bool Edit::GetColor(ColorItem *col, int Item)
 {
-	if (Item >= (int)m_ColorList.size())
+	if (!col || Item < 0 || Item >= (int)m_ColorList.size())
 		return false;
 
 	*col = m_ColorList[Item];
@@ -2461,7 +2480,12 @@ void Edit::ApplyColor()
 */
 void Edit::Xlat(bool All)
 {
+	if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
+		return;
+
 	const int Len = StrSize();
+	if (Len <= 0)
+		return;
 
 	//   Для CmdLine - если нет выделения, преобразуем всю строку
 	if (All && m_SelStart == -1 && !m_SelEnd) {
@@ -2474,14 +2498,16 @@ void Edit::Xlat(bool All)
 	}
 
 	if (m_SelStart != -1 && m_SelStart != m_SelEnd) {
-		if (m_SelEnd == -1)
-			m_SelEnd = Len;
+		const int StartPos = Max(m_SelStart, 0);
+		const int EndPos = (m_SelEnd == -1 || m_SelEnd > Len) ? Len : m_SelEnd;
 
-		auto Buf = m_Str.GetBuffer();
-		::Xlat(Buf, m_SelStart, m_SelEnd, Opt.XLat.Flags);
-		m_Str.ReleaseBuffer(Len);
-		Changed();
-		Show();
+		if (StartPos < EndPos) {
+			auto Buf = m_Str.GetBuffer();
+			::Xlat(Buf, StartPos, EndPos, Opt.XLat.Flags);
+			m_Str.ReleaseBuffer(Len);
+			Changed();
+			Show();
+		}
 	}
 	/* $ 25.11.2000 IS
 	 Если нет выделения, то обработаем текущее слово. Слово определяется на
@@ -2493,13 +2519,18 @@ void Edit::Xlat(bool All)
 		   находится левее позиции курсора на 1 символ
 		*/
 		int start = m_CurPos, end;
-		bool DoXlat = true;
+		if (start < 0 || start > Len)
+			return;
 
-		if (IsWordDiv(Opt.XLat.strWordDivForXlat, m_Str[start])) {
-			if (start)
+		bool DoXlat = false;
+
+		if (start == Len || IsWordDiv(Opt.XLat.strWordDivForXlat, m_Str[start])) {
+			if (start > 0) {
 				start--;
-
-			DoXlat = (!IsWordDiv(Opt.XLat.strWordDivForXlat, m_Str[start]));
+				DoXlat = !IsWordDiv(Opt.XLat.strWordDivForXlat, m_Str[start]);
+			}
+		} else {
+			DoXlat = true;
 		}
 
 		if (DoXlat) {
@@ -2691,12 +2722,14 @@ void EditControl::AutoCompleteProcMenu(int &Result, bool Manual, bool DelBlock, 
 			int m_SelStart = GetLength();
 
 			// magic
-			if (IsSlash(m_Str[m_SelStart - 1]) && m_Str[m_SelStart - 2] == L'"'
+			if (m_SelStart >= 2 && IsSlash(m_Str[m_SelStart - 1]) && m_Str[m_SelStart - 2] == L'"'
+					&& ComplMenu.GetItemPtr(0)->strName.GetLength() > static_cast<size_t>(m_SelStart - 2)
 					&& IsSlash(ComplMenu.GetItemPtr(0)->strName.At(m_SelStart - 2))) {
 				m_Str.ReplaceChar(m_SelStart - 2, m_Str[m_SelStart - 1]);
 				m_Str.Truncate(StrSize() - 1);
 				m_SelStart--;
-				m_CurPos--;
+				if (m_CurPos > 0)
+					m_CurPos--;
 			}
 
 			InsertString(ComplMenu.GetItemPtr(0)->strName.SubStr(m_SelStart));
@@ -2759,12 +2792,14 @@ void EditControl::AutoCompleteProcMenu(int &Result, bool Manual, bool DelBlock, 
 									int m_SelStart = GetLength();
 
 									// magic
-									if (IsSlash(m_Str[m_SelStart - 1]) && m_Str[m_SelStart - 2] == L'"'
+									if (m_SelStart >= 2 && IsSlash(m_Str[m_SelStart - 1]) && m_Str[m_SelStart - 2] == L'"'
+											&& ComplMenu.GetItemPtr(0)->strName.GetLength() > static_cast<size_t>(m_SelStart - 2)
 											&& IsSlash(ComplMenu.GetItemPtr(0)->strName.At(m_SelStart - 2))) {
 										m_Str.ReplaceChar(m_SelStart - 2, m_Str[m_SelStart - 1]);
 										m_Str.Truncate(StrSize() - 1);
 										m_SelStart--;
-										m_CurPos--;
+										if (m_CurPos > 0)
+											m_CurPos--;
 									}
 
 									DisableCallback DC(m_Callback);
