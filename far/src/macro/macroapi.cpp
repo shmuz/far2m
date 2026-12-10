@@ -482,19 +482,22 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 						api.PushNumber(ScrBuf.GetLockCount());
 						break;
 					case IMP_SCRBUF_SETLOCKCOUNT:
-						if (Data->Count > 1) ScrBuf.SetLockCount(ToInt(Data->Values[1]));
+						if (Data->Count > 1 && IsNum(Data->Values[1]))
+							ScrBuf.SetLockCount(ToInt(Data->Values[1]));
 						break;
 					case IMP_GET_USEINTERNALCLIPBOARD:
 						api.PushBoolean(Clipboard::GetUseInternalClipboardState());
 						break;
 					case IMP_SET_USEINTERNALCLIPBOARD:
-						if (Data->Count > 1) Clipboard::SetUseInternalClipboardState(Data->Values[1].Boolean != 0);
+						if (Data->Count > 1 && Data->Values[1].Type == FMVT_BOOLEAN)
+							Clipboard::SetUseInternalClipboardState(Data->Values[1].Boolean != 0);
 						break;
 					case IMP_KEYNAMETOKEY:
-						if (Data->Count > 1) api.PushNumber(KeyNameToKey(Data->Values[1].String));
+						if (Data->Count > 1 && IsStr(Data->Values[1]))
+							api.PushNumber(KeyNameToKey(Data->Values[1].String));
 						break;
 					case IMP_KEYTOTEXT:
-						if (Data->Count > 1)
+						if (Data->Count > 1 && IsNum(Data->Values[1]))
 						{
 							KeyToText(ToInt(Data->Values[1]), tmpStr);
 							api.PushString(tmpStr);
@@ -955,7 +958,7 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 		case MCODE_F_CHECKALL:
 		{
 			bool Result = false;
-			if (Data->Count >= 2)
+			if (Data->Count >= 2 && IsNum(Data->Values[0]) && IsNum(Data->Values[1]))
 			{
 				auto Area = static_cast<FARMACROAREA>(ToInt(Data->Values[0]));
 				DWORD Flags = ToInt(Data->Values[1]);
@@ -1072,6 +1075,7 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 			++m_WaitKey;
 			api.waitkeyFunc();
 			--m_WaitKey;
+			return;
 		}
 		case MCODE_F_WINDOW_SCROLL:      return api.windowscrollFunc();
 		case MCODE_F_XLAT:               return api.xlatFunc();
@@ -1357,7 +1361,7 @@ static bool SplitFileName(const wchar_t *lpFullName,FARString &strDest,int nFlag
 	e = nullptr;
 	s = p;
 
-	while (p)
+	while (p && *p)
 	{
 		p = wcschr(p, L'/');
 
@@ -1386,7 +1390,7 @@ static bool SplitFileName(const wchar_t *lpFullName,FARString &strDest,int nFlag
 
 	e = nullptr;
 
-	while (p)
+	while (p && *p)
 	{
 		p = wcschr(p+1, L'.');
 
@@ -1533,7 +1537,7 @@ void FarMacroApi::keyFunc()
 	else
 	{
 		// Проверим...
-		if (IsStr(mData->Values[0]))
+		if (mData->Count > 0 && IsStr(mData->Values[0]))
 		{
 			if (KeyNameToKey(mData->Values[0].String) != KEY_INVALID)
 				strKeyText = mData->Values[0].String;
@@ -2092,7 +2096,7 @@ void FarMacroApi::dlggetvalueFunc()
 				}
 			}
 		}
-		else if (Index < Dlg->ItemCount())
+		else if (Index >= 0 && Index < Dlg->ItemCount())
 		{
 			const DialogItemEx &Item = DlgItem[Index];
 
@@ -2176,7 +2180,7 @@ void FarMacroApi::dlggetvalueFunc()
 void FarMacroApi::editorposFunc()
 {
 	auto Params = parseParams(3);
-	TVar Ret(-1);
+	int64_t Ret = -1;
 	int Op    = Params[0].getInt32();
 	int What  = Params[1].getInt32();
 	int Where = Params[2].getInt32();
@@ -2275,17 +2279,23 @@ void FarMacroApi::editorposFunc()
 						break;
 				}
 
-				int64_t Result=CurEditor->EditorControl(ECTL_SETPOSITION,&esp);
-
-				if (Result)
-					CurEditor->EditorControl(ECTL_REDRAW,nullptr);
-
-				return PushInteger(Result);
+				if (CurEditor)
+				{
+					Ret = CurEditor->EditorControl(ECTL_SETPOSITION, &esp);
+					if (Ret)
+						CurEditor->EditorControl(ECTL_REDRAW, nullptr);
+				}
+				else if (Memo)
+				{
+					Ret = Memo->EditorControl(ECTL_SETPOSITION, &esp);
+					if (Ret)
+						Memo->EditorControl(ECTL_REDRAW, nullptr);
+				}
 			}
 		}
 	}
 
-	PushValue(Ret);
+	PushInteger(Ret);
 }
 
 // OldVar=Editor.Set(Idx,Var)
