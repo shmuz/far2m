@@ -71,7 +71,33 @@ if (LibUuid_FOUND)
   target_link_libraries(${PROJECT_NAME} ${LIBUUID_LIBRARIES})
 endif()
 
+include(CMakePushCheckState)
+include(CheckCSourceCompiles)
+
+get_directory_property(_luafar_inc_dirs INCLUDE_DIRECTORIES)
+cmake_push_check_state(RESET)
+set(CMAKE_REQUIRED_INCLUDES ${_luafar_inc_dirs})
+set(_saved_try_compile_target_type "${CMAKE_TRY_COMPILE_TARGET_TYPE}")
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+check_c_source_compiles("
+  #include <sqlite3.h>
+  int main(void) {
+    int (*volatile p1)(sqlite3*, int) = sqlite3_enable_load_extension;
+    int (*volatile p2)(sqlite3*, const char*, const char*, char**) = sqlite3_load_extension;
+    return !p1 || !p2;
+  }
+" HAVE_SQLITE3_LOAD_EXTENSION)
+if (_saved_try_compile_target_type)
+  set(CMAKE_TRY_COMPILE_TARGET_TYPE "${_saved_try_compile_target_type}")
+else()
+  unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+endif()
+cmake_pop_check_state()
+
 target_compile_definitions(${PROJECT_NAME} PRIVATE -DWINPORT_DIRECT -DFAR_DONT_USE_INTERNALS)
+if (NOT HAVE_SQLITE3_LOAD_EXTENSION)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE SQLITE_OMIT_LOAD_EXTENSION=1)
+endif()
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${SDK})
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)

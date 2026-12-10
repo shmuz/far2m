@@ -67,6 +67,9 @@
 #if !defined(SQLITE_OMIT_PROGRESS_CALLBACK)
 	#define SQLITE_OMIT_PROGRESS_CALLBACK 0
 #endif
+#if !defined(SQLITE_OMIT_LOAD_EXTENSION)
+	#define SQLITE_OMIT_LOAD_EXTENSION 0
+#endif
 #if !defined(LSQLITE_OMIT_UPDATE_HOOK)
 	#define LSQLITE_OMIT_UPDATE_HOOK 0
 #endif
@@ -805,6 +808,7 @@ static sdb *lsqlite_checkdb(lua_State *L, int index) {
 typedef struct {
 	sqlite3_context *ctx;
 	int ud;
+	int count;
 } lcontext;
 
 static lcontext *lsqlite_make_context(lua_State *L) {
@@ -813,6 +817,7 @@ static lcontext *lsqlite_make_context(lua_State *L) {
 	lua_setmetatable(L, -2);
 	ctx->ctx = NULL;
 	ctx->ud = LUA_NOREF;
+	ctx->count = 0;
 	return ctx;
 }
 
@@ -872,7 +877,7 @@ static int lcontext_set_aggregate_context(lua_State *L) {
 static int lcontext_aggregate_count(lua_State *L) {
 	lcontext *ctx = lsqlite_checkcontext(L, 1);
 	lcontext_check_aggregate(L, ctx);
-	lua_pushinteger(L, sqlite3_aggregate_count(ctx->ctx));
+	lua_pushinteger(L, ctx->count);
 	return 1;
 }
 
@@ -1099,6 +1104,8 @@ static void db_sql_normal_function(sqlite3_context *context, int argc, sqlite3_v
 		}
 		else
 			ctx = lsqlite_getcontext(L, -1);
+
+		ctx->count++;
 	}
 
 	/* push params */
@@ -1303,6 +1310,7 @@ static int db_create_collation(lua_State *L) {
 	return 0;
 }
 
+#if !defined(SQLITE_OMIT_LOAD_EXTENSION) || !SQLITE_OMIT_LOAD_EXTENSION
 /* Thanks to Wolfgang Oertl...
 */
 static int db_load_extension(lua_State *L) {
@@ -1330,6 +1338,14 @@ static int db_load_extension(lua_State *L) {
 	sqlite3_free(errmsg);
 	return 2;
 }
+#else
+static int db_load_extension(lua_State *L) {
+	(void)lsqlite_checkdb(L, 1);
+	lua_pushboolean(L, 0); /* so, assert(load_extension(...)) works */
+	lua_pushliteral(L, "load_extension support disabled at compile time");
+	return 2;
+}
+#endif
 
 /*
 ** trace callback:
