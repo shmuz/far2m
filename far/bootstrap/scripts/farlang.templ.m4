@@ -5547,6 +5547,17 @@ EditInvalidRegexp
 "Неприпустимий регулярний вираз"
 "Недапушчальны рэгулярны выраз"
 
+EditReplaceOutOfMemory
+"Недостаточно памяти для завершения операции замены"
+"Not enough memory to complete replace operation"
+"Nedostatek paměti k dokončení operace nahrazení"
+"Nicht genügend Speicher, um den Ersetzungsvorgang abzuschließen"
+"Nincs elég memória a csereművelet befejezéséhez"
+"Za mało pamięci, aby zakończyć operację zamiany"
+"No hay suficiente memoria para completar la operación de reemplazo"
+"Недостатньо пам'яті для завершення операції заміни"
+"Недастаткова памяці для завяршэння аперацыі замены"
+
 EditAskReplace
 l:
 "Заменить"

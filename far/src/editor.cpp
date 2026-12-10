@@ -32,6 +32,10 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 #include "headers.hpp"
+#ifdef __linux__
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 #include "clipboard.hpp"
 #include "codepage.hpp"
@@ -51,6 +55,54 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "syslog.hpp"
 #include "TPreRedrawFunc.hpp"
 #include "xlat.hpp"
+
+#ifdef __linux__
+static bool IsSystemMemoryLow()
+{
+	int fd = open("/proc/meminfo", O_RDONLY);
+	if (fd < 0)
+		return false;
+
+	char buf[2048];
+	ssize_t n = read(fd, buf, sizeof(buf) - 1);
+	close(fd);
+	if (n <= 0)
+		return false;
+	buf[n] = '\0';
+
+	auto ParseKB = [&](const char *Key, uint64_t &Out) -> bool {
+		const char *p = strstr(buf, Key);
+		if (!p)
+			return false;
+		p += strlen(Key);
+		while (*p == ' ' || *p == '\t')
+			++p;
+		Out = strtoull(p, nullptr, 10);
+		return true;
+	};
+
+	uint64_t MemAvailKB = 0;
+	if (!ParseKB("MemAvailable:", MemAvailKB))
+		return false;
+
+	uint64_t SwapTotalKB = 0, SwapFreeKB = 0;
+	const bool HasSwap = ParseKB("SwapTotal:", SwapTotalKB) && ParseKB("SwapFree:", SwapFreeKB);
+
+	constexpr uint64_t MinAvailKB = 64 * 1024;
+	constexpr uint64_t MinTotalFreeKB = 128 * 1024;
+
+	if (MemAvailKB < MinAvailKB)
+		return true;
+	if (HasSwap && SwapTotalKB > 0)
+		return (MemAvailKB + SwapFreeKB) < MinTotalFreeKB;
+	return MemAvailKB < MinTotalFreeKB;
+}
+#else
+static bool IsSystemMemoryLow()
+{
+	return false;
+}
+#endif
 
 static bool GlobalReplaceMode;
 
@@ -3362,6 +3414,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 	bool ReplaceAllUndo = false;
 	bool MatchFound = false;
 	bool UserBreak = false;
+	bool OutOfMemory = false;
 	FARString strMsgStr = LS.SearchStr;
 	InsertQuote(ReplaceNulls(strMsgStr));
 
@@ -3379,6 +3432,8 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 		DWORD StartTime = WINPORT(GetTickCount)();
 		unsigned int LinesChecked = 0;
 		size_t CharsChecked = 0;
+		unsigned int OomInsertCounter = 0;
+		size_t OomCharCounter = 0;
 		Edit *CurPtr = m_CurLine;
 		int FromPos = m_CurLine->GetCurPos();
 		bool SkipEmptyAtStart = false;
@@ -3442,7 +3497,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 
 		auto CommitLine = [&](Edit *Line, int LineNum, int OrigStrLen, std::vector<wchar_t> &Content,
 				const wchar_t *Eol, int EolLen, int CursorOutPos, int FirstMatchPos, bool HasCR,
-				Edit *&OutLastLine, int &OutInsertedCnt)
+				Edit *&OutLastLine, int &OutInsertedCnt) -> bool
 		{
 			OutLastLine = Line;
 			OutInsertedCnt = 0;
@@ -3465,6 +3520,16 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				}
 				Segments.emplace_back(SegStart, ContentLen - SegStart);
 
+				const int Cnt = static_cast<int>(Segments.size()) - 1;
+				OomInsertCounter += static_cast<unsigned int>(Cnt);
+				if (OomInsertCounter >= 2048) {
+					OomInsertCounter = 0;
+					if (IsSystemMemoryLow()) {
+						OutOfMemory = true;
+						return false;
+					}
+				}
+
 				int SelStart = -1, SelEnd = 0;
 				Line->GetSelection(SelStart, SelEnd);
 
@@ -3479,14 +3544,20 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				SegBuf.insert(SegBuf.end(), LineEol, LineEol + LineEolLen);
 				Line->SetBinaryString(SegBuf.empty() ? L"" : SegBuf.data(), static_cast<int>(SegBuf.size()));
 
-				const int Cnt = static_cast<int>(Segments.size()) - 1;
 				Edit *PrevLine = Line;
 				int InsertedCnt = 0;
 
 				for (int idx = 1; idx <= Cnt; ++idx) {
-					Edit *NewLine = InsertString(nullptr, 0, PrevLine, LineNum + idx - 1);
-					if (!NewLine)
+					if ((idx & 0x7FF) == 0 && IsSystemMemoryLow()) {
+						OutOfMemory = true;
 						break;
+					}
+
+					Edit *NewLine = InsertString(nullptr, 0, PrevLine, LineNum + idx - 1);
+					if (!NewLine) {
+						OutOfMemory = true;
+						break;
+					}
 
 					if (PrevLine == m_EndList)
 						m_EndList = NewLine;
@@ -3593,8 +3664,21 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				OutLastLine = PrevLine;
 				OutInsertedCnt = InsertedCnt;
 				TextChanged(true);
+				return !OutOfMemory;
 			}
 			else {
+				const int DeltaChars = static_cast<int>(Content.size()) - OrigStrLen;
+				if (DeltaChars > 0) {
+					OomCharCounter += static_cast<size_t>(DeltaChars);
+					if (OomCharCounter >= (1u << 20)) {
+						OomCharCounter = 0;
+						if (IsSystemMemoryLow()) {
+							OutOfMemory = true;
+							return false;
+						}
+					}
+				}
+
 				Content.insert(Content.end(), Eol, Eol + EolLen);
 				soFlags.Set(FEDITOR_NEWUNDO);
 				AddUndoData(Line, LineNum);
@@ -3615,6 +3699,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 				}
 
 				TextChanged(true);
+				return true;
 			}
 		};
 
@@ -3773,8 +3858,19 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 					Edit *LastLine = CurPtr;
 					int InsertedCnt = 0;
 					const int CursorOutPos = LS.Reverse ? FirstMatchPos : LastOutPos;
-					CommitLine(CurPtr, NewNumLine, StrLen, OutBuf, Eol, EolLen,
-							CursorOutPos, FirstMatchPos, LineHasCR, LastLine, InsertedCnt);
+					if (!CommitLine(CurPtr, NewNumLine, StrLen, OutBuf, Eol, EolLen,
+							CursorOutPos, FirstMatchPos, LineHasCR, LastLine, InsertedCnt)) {
+						if (InsertedCnt > 0) {
+							if (!LS.Reverse) {
+								CurPtr = LastLine;
+								NewNumLine += InsertedCnt;
+							}
+							m_CurLine = CurPtr;
+							m_NumLine = NewNumLine;
+							MatchFound = true;
+						}
+						break;
+					}
 
 					if (!LS.Reverse) {
 						CurPtr = LastLine;
@@ -3897,8 +3993,19 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 						const int CursorOutPos = LS.Reverse ? CurPos : (CurPos + RStrLen);
 						Edit *LastLine = m_CurLine;
 						int InsertedCnt = 0;
-						CommitLine(m_CurLine, m_NumLine, StrLen, OutBuf, Eol, EolLen,
-								CursorOutPos, CurPos, HasCR, LastLine, InsertedCnt);
+						if (!CommitLine(m_CurLine, m_NumLine, StrLen, OutBuf, Eol, EolLen,
+								CursorOutPos, CurPos, HasCR, LastLine, InsertedCnt)) {
+							if (InsertedCnt > 0) {
+								if (!LS.Reverse) {
+									m_CurLine = LastLine;
+									CurPtr = LastLine;
+									m_NumLine += InsertedCnt;
+									NewNumLine += InsertedCnt;
+								}
+								MatchFound = true;
+							}
+							break;
+						}
 
 						if (!LS.Reverse) {
 							m_CurLine = LastLine;
@@ -3949,7 +4056,9 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 
 	Show();
 
-	if (!MatchFound && !UserBreak)
+	if (OutOfMemory)
+		Message(MSG_WARNING, 1, Msg::EditReplaceTitle, Msg::EditReplaceOutOfMemory, Msg::Ok);
+	else if (!MatchFound && !UserBreak)
 		Message(MSG_WARNING, 1, &EditSearchNotFound, Msg::EditSearchTitle, Msg::EditNotFound, strMsgStr, Msg::Ok);
 
 	return true;
