@@ -37,6 +37,7 @@ set(SOURCES
   src/lf_regex.c
   src/lf_service.c
   src/lf_slnunico.c
+  src/lf_sqlite3.c
   src/lf_string.c
   src/lf_sysutils.c
   src/lf_timer.c

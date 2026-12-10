@@ -31,6 +31,7 @@ extern int luaopen_lpeg(lua_State *L);
 extern int luaopen_macro(lua_State *L);
 extern int luaopen_panel(lua_State *L);
 extern int luaopen_regex(lua_State *L);
+extern int luaopen_lsqlite3(lua_State *L);
 extern int luaopen_sysutils(lua_State *L);
 extern int luaopen_timer(lua_State *L);
 extern int luaopen_unicode(lua_State *L);
@@ -2708,6 +2709,7 @@ static void InitLuaState (lua_State *L, TPluginData *aPlugData, lua_CFunction aO
 		luaopen_macro,
 		luaopen_panel,
 		luaopen_regex,
+		luaopen_lsqlite3,
 		luaopen_sysutils,
 		luaopen_unicode,
 		luaopen_usercontrol,
