@@ -71,16 +71,15 @@ static const wchar_t *EOL_TYPE_CHARS[] = {L"", L"\r", L"\n", L"\r\n", L"\r\r\n"}
 class DisableCallback
 {
 	bool OldState;
-	bool *CurState;
+	BitFlags &m_Flags;
 
 public:
-	DisableCallback(Edit::Callback &aCallback)
+	explicit DisableCallback(BitFlags &aFlags)
+		: OldState(aFlags.Check(FEDITLINE_CALLBACK_ACTIVE)), m_Flags(aFlags)
 	{
-		OldState = aCallback.Active;
-		CurState = &aCallback.Active;
-		aCallback.Active = false;
+		m_Flags.Clear(FEDITLINE_CALLBACK_ACTIVE);
 	}
-	void Restore() { *CurState = OldState; }
+	void Restore() { m_Flags.Change(FEDITLINE_CALLBACK_ACTIVE, OldState); }
 	~DisableCallback() { Restore(); }
 };
 
@@ -88,39 +87,29 @@ Edit::Edit(ScreenObject *aOwner, Callback *aCallback)
 	:
 	m_next(nullptr),
 	m_prev(nullptr),
-	m_MaxLength(-1),
+	m_strWordDiv(&Opt.strWordDiv),
 	m_LeftPos(0),
 	m_CurPos(0),
-	m_PrevCurPos(0),
-	m_MSelStart(-1),
 	m_SelStart(-1),
 	m_SelEnd(0),
-	m_EndType(EOL_NONE),
-	m_CursorSize(-1),
-	m_CursorPos(0),
-	m_HasSpecialWidthChars(false)
+	m_codepage(0),
+	m_TabSize(static_cast<int16_t>(Opt.EdOpt.TabSize)),
+	m_TabExpandMode(EXPAND_NOTABS),
+	m_EndType(EOL_NONE)
 {
-	m_Callback.Active = true;
-	m_Callback.m_Callback = nullptr;
-	m_Callback.m_Param = nullptr;
+	soFlags.Set(FEDITLINE_EDITBEYONDEND | FEDITLINE_CURSORVISIBLE | FEDITLINE_CALLBACK_ACTIVE);
 
-	if (aCallback)
-		m_Callback = *aCallback;
+	if (aCallback) {
+		soFlags.Change(FEDITLINE_CALLBACK_ACTIVE, aCallback->Active);
+		if (aCallback->m_Callback || aCallback->m_Param)
+			EnsureExtra().Cb = *aCallback;
+	}
 
 	SetOwner(aOwner);
-	SetWordDiv(Opt.strWordDiv);
 
-	soFlags.Set(FEDITLINE_EDITBEYONDEND);
-	soFlags.Set(FEDITLINE_CURSORVISIBLE);
-	m_Color = F_LIGHTGRAY | B_BLACK;
-	m_SelColor = F_WHITE | B_BLACK;
-	m_ColorUnChanged = FarColorToReal(COL_DIALOGEDITUNCHANGED);
-	m_TabSize = Opt.EdOpt.TabSize;
-	m_TabExpandMode = EXPAND_NOTABS;
 	soFlags.Change(FEDITLINE_DELREMOVESBLOCKS, Opt.EdOpt.DelRemovesBlocks);
 	soFlags.Change(FEDITLINE_PERSISTENTBLOCKS, Opt.EdOpt.PersistentBlocks);
 	soFlags.Change(FEDITLINE_SHOWWHITESPACE, Opt.EdOpt.ShowWhiteSpace);
-	m_codepage = 0;    // BUGBUG
 }
 
 Edit::~Edit()
@@ -228,7 +217,7 @@ DWORD Edit::SetCodePage(UINT codepage)
 			encoded[length2] = L'\0';
 			m_Str.Copy(encoded, length2);
 			free(encoded);
-			m_HasSpecialWidthChars = false;
+			soFlags.Clear(FEDITLINE_HASSPECIALWIDTH);
 			CheckForSpecialWidthChars();
 		}
 
@@ -254,7 +243,7 @@ void Edit::DisplayObject()
 	}
 
 	//   Вычисление нового положения курсора в строке с учётом m_Mask.
-	int Value = (m_PrevCurPos > m_CurPos) ? -1 : 1;
+	int Value = (GetPrevCurPos() > m_CurPos) ? -1 : 1;
 	m_CurPos = GetNextCursorPos(m_CurPos, Value);
 	FastShow();
 
@@ -267,30 +256,32 @@ void Edit::DisplayObject()
 		if (soFlags.Check(FEDITLINE_DROPDOWNBOX))
 			::SetCursorType(false, 10);
 		else {
+			const int CursorSize = GetCursorSizeVal();
 			if (soFlags.Check(FEDITLINE_OVERTYPE)) {
 				int NewCursorSize = (Opt.CursorSize[2] ? Opt.CursorSize[2] : 99);
-				::SetCursorType(true, m_CursorSize == -1 ? NewCursorSize : m_CursorSize);
+				::SetCursorType(true, CursorSize == -1 ? NewCursorSize : CursorSize);
 			} else {
 				int NewCursorSize = (Opt.CursorSize[0] ? Opt.CursorSize[0] : 10);
-				::SetCursorType(true, m_CursorSize == -1 ? NewCursorSize : m_CursorSize);
+				::SetCursorType(true, CursorSize == -1 ? NewCursorSize : CursorSize);
 			}
 		}
 
-		MoveCursor(X1 + m_CursorPos - m_LeftPos, Y1);
+		MoveCursor(X1 + GetCellCurPos() - m_LeftPos, Y1);
 	}
 }
 
 void Edit::SetCursorType(bool Visible, DWORD Size)
 {
 	soFlags.Change(FEDITLINE_CURSORVISIBLE, Visible);
-	m_CursorSize = Size;
+	if (Size != static_cast<DWORD>(-1) || m_Extra)
+		EnsureExtra().CursorSize = static_cast<int>(Size);
 	::SetCursorType(Visible, Size);
 }
 
 void Edit::GetCursorType(bool &Visible, DWORD &Size)
 {
 	Visible = soFlags.Check(FEDITLINE_CURSORVISIBLE);
-	Size = m_CursorSize;
+	Size = static_cast<DWORD>(GetCursorSizeVal());
 }
 
 //   Вычисление нового положения курсора в строке с учётом m_Mask.
@@ -298,12 +289,13 @@ int Edit::GetNextCursorPos(int Position, int Where)
 {
 	int Result = Position;
 
-	if (!m_Mask.IsEmpty() && (Where == -1 || Where == 1)) {
+	if (HasMask() && (Where == -1 || Where == 1)) {
+		const FARString &Mask = m_Extra->Mask;
 		bool PosChanged = false;
-		int MaskLen = StrLength(m_Mask);
+		int MaskLen = StrLength(Mask);
 
 		for (int i = Position; i < MaskLen && i >= 0; i+= Where) {
-			if (CheckCharMask(m_Mask[i])) {
+			if (CheckCharMask(Mask[i])) {
 				Result = i;
 				PosChanged = true;
 				break;
@@ -312,7 +304,7 @@ int Edit::GetNextCursorPos(int Position, int Where)
 
 		if (!PosChanged) {
 			for (int i = Min(Position, MaskLen - 1); i >= 0; i--) {
-				if (CheckCharMask(m_Mask[i])) {
+				if (CheckCharMask(Mask[i])) {
 					Result = i;
 					PosChanged = true;
 					break;
@@ -322,7 +314,7 @@ int Edit::GetNextCursorPos(int Position, int Where)
 
 		if (!PosChanged) {
 			for (int i = Max(Position, 0); i < MaskLen; i++) {
-				if (CheckCharMask(m_Mask[i])) {
+				if (CheckCharMask(Mask[i])) {
 					Result = i;
 					break;
 				}
@@ -340,12 +332,13 @@ void Edit::FastShow()
 	if (!soFlags.Check(FEDITLINE_EDITBEYONDEND) && m_CurPos > StrSize())
 		m_CurPos = StrSize();
 
-	if (m_MaxLength != -1)
+	const int MaxLength = GetMaxLength();
+	if (MaxLength != -1)
 	{
-		if (StrSize() > m_MaxLength)
-			m_Str.Truncate(m_MaxLength);
+		if (StrSize() > MaxLength)
+			m_Str.Truncate(MaxLength);
 
-		m_CurPos = Min(m_CurPos, Max(m_MaxLength - 1, 0));
+		m_CurPos = Min(m_CurPos, Max(MaxLength - 1, 0));
 	}
 
 	int CellCurPos = GetCellCurPos();
@@ -360,7 +353,7 @@ void Edit::FastShow()
 			// tricky left pos shifting to
 			// - avoid m_LeftPos pointing into middle of full-width char cells pair
 			// - ensure RealLeftPos really shifted in case string starts by some long character
-			for (int ShiftBy = 1; ShiftBy <= Max(m_TabSize, 2); ++ShiftBy) {
+			for (int ShiftBy = 1; ShiftBy <= Max(static_cast<int>(m_TabSize), 2); ++ShiftBy) {
 				RealLeftPos = CellPosToReal(CellCurPos - EditLength + ShiftBy);
 				int NewLeftPos = RealPosToCell(RealLeftPos);
 				if (m_LeftPos != NewLeftPos) {
@@ -387,7 +380,7 @@ void Edit::FastShow()
 	   все "постоянные" символы в маске, не являющиеся шаблонными
 	   должны постоянно присутствовать в m_Str
 	*/
-	if (!m_Mask.IsEmpty())
+	if (HasMask())
 		RefreshStrByMask();
 	// for Visual show trailing spaces/tabs in dialog editlines (not in masked)
 	else if (soFlags.Check(FEDITLINE_PARENT_SINGLELINE|FEDITLINE_PARENT_MULTILINE)) {
@@ -395,8 +388,6 @@ void Edit::FastShow()
 			if (!std::iswblank(m_Str[iTrailingSpacesPos-1]))
 				break;
 	}
-
-	m_CursorPos = CellCurPos;
 
 	std::vector<wchar_t> OutStr;
 	int OutStrCells = 0;
@@ -475,13 +466,15 @@ void Edit::FastShow()
 	}
 
 	OutStr.emplace_back(0);
-	SetColor(m_Color);
+	const uint64_t Color = GetTextColor();
+	const uint64_t SelColor = GetSelColor();
+	SetColor(Color);
 
 	if (CellSelStart == -1) {
 		if (soFlags.Check(FEDITLINE_CLEARFLAG)) {
-			SetColor(m_ColorUnChanged);
+			SetColor(GetObjectColorUnChanged());
 
-			if (!m_Mask.IsEmpty()) {
+			if (HasMask()) {
 				RemoveTrailingSpaces(OutStr.data());
 				OutStr.resize(wcslen(OutStr.data()));
 				OutStrCells = StrCellsCount(OutStr.data(), OutStr.size());
@@ -489,7 +482,7 @@ void Edit::FastShow()
 			}
 
 			FS << fmt::Cells() << fmt::LeftAlign() << OutStr.data();
-			SetColor(m_Color);
+			SetColor(Color);
 			int BlankLength = EditLength - OutStrCells;
 
 			if (BlankLength > 0) {
@@ -519,13 +512,13 @@ void Edit::FastShow()
 		if (CellSelStart >= EditLength /*|| !AllString && CellSelStart>=StrSize()*/
 				|| CellSelEnd < CellSelStart) {
 			if (soFlags.Check(FEDITLINE_DROPDOWNBOX)) {
-				SetColor(m_SelColor);
+				SetColor(SelColor);
 				FS << fmt::Cells() << fmt::Expand(X2 - X1 + 1) << OutStr.data();
 			} else
 				Text(OutStr.data());
 		} else {
 			FS << fmt::Cells() << fmt::Truncate(CellSelStart) << OutStr.data();
-			SetColor(m_SelColor);
+			SetColor(SelColor);
 
 			if (!soFlags.Check(FEDITLINE_DROPDOWNBOX)) {
 				FS << fmt::Cells() << fmt::Skip(CellSelStart) << fmt::Truncate(CellSelEnd - CellSelStart)
@@ -533,7 +526,7 @@ void Edit::FastShow()
 
 				if (CellSelEnd < EditLength) {
 					// SetColor(soFlags.Check(FEDITLINE_CLEARFLAG) ? m_SelColor:m_Color);
-					SetColor(m_Color);
+					SetColor(Color);
 					FS << fmt::Cells() << fmt::Skip(CellSelEnd) << OutStr.data();
 				}
 			} else {
@@ -653,19 +646,20 @@ int64_t Edit::VMProcess(int OpCode, void *vParam, int64_t iParam)
 					switch (iParam) {
 						case 0:    // selection start
 						{
-							m_MSelStart = GetCurPos();
+							EnsureExtra().MSelStart = GetCurPos();
 							return 1;
 						}
 						case 1:    // selection finish
 						{
-							if (m_MSelStart != -1) {
-								if (m_MSelStart != GetCurPos())
-									Select(m_MSelStart, GetCurPos());
+							const int MSelStart = m_Extra ? m_Extra->MSelStart : -1;
+							if (MSelStart != -1) {
+								if (MSelStart != GetCurPos())
+									Select(MSelStart, GetCurPos());
 								else
 									Select(-1, 0);
 
 								Show();
-								m_MSelStart = -1;
+								m_Extra->MSelStart = -1;
 								return 1;
 							}
 
@@ -678,7 +672,8 @@ int64_t Edit::VMProcess(int OpCode, void *vParam, int64_t iParam)
 				case 4:    // UnMark sel block
 				{
 					Select(-1, 0);
-					m_MSelStart = -1;
+					if (m_Extra)
+						m_Extra->MSelStart = -1;
 					Show();
 					return 1;
 				}
@@ -859,7 +854,7 @@ int Edit::ProcessKey(FarKey Key)
 					|| Key == KEY_CTRLSHIFTBRACKET || Key == KEY_CTRLSHIFTBACKBRACKET || Key == KEY_SHIFTENTER
 					|| Key == KEY_SHIFTNUMENTER)) {
 		m_LeftPos = 0;
-		DisableCallback DC(m_Callback);
+		DisableCallback DC(soFlags);
 		SetString(L"");    // mantis#0001722
 		DC.Restore();
 		Show();
@@ -907,7 +902,7 @@ int Edit::ProcessKey(FarKey Key)
 				if (m_SelStart != -1 && m_SelStart <= m_CurPos)
 					Select(m_SelStart, m_CurPos);
 				else {
-					int EndPos = CalcPosFwd(!m_Mask.IsEmpty() ? CalcRTrimmedStrSize() : -1);
+					int EndPos = CalcPosFwd(HasMask() ? CalcRTrimmedStrSize() : -1);
 					int NewStartPos = m_CurPos;
 
 					EndPos = Min(EndPos, StrSize());
@@ -943,7 +938,7 @@ int Edit::ProcessKey(FarKey Key)
 		case KEY_CTRLSHIFTLEFT:
 		case KEY_CTRLSHIFTNUMPAD4: {
 			if (m_CurPos > StrSize()) {
-				m_PrevCurPos = m_CurPos;
+				SetPrevCurPos(m_CurPos);
 				m_CurPos = StrSize();
 			}
 
@@ -969,13 +964,14 @@ int Edit::ProcessKey(FarKey Key)
 
 			RecurseProcessKey(KEY_SHIFTRIGHT);
 
+			const int MaxLength = GetMaxLength();
 			while (m_CurPos < StrSize() && (!IsWordDivX(m_CurPos) || IsWordDivX(m_CurPos - 1))) {
 				if (!IsSpaceX(m_CurPos) && (IsSpaceX(m_CurPos - 1) || IsWordDivX(m_CurPos - 1)))
 					break;
 
 				RecurseProcessKey(KEY_SHIFTRIGHT);
 
-				if (m_MaxLength != -1 && m_CurPos == m_MaxLength - 1)
+				if (MaxLength != -1 && m_CurPos == MaxLength - 1)
 					break;
 			}
 
@@ -998,7 +994,7 @@ int Edit::ProcessKey(FarKey Key)
 		case KEY_SHIFTEND:
 		case KEY_SHIFTNUMPAD1: {
 			Lock();
-			int Len = !m_Mask.IsEmpty() ? CalcRTrimmedStrSize() : StrSize();
+			int Len = HasMask() ? CalcRTrimmedStrSize() : StrSize();
 
 			int LastCurPos = m_CurPos;
 
@@ -1023,7 +1019,7 @@ int Edit::ProcessKey(FarKey Key)
 			if (m_CurPos <= 0)
 				return FALSE;
 
-			m_PrevCurPos = m_CurPos;
+			SetPrevCurPos(m_CurPos);
 			m_CurPos = CalcPosBwd();
 
 			while (m_LeftPos > 0 && RealPosToCell(m_CurPos) <= m_LeftPos) {
@@ -1044,7 +1040,7 @@ int Edit::ProcessKey(FarKey Key)
 			if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
 				return TRUE;
 
-			DisableCallback DC(m_Callback);
+			DisableCallback DC(soFlags);
 
 			// BUGBUG
 			for (int i = m_CurPos; i >= 0; i--) {
@@ -1061,13 +1057,13 @@ int Edit::ProcessKey(FarKey Key)
 				return TRUE;
 
 			if (m_CurPos > StrSize()) {
-				m_PrevCurPos = m_CurPos;
+				SetPrevCurPos(m_CurPos);
 				m_CurPos = StrSize();
 			}
 
 			Lock();
 
-			DisableCallback DC(m_Callback);
+			DisableCallback DC(soFlags);
 
 			// BUGBUG
 			for (;;) {
@@ -1152,15 +1148,16 @@ int Edit::ProcessKey(FarKey Key)
 				return FALSE;
 
 			Lock();
-			DisableCallback DC(m_Callback);
-			if (!m_Mask.IsEmpty()) {
-				int Limit = Min(static_cast<int>(StrLength(m_Mask)), StrSize());
+			DisableCallback DC(soFlags);
+			if (HasMask()) {
+				const FARString &Mask = m_Extra->Mask;
+				int Limit = Min(static_cast<int>(StrLength(Mask)), StrSize());
 				int ptr = m_CurPos;
 
 				while (ptr < Limit) {
 					ptr++;
 
-					if (ptr >= Limit || !CheckCharMask(m_Mask[ptr])
+					if (ptr >= Limit || !CheckCharMask(Mask[ptr])
 							|| (IsSpaceX(ptr) && (ptr + 1 >= Limit || !IsSpaceX(ptr + 1))) || IsWordDivX(ptr))
 						break;
 				}
@@ -1193,7 +1190,7 @@ int Edit::ProcessKey(FarKey Key)
 			if (soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX))
 				return TRUE;
 
-			m_PrevCurPos = m_CurPos;
+			SetPrevCurPos(m_CurPos);
 			m_LeftPos = m_CurPos = 0;
 			m_Str.Clear();
 			Select(-1, 0);
@@ -1227,7 +1224,7 @@ int Edit::ProcessKey(FarKey Key)
 		case KEY_NUMPAD7:
 		case KEY_CTRLHOME:
 		case KEY_CTRLNUMPAD7: {
-			m_PrevCurPos = m_CurPos;
+			SetPrevCurPos(m_CurPos);
 			m_CurPos = 0;
 			Show();
 			return TRUE;
@@ -1239,8 +1236,8 @@ int Edit::ProcessKey(FarKey Key)
 		case KEY_CTRLNUMPAD1:
 		case KEY_CTRLSHIFTEND:
 		case KEY_CTRLSHIFTNUMPAD1: {
-			m_PrevCurPos = m_CurPos;
-			m_CurPos = !m_Mask.IsEmpty() ? CalcRTrimmedStrSize() : StrSize();
+			SetPrevCurPos(m_CurPos);
+			m_CurPos = HasMask() ? CalcRTrimmedStrSize() : StrSize();
 			Show();
 			return TRUE;
 		}
@@ -1250,7 +1247,7 @@ int Edit::ProcessKey(FarKey Key)
 		case KEY_MSWHEEL_LEFT:
 		case KEY_CTRLS: {
 			if (m_CurPos > 0) {
-				m_PrevCurPos = m_CurPos;
+				SetPrevCurPos(m_CurPos);
 				m_CurPos = CalcPosBwd();
 				Show();
 			}
@@ -1262,8 +1259,8 @@ int Edit::ProcessKey(FarKey Key)
 		case KEY_NUMPAD6:
 		case KEY_MSWHEEL_RIGHT:
 		case KEY_CTRLD: {
-			m_PrevCurPos = m_CurPos;
-			m_CurPos = CalcPosFwd(!m_Mask.IsEmpty() ? CalcRTrimmedStrSize() : -1);
+			SetPrevCurPos(m_CurPos);
+			m_CurPos = CalcPosFwd(HasMask() ? CalcRTrimmedStrSize() : -1);
 			Show();
 			return TRUE;
 		}
@@ -1283,7 +1280,7 @@ int Edit::ProcessKey(FarKey Key)
 			if (m_CurPos >= StrSize())
 				return FALSE;
 
-			const int DelCount = m_Mask.IsEmpty() ? Max(0, CalcPosFwd() - m_CurPos) : 1;
+			const int DelCount = HasMask() ? 1 : Max(0, CalcPosFwd() - m_CurPos);
 
 			if (m_SelStart != -1 && DelCount > 0) {
 				if (m_SelEnd != -1 && m_CurPos < m_SelEnd)
@@ -1298,15 +1295,16 @@ int Edit::ProcessKey(FarKey Key)
 				}
 			}
 
-			if (!m_Mask.IsEmpty()) {
-				const size_t Limit = Min(wcslen(m_Mask), static_cast<size_t>(StrSize()));
+			if (HasMask()) {
+				const FARString &Mask = m_Extra->Mask;
+				const size_t Limit = Min(wcslen(Mask), static_cast<size_t>(StrSize()));
 				size_t j = m_CurPos;
 				for (size_t i = m_CurPos; i + 1 < Limit; ++i) {
-					if (CheckCharMask(m_Mask[i + 1])) {
-						while (j < Limit && !CheckCharMask(m_Mask[j]))
+					if (CheckCharMask(Mask[i + 1])) {
+						while (j < Limit && !CheckCharMask(Mask[j]))
 							j++;
 
-						if (j >= Limit || !CharInMask(m_Str[i + 1], m_Mask[j]))
+						if (j >= Limit || !CharInMask(m_Str[i + 1], Mask[j]))
 							break;
 
 						m_Str.ReplaceChar(j, m_Str[i + 1]);
@@ -1314,7 +1312,7 @@ int Edit::ProcessKey(FarKey Key)
 					}
 				}
 
-				if (j < Limit && CheckCharMask(m_Mask[j]))
+				if (j < Limit && CheckCharMask(Mask[j]))
 					m_Str.ReplaceChar(j, L' ');
 			} else if (DelCount > 0) {
 				m_Str.Replace(m_CurPos, DelCount, L"", 0);
@@ -1327,7 +1325,7 @@ int Edit::ProcessKey(FarKey Key)
 
 		case KEY_CTRLLEFT:
 		case KEY_CTRLNUMPAD4: {
-			m_PrevCurPos = m_CurPos;
+			SetPrevCurPos(m_CurPos);
 
 			const auto pos = Min(m_CurPos, StrSize());
 			m_CurPos = CalcPosBwdTo(pos);
@@ -1349,10 +1347,10 @@ int Edit::ProcessKey(FarKey Key)
 			if (m_CurPos >= StrSize())
 				return FALSE;
 
-			m_PrevCurPos = m_CurPos;
+			SetPrevCurPos(m_CurPos);
 			int Len;
 
-			if (!m_Mask.IsEmpty()) {
+			if (HasMask()) {
 				Len = CalcRTrimmedStrSize();
 				m_CurPos = CalcPosFwd(Len);
 			} else {
@@ -1387,7 +1385,7 @@ int Edit::ProcessKey(FarKey Key)
 		case KEY_CTRLNUMPAD0: {
 			if (!soFlags.Check(FEDITLINE_PASSWORDMODE)) {
 				if (m_SelStart == -1 || m_SelStart >= m_SelEnd) {
-					if (!m_Mask.IsEmpty()) {
+					if (HasMask()) {
 						CopyToClipboard(m_Str.CPtr(), CalcRTrimmedStrSize());
 					} else {
 						CopyToClipboard(m_Str.CPtr(), m_Str.GetLength());
@@ -1407,7 +1405,7 @@ int Edit::ProcessKey(FarKey Key)
 				return TRUE;
 
 			size_t ClipLen = 0;
-			wchar_t *ClipText = PasteFromClipboardEx(ClipLen, m_MaxLength);
+			wchar_t *ClipText = PasteFromClipboardEx(ClipLen, GetMaxLength());
 
 			if (!ClipText)
 				return TRUE;
@@ -1418,7 +1416,7 @@ int Edit::ProcessKey(FarKey Key)
 			}
 
 			if (!soFlags.Check(FEDITLINE_PERSISTENTBLOCKS)) {
-				DisableCallback DC(m_Callback);
+				DisableCallback DC(soFlags);
 				DeleteBlock();
 			}
 
@@ -1455,12 +1453,12 @@ int Edit::ProcessKey(FarKey Key)
 		}
 
 		case KEY_SHIFTTAB: {
-			m_PrevCurPos = m_CurPos;
-			m_CursorPos = GetCellCurPos();
-			if (m_CursorPos > 0)
-				m_CursorPos-= (m_CursorPos - 1) % m_TabSize + 1;
+			SetPrevCurPos(m_CurPos);
+			int CursorPos = GetCellCurPos();
+			if (CursorPos > 0)
+				CursorPos-= (CursorPos - 1) % m_TabSize + 1;
 
-			SetCellCurPos(m_CursorPos);
+			SetCellCurPos(CursorPos);
 			Show();
 			return TRUE;
 		}
@@ -1479,7 +1477,7 @@ int Edit::ProcessKey(FarKey Key)
 					m_SelStart = PrevSelStart;
 					m_SelEnd = PrevSelEnd;
 				}
-				DisableCallback DC(m_Callback);
+				DisableCallback DC(soFlags);
 				DeleteBlock();
 			}
 
@@ -1556,27 +1554,28 @@ bool Edit::InsertKey(FarKey Key)
 		return true;
 
 	if (Key == KEY_TAB && soFlags.Check(FEDITLINE_OVERTYPE)) {
-		m_PrevCurPos = m_CurPos;
-		m_CursorPos = GetCellCurPos();
-		m_CursorPos+= m_TabSize - (m_CursorPos % m_TabSize);
-		SetCellCurPos(m_CursorPos);
+		SetPrevCurPos(m_CurPos);
+		int CursorPos = GetCellCurPos();
+		CursorPos+= m_TabSize - (CursorPos % m_TabSize);
+		SetCellCurPos(CursorPos);
 		return true;
 	}
 
-	if (!m_Mask.IsEmpty()) {
-		int MaskLen = Min(static_cast<int>(StrLength(m_Mask)), StrSize());
+	if (HasMask()) {
+		const FARString &Mask = m_Extra->Mask;
+		int MaskLen = Min(static_cast<int>(StrLength(Mask)), StrSize());
 
 		if (m_CurPos >= 0 && m_CurPos < MaskLen) {
 			if (KeyMatchedMask(Key)) {
 				if (!soFlags.Check(FEDITLINE_OVERTYPE)) {
 					int i = MaskLen - 1;
 
-					while (i > m_CurPos && !CheckCharMask(m_Mask[i]))
+					while (i > m_CurPos && !CheckCharMask(Mask[i]))
 						i--;
 
 					for (int j = i; i > m_CurPos; i--) {
-						if (CheckCharMask(m_Mask[i])) {
-							while (j > m_CurPos && !CheckCharMask(m_Mask[j - 1]))
+						if (CheckCharMask(Mask[i])) {
+							while (j > m_CurPos && !CheckCharMask(Mask[j - 1]))
 								j--;
 
 							if (j <= m_CurPos)
@@ -1588,7 +1587,7 @@ bool Edit::InsertKey(FarKey Key)
 					}
 				}
 
-				m_PrevCurPos = m_CurPos;
+				SetPrevCurPos(m_CurPos);
 				m_Str.ReplaceChar(m_CurPos++, Key);
 				changed = true;
 			} else {
@@ -1596,12 +1595,13 @@ bool Edit::InsertKey(FarKey Key)
 				;    // char *Ptr=strchr(m_Mask+m_CurPos,Key);
 			}
 		} else if (m_CurPos < StrSize()) {
-			m_PrevCurPos = m_CurPos;
+			SetPrevCurPos(m_CurPos);
 			m_Str.ReplaceChar(m_CurPos++, Key);
 			changed = true;
 		}
 	} else {
-		if (m_MaxLength == -1 || StrSize() < m_MaxLength) {
+		const int MaxLength = GetMaxLength();
+		if (MaxLength == -1 || StrSize() < MaxLength) {
 			if (m_CurPos > StrSize()) {
 				m_Str.Replace(StrSize(), 0, L' ', m_CurPos - StrSize());
 			}
@@ -1628,7 +1628,7 @@ bool Edit::InsertKey(FarKey Key)
 					m_Str.Replace(m_CurPos, 0, Key, 1);
 			}
 
-			m_PrevCurPos = m_CurPos++;
+			SetPrevCurPos(m_CurPos++);
 
 			wchar_t ch = static_cast<wchar_t>(Key);
 			CheckForSpecialWidthChars(&ch, 1);
@@ -1637,7 +1637,7 @@ bool Edit::InsertKey(FarKey Key)
 		}
 		else if (soFlags.Check(FEDITLINE_OVERTYPE)) {
 			if (m_CurPos < StrSize()) {
-				m_PrevCurPos = m_CurPos;
+				SetPrevCurPos(m_CurPos);
 				m_Str.ReplaceChar(m_CurPos++, Key);
 				changed = true;
 			}
@@ -1652,11 +1652,45 @@ bool Edit::InsertKey(FarKey Key)
 	return true;
 }
 
+uint64_t Edit::GetTextColor() const
+{
+	if (m_Extra && m_Extra->HasCustomColor)
+		return m_Extra->Color;
+	return soFlags.Check(FEDITLINE_DEFAULT_ED_COLOR)
+			? FarColorToReal(COL_EDITORTEXT)
+			: (F_LIGHTGRAY | B_BLACK);
+}
+
+uint64_t Edit::GetSelColor() const
+{
+	if (m_Extra && m_Extra->HasCustomColor)
+		return m_Extra->SelColor;
+	return soFlags.Check(FEDITLINE_DEFAULT_ED_COLOR)
+			? FarColorToReal(COL_EDITORSELECTEDTEXT)
+			: (F_WHITE | B_BLACK);
+}
+
+uint64_t Edit::GetObjectColorUnChanged() const
+{
+	if (m_Extra && m_Extra->HasCustomColor)
+		return m_Extra->ColorUnChanged;
+	return FarColorToReal(COL_DIALOGEDITUNCHANGED);
+}
+
 void Edit::SetObjectColor(uint64_t Color, uint64_t SelColor, uint64_t ColorUnChanged)
 {
-	m_Color = Color;
-	m_SelColor = SelColor;
-	m_ColorUnChanged = ColorUnChanged;
+	if (!m_Extra && Color == FarColorToReal(COL_EDITORTEXT)
+			&& SelColor == FarColorToReal(COL_EDITORSELECTEDTEXT)
+			&& ColorUnChanged == FarColorToReal(COL_DIALOGEDITUNCHANGED)) {
+		soFlags.Set(FEDITLINE_DEFAULT_ED_COLOR);
+		return;
+	}
+	auto &ex = EnsureExtra();
+	ex.Color = Color;
+	ex.SelColor = SelColor;
+	ex.ColorUnChanged = ColorUnChanged;
+	ex.HasCustomColor = true;
+	soFlags.Clear(FEDITLINE_DEFAULT_ED_COLOR);
 }
 
 void Edit::GetString(wchar_t *Str, int MaxSize) const
@@ -1714,7 +1748,7 @@ const wchar_t *Edit::GetEOL()
 
 void Edit::CheckForSpecialWidthChars(const wchar_t *CheckStr, int Length)
 {
-	if (m_HasSpecialWidthChars) return;
+	if (soFlags.Check(FEDITLINE_HASSPECIALWIDTH)) return;
 
 	if (!CheckStr) {
 		CheckStr = m_Str;
@@ -1724,7 +1758,7 @@ void Edit::CheckForSpecialWidthChars(const wchar_t *CheckStr, int Length)
 	for (int i = 0; i < Length; ++i) {
 		const auto wc = CheckStr[i];
 		if (wc == L'\t' || CharClasses::IsFullWidth(wc) || CharClasses::IsXxxfix(wc) ) {
-			m_HasSpecialWidthChars = true;
+			soFlags.Set(FEDITLINE_HASSPECIALWIDTH);
 			return;
 		}
 	}
@@ -1746,8 +1780,9 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 	}
 
 	// коррекция вставляемого размера, если определен m_MaxLength
-	if (m_MaxLength != -1)
-		Length = Min(Length, m_MaxLength);    // ??
+	const int MaxLength = GetMaxLength();
+	if (MaxLength != -1)
+		Length = Min(Length, MaxLength);    // ??
 
 	if (Length >= 0 && !soFlags.Check(FEDITLINE_PARENT_SINGLELINE)) {
 		if (Length == 0) {
@@ -1777,13 +1812,14 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 
 	m_CurPos = 0;
 
-	if (!m_Mask.IsEmpty()) {
+	if (HasMask()) {
+		const FARString &Mask = m_Extra->Mask;
 		RefreshStrByMask(true);
-		int maskLen = StrLength(m_Mask);
+		int maskLen = StrLength(Mask);
 
 		if (Str && Length > 0) {
 			for (int i = 0, j = 0; i < maskLen && j < Length;) {
-				if (CheckCharMask(m_Mask[i])) {
+				if (CheckCharMask(Mask[i])) {
 					bool goLoop = false;
 
 					if (KeyMatchedMask(Str[j]))
@@ -1796,7 +1832,7 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 					if (goLoop)
 						continue;
 				} else {
-					m_PrevCurPos = m_CurPos;
+					SetPrevCurPos(m_CurPos);
 					m_CurPos++;
 				}
 
@@ -1815,10 +1851,10 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 		if (m_TabExpandMode == EXPAND_ALLTABS)
 			ExpandTabs();
 
-		m_PrevCurPos = m_CurPos;
+		SetPrevCurPos(m_CurPos);
 		m_CurPos = StrSize();
 
-		m_HasSpecialWidthChars=false;
+		soFlags.Clear(FEDITLINE_HASSPECIALWIDTH);
 		CheckForSpecialWidthChars();
 	}
 
@@ -1897,9 +1933,10 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 
 	soFlags.Clear(FEDITLINE_CLEARFLAG);
 
-	if (!m_Mask.IsEmpty()) {
+	if (HasMask()) {
+		const FARString &Mask = m_Extra->Mask;
 		int Pos = m_CurPos;
-		int MaskLen = StrLength(m_Mask);
+		int MaskLen = StrLength(Mask);
 
 		if (Str && Length > 0 && Pos >= 0 && Pos < MaskLen) {
 			//_SVS(SysLog(L"InsertBinaryString ==> m_Str='%ls' (Length=%d) m_Mask='%ls'",m_Str,Length,m_Mask+Pos));
@@ -1909,7 +1946,7 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 			   в строке с маской
 			*/
 			for (int i = Pos, j = 0; i < MaskLen && j < Length;) {
-				if (CheckCharMask(m_Mask[i])) {
+				if (CheckCharMask(Mask[i])) {
 					bool goLoop = false;
 
 					if (KeyMatchedMask(Str[j])) {
@@ -1923,10 +1960,10 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 					if (goLoop)
 						continue;
 				} else {
-					if (m_Mask[i] == Str[j]) {
+					if (Mask[i] == Str[j]) {
 						j++;
 					}
-					m_PrevCurPos = m_CurPos;
+					SetPrevCurPos(m_CurPos);
 					m_CurPos++;
 				}
 
@@ -1937,20 +1974,21 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 		RefreshStrByMask();
 		//_SVS(SysLog(L"InsertBinaryString ==> this->m_Str='%ls'",this->m_Str));
 	} else {
-		if (m_MaxLength != -1 && StrSize() + Length > m_MaxLength) {
+		const int MaxLength = GetMaxLength();
+		if (MaxLength != -1 && StrSize() + Length > MaxLength) {
 			// коррекция вставляемого размера, если определен m_MaxLength
-			if (StrSize() < m_MaxLength) {
-				Length = m_MaxLength - StrSize();
+			if (StrSize() < MaxLength) {
+				Length = MaxLength - StrSize();
 			}
 		}
 
-		if (m_MaxLength == -1 || StrSize() + Length <= m_MaxLength) {
+		if (MaxLength == -1 || StrSize() + Length <= MaxLength) {
 			if (m_CurPos > StrSize()) {
 				m_Str.Replace(StrSize(), 0, L' ', m_CurPos - StrSize());
 			}
 
 			m_Str.Replace(m_CurPos, 0, Str, Length);
-			m_PrevCurPos = m_CurPos;
+			SetPrevCurPos(m_CurPos);
 			m_CurPos+= Length;
 
 			if (m_TabExpandMode == EXPAND_ALLTABS)
@@ -1973,17 +2011,18 @@ int Edit::GetLength()
 void Edit::SetInputMask(const wchar_t *InputMask)
 {
 	if (InputMask && *InputMask) {
-		m_Mask = InputMask;
+		EnsureExtra().Mask = InputMask;
 		RefreshStrByMask(true);
-	} else
-		m_Mask.Clear();
+	} else if (m_Extra)
+		m_Extra->Mask.Clear();
 }
 
 // Функция обновления состояния строки ввода по содержимому m_Mask
 void Edit::RefreshStrByMask(bool InitMode)
 {
-	if (!m_Mask.IsEmpty()) {
-		int MaskLen = StrLength(m_Mask);
+	if (HasMask()) {
+		const FARString &Mask = m_Extra->Mask;
+		int MaskLen = StrLength(Mask);
 
 		if (StrSize() > MaskLen)
 			m_Str.Truncate(MaskLen);
@@ -1991,8 +2030,8 @@ void Edit::RefreshStrByMask(bool InitMode)
 			m_Str.Replace(StrSize(), 0, L' ', MaskLen - StrSize());
 
 		for (int i = 0; i < MaskLen; i++) {
-			if (!CheckCharMask(m_Mask[i]))
-				m_Str.ReplaceChar(i, m_Mask[i]);
+			if (!CheckCharMask(Mask[i]))
+				m_Str.ReplaceChar(i, Mask[i]);
 			else if (InitMode)
 				m_Str.ReplaceChar(i, L' ');
 		}
@@ -2060,8 +2099,9 @@ void Edit::InsertTab()
 
 	const int Pos = m_CurPos;
 	int S = m_TabSize - (Pos % m_TabSize);
-	if (m_MaxLength != -1) {
-		S = Min(S, m_MaxLength - StrSize());
+	const int MaxLength = GetMaxLength();
+	if (MaxLength != -1) {
+		S = Min(S, MaxLength - StrSize());
 		if (S <= 0)
 			return;
 	}
@@ -2076,7 +2116,7 @@ void Edit::InsertTab()
 		}
 	}
 
-	m_PrevCurPos = m_CurPos;
+	SetPrevCurPos(m_CurPos);
 	m_CurPos+= S;
 	m_Str.Replace(Pos, 0, L' ', S);
 	Changed();
@@ -2091,12 +2131,13 @@ void Edit::ExpandTabs()
 	int Pos = 0;
 	bool changed = false;
 
+	const int MaxLength = GetMaxLength();
 	while ((TabPtr = (wchar_t *)wmemchr(m_Str + Pos, L'\t', StrSize() - Pos))) {
 		changed = true;
 		Pos = (int)(TabPtr - m_Str);
 		int S = m_TabSize - (Pos % m_TabSize);
-		if (m_MaxLength != -1)
-			S = Min(S, Max(1, m_MaxLength - StrSize() + 1));
+		if (MaxLength != -1)
+			S = Min(S, Max(1, MaxLength - StrSize() + 1));
 
 		if (m_SelStart != -1) {
 			if (Pos < m_SelStart) {
@@ -2126,7 +2167,7 @@ int Edit::GetCellCurPos()
 
 void Edit::SetCellCurPos(int NewPos)
 {
-	if (!m_Mask.IsEmpty()) {
+	if (HasMask()) {
 		int NewPosLimit = CalcRTrimmedStrSize();
 		NewPos = Min(NewPos, NewPosLimit);
 	}
@@ -2150,7 +2191,7 @@ int Edit::RealPosToCell(int PrevLength, int PrevPos, int Pos, int *CorrectPos)
 
 	// Если предыдущая позиция за концом строки, то табов там точно нет и
 	// вычислять особо ничего не надо, иначе производим вычисление
-	if (PrevPos >= StrSize() || !m_HasSpecialWidthChars)
+	if (PrevPos >= StrSize() || !soFlags.Check(FEDITLINE_HASSPECIALWIDTH))
 		TabPos+= Pos - PrevPos;
 	else {
 		// Начинаем вычисление с предыдущей позиции
@@ -2204,7 +2245,7 @@ int Edit::CellPosToReal(int Pos)
 	if (Pos < 0)
 		return 0;
 
-	if (!m_HasSpecialWidthChars)
+	if (!soFlags.Check(FEDITLINE_HASSPECIALWIDTH))
 		return Pos;
 
 	int Index = 0;
@@ -2249,7 +2290,7 @@ int Edit::CellPosToReal(int Pos)
 
 void Edit::SanitizeSelectionRange()
 {
-	if (m_HasSpecialWidthChars && m_SelEnd >= m_SelStart && m_SelStart >= 0) {
+	if (soFlags.Check(FEDITLINE_HASSPECIALWIDTH) && m_SelEnd >= m_SelStart && m_SelStart >= 0) {
 		bool joining = false;
 		for ( ; m_SelStart > 0 && m_SelStart < StrSize(); m_SelStart--) {
 			if (m_Str[m_SelStart] == CharClasses::ZERO_WIDTH_JOINER) {
@@ -2338,13 +2379,14 @@ void Edit::DeleteBlock()
 	if (m_SelStart == -1 || m_SelStart >= m_SelEnd)
 		return;
 
-	m_PrevCurPos = m_CurPos;
+	SetPrevCurPos(m_CurPos);
 
-	if (!m_Mask.IsEmpty()) {
+	if (HasMask()) {
+		const FARString &Mask = m_Extra->Mask;
 		const int From = Max(m_SelStart, 0);
-		const int To = Min(m_SelEnd, Min(StrSize(), static_cast<int>(StrLength(m_Mask))));
+		const int To = Min(m_SelEnd, Min(StrSize(), static_cast<int>(StrLength(Mask))));
 		for (int i = From; i < To; i++) {
-			if (CheckCharMask(m_Mask[i]))
+			if (CheckCharMask(Mask[i]))
 				m_Str.ReplaceChar(i, L' ');
 		}
 
@@ -2377,46 +2419,56 @@ void Edit::DeleteBlock()
 
 void Edit::AddColor(const ColorItem *col)
 {
-	m_ColorList.emplace_back(*col);
+	if (!m_ColorList)
+		m_ColorList.reset(new std::vector<ColorItem>);
+	m_ColorList->emplace_back(*col);
 }
 
 size_t Edit::DeleteColor(int ColorPos)
 {
-	if (m_ColorList.empty())
+	if (!m_ColorList || m_ColorList->empty())
 		return 0;
 
 	size_t Dest, Src;
+	auto &ColorList = *m_ColorList;
 
-	for (Src = Dest = 0; Src < m_ColorList.size(); ++Src)
-		if (ColorPos != -1 && m_ColorList[Src].StartPos != ColorPos) {
+	for (Src = Dest = 0; Src < ColorList.size(); ++Src)
+		if (ColorPos != -1 && ColorList[Src].StartPos != ColorPos) {
 			if (Dest != Src)
-				m_ColorList[Dest] = m_ColorList[Src];
+				ColorList[Dest] = ColorList[Src];
 
 			++Dest;
 		}
 
-	const size_t DelCount = m_ColorList.size() - Dest;
-	m_ColorList.resize(Dest);
+	const size_t DelCount = ColorList.size() - Dest;
+	if (Dest == 0)
+		m_ColorList.reset();
+	else
+		ColorList.resize(Dest);
 
 	return DelCount;
 }
 
 bool Edit::GetColor(ColorItem *col, int Item)
 {
-	if (!col || Item < 0 || Item >= (int)m_ColorList.size())
+	if (!col || !m_ColorList || Item < 0 || Item >= (int)m_ColorList->size())
 		return false;
 
-	*col = m_ColorList[Item];
+	*col = (*m_ColorList)[Item];
 	return true;
 }
 
 void Edit::ApplyColor()
 {
+	if (!m_ColorList || m_ColorList->empty())
+		return;
+
+	const uint64_t SelColor = GetSelColor();
 	// Для оптимизации сохраняем вычисленные позиции между итерациями цикла
 	int xPos = INT_MIN, xTabPos = INT_MIN, xTabEditorPos = INT_MIN;
 
 	// Обрабатываем элементы ракраски
-	for (auto &CurItem : m_ColorList) {
+	for (auto &CurItem : *m_ColorList) {
 		// Пропускаем элементы у которых начало больше конца
 		const int StartPos = Max(CurItem.StartPos, 0);
 		if (StartPos > CurItem.EndPos)
@@ -2506,7 +2558,7 @@ void Edit::ApplyColor()
 		int Length = End - Start + 1;
 
 		if (Length > 0) {
-			ScrBuf.ApplyColor(X1 + Start, Y1, X1 + Start + Length - 1, Y1, Attr, m_SelColor );
+			ScrBuf.ApplyColor(X1 + Start, Y1, X1 + Start + Length - 1, Y1, Attr, SelColor);
 			// Не раскрашиваем выделение
 			// m_SelColor >= COL_FIRSTPALETTECOLOR ? Palette[m_SelColor - COL_FIRSTPALETTECOLOR] : m_SelColor);
 		}
@@ -2596,10 +2648,10 @@ void Edit::Xlat(bool All)
 */
 bool Edit::KeyMatchedMask(int Key) const
 {
-	if (m_CurPos < 0 || m_CurPos >= static_cast<int>(m_Mask.GetLength()))
+	if (!HasMask() || m_CurPos < 0 || m_CurPos >= static_cast<int>(m_Extra->Mask.GetLength()))
 		return false;
 
-	return CharInMask(Key, m_Mask[m_CurPos]);
+	return CharInMask(Key, m_Extra->Mask[m_CurPos]);
 }
 
 bool Edit::CharInMask(wchar_t Char, wchar_t Mask)
@@ -2638,23 +2690,30 @@ void Edit::SetDialogParent(DWORD Sets)
 
 void Edit::Changed(bool DelBlock)
 {
-	if (m_Callback.Active && m_Callback.m_Callback) {
-		m_Callback.m_Callback(m_Callback.m_Param);
+	if (IsCallbackActive() && m_Extra && m_Extra->Cb.m_Callback) {
+		m_Extra->Cb.m_Callback(m_Extra->Cb.m_Param);
 	}
 }
 
 void Edit::AutoDeleteColors()
 {
+	if (!m_ColorList)
+		return;
+
+	auto &ColorList = *m_ColorList;
 	size_t Dest = 0;
-	for (size_t Src = 0; Src < m_ColorList.size(); Src++) {
-		if (!(m_ColorList[Src].Flags & ECF_AUTODELETE)) {
+	for (size_t Src = 0; Src < ColorList.size(); Src++) {
+		if (!(ColorList[Src].Flags & ECF_AUTODELETE)) {
 			if (Dest != Src)
-				m_ColorList[Dest] = m_ColorList[Src];
+				ColorList[Dest] = ColorList[Src];
 
 			Dest++;
 		}
 	}
-	m_ColorList.resize(Dest);
+	if (Dest == 0)
+		m_ColorList.reset();
+	else
+		ColorList.resize(Dest);
 }
 
 EditControl::EditControl(ScreenObject *pOwner, Callback *aCallback, History *iHistory,
@@ -2682,7 +2741,7 @@ void EditControl::Show()
 
 void EditControl::Changed(bool DelBlock)
 {
-	if (m_Callback.Active) {
+	if (IsCallbackActive()) {
 		Edit::Changed();
 		AutoComplete(false, DelBlock);
 	}
@@ -2840,7 +2899,7 @@ void EditControl::AutoCompleteProcMenu(int &Result, bool Manual, bool DelBlock, 
 											m_CurPos--;
 									}
 
-									DisableCallback DC(m_Callback);
+									DisableCallback DC(soFlags);
 									InsertString(ComplMenu.GetItemPtr(0)->strName.SubStr(m_SelStart));
 									if (X2 - X1 > GetLength())
 										SetLeftPos(0);

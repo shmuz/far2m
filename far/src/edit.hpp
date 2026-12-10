@@ -62,6 +62,9 @@ enum FLAGS_CLASS_EDITLINE
 	FEDITLINE_PARENT_SINGLELINE = 0x00100000,		// обычная строка ввода в диалоге
 	FEDITLINE_PARENT_MULTILINE  = 0x00200000,		// для будущего Memo-Edit (DI_EDITOR или DIF_MULTILINE)
 	FEDITLINE_PARENT_EDITOR     = 0x00400000,		// "вверху" обычный редактор
+	FEDITLINE_HASSPECIALWIDTH   = 0x00800000,
+	FEDITLINE_DEFAULT_ED_COLOR  = 0x01000000,
+	FEDITLINE_CALLBACK_ACTIVE   = 0x02000000,
 };
 
 struct ColorItem
@@ -100,41 +103,54 @@ public:
 	Edit *m_prev;
 
 private:
+	struct DialogExtra
+	{
+		FARString Mask;
+		uint64_t Color = F_LIGHTGRAY | B_BLACK;
+		uint64_t SelColor = F_WHITE | B_BLACK;
+		uint64_t ColorUnChanged = 0;
+		Callback Cb{true, nullptr, nullptr};
+		int MaxLength = -1;
+		int PrevCurPos = 0;
+		int MSelStart = -1;
+		int CursorSize = -1;
+		bool HasCustomColor = false;
+	};
+
 	FARString m_Str;
-	int m_MaxLength;
-
-	FARString m_Mask;
-
-	std::vector<ColorItem> m_ColorList;
-
-	uint64_t m_Color;
-	uint64_t m_SelColor;
-	uint64_t m_ColorUnChanged;		// 28.07.2000 SVS - для диалога
+	std::unique_ptr<std::vector<ColorItem>> m_ColorList;
+	std::unique_ptr<DialogExtra> m_Extra;
+	const FARString *m_strWordDiv;
 
 	int m_LeftPos;
 	int m_CurPos;
-	int m_PrevCurPos;		// 12.08.2000 KM - предыдущее положение курсора
-
-	int m_TabSize;		// 14.02.2001 IS - Размер табуляции - по умолчанию равен Opt.TabSize;
-
-	int m_TabExpandMode;
-
-	int m_MSelStart;
 	int m_SelStart;
 	int m_SelEnd;
-
-	int m_EndType;
-
-	int m_CursorSize;
-	int m_CursorPos;
-	const FARString *m_strWordDiv;
-
 	UINT m_codepage;	// BUGBUG
 
-	Callback m_Callback;
+	int16_t m_TabSize;		// 14.02.2001 IS - Размер табуляции - по умолчанию равен Opt.TabSize;
+	uint8_t m_TabExpandMode;
+	uint8_t m_EndType;
 
-	std::unique_ptr<MenuFilesSuggestor> m_pSuggestor;
-	bool m_HasSpecialWidthChars;
+private:
+	DialogExtra &EnsureExtra()
+	{
+		if (!m_Extra) {
+			m_Extra.reset(new DialogExtra);
+			m_Extra->PrevCurPos = m_CurPos;
+		}
+		return *m_Extra;
+	}
+	bool HasMask() const { return m_Extra && !m_Extra->Mask.IsEmpty(); }
+	void SetPrevCurPos(int Pos) { if (m_Extra) m_Extra->PrevCurPos = Pos; }
+	int GetPrevCurPos() const { return m_Extra ? m_Extra->PrevCurPos : m_CurPos; }
+	int GetCursorSizeVal() const { return m_Extra ? m_Extra->CursorSize : -1; }
+	uint64_t GetTextColor() const;
+	uint64_t GetSelColor() const;
+
+protected:
+	bool IsCallbackActive() const { return soFlags.Check(FEDITLINE_CALLBACK_ACTIVE); }
+	void SetCallbackActive(bool Active) { soFlags.Change(FEDITLINE_CALLBACK_ACTIVE, Active); }
 
 private:
 	void DisplayObject() override;
@@ -189,10 +205,10 @@ public:
 	void SetObjectColor(uint64_t Color, uint64_t SelColor = 0xf,
 			uint64_t ColorUnChanged = FarColorToReal(COL_DIALOGEDITUNCHANGED));
 	// + Функция получения текущих Color,SelColor
-	long GetObjectColor() { return MAKELONG(m_Color, m_SelColor); }
-	uint64_t GetObjectColorUnChanged() { return m_ColorUnChanged; }
+	long GetObjectColor() { return MAKELONG(GetTextColor(), GetSelColor()); }
+	uint64_t GetObjectColorUnChanged() const;
 
-	void SetTabSize(int NewSize) { m_TabSize = NewSize; }
+	void SetTabSize(int NewSize) { m_TabSize = static_cast<int16_t>(NewSize); }
 	int GetTabSize() { return m_TabSize; }
 
 	void SetDelRemovesBlocks(int Mode) { soFlags.Change(FEDITLINE_DELREMOVESBLOCKS, Mode); }
@@ -232,7 +248,7 @@ public:
 	void SetCurPos(int NewPos)
 	{
 		m_CurPos = NewPos;
-		m_PrevCurPos = NewPos;
+		SetPrevCurPos(NewPos);
 	}
 	int GetCurPos() { return m_CurPos; }
 	int GetCellCurPos();
@@ -240,19 +256,23 @@ public:
 	int GetLeftPos() { return (m_LeftPos); }
 	void SetLeftPos(int NewPos) { m_LeftPos = NewPos; }
 	void SetPasswordMode(bool Mode) { soFlags.Change(FEDITLINE_PASSWORDMODE, Mode); }
-	void SetMaxLength(int Length) { m_MaxLength = Length; }
+	void SetMaxLength(int Length)
+	{
+		if (Length != -1 || m_Extra)
+			EnsureExtra().MaxLength = Length;
+	}
 
 	// Получение максимального значения строки для потребностей Dialod API
-	int GetMaxLength() { return m_MaxLength; }
+	int GetMaxLength() const { return m_Extra ? m_Extra->MaxLength : -1; }
 
 	void SetInputMask(const wchar_t *InputMask);
-	const wchar_t *GetInputMask() { return m_Mask.CPtr(); }
+	const wchar_t *GetInputMask() const { return m_Extra ? m_Extra->Mask.CPtr() : L""; }
 
 	void SetOvertypeMode(bool Mode) { soFlags.Change(FEDITLINE_OVERTYPE, Mode); }
 	bool GetOvertypeMode() { return soFlags.Check(FEDITLINE_OVERTYPE); }
 
-	void SetConvertTabs(int Mode) { m_TabExpandMode = Mode; }
-	int GetConvertTabs() { return m_TabExpandMode; }
+	void SetConvertTabs(int Mode) { m_TabExpandMode = static_cast<uint8_t>(Mode); }
+	int GetConvertTabs() const { return m_TabExpandMode; }
 
 	int RealPosToCell(int Pos);
 	int CellPosToReal(int Pos);
@@ -296,6 +316,7 @@ class EditControl : public Edit
 	const std::vector<std::string> *pCustomCompletionList;
 	History *pHistory;
 	FarList *pList;
+	std::unique_ptr<MenuFilesSuggestor> m_pSuggestor;
 	bool Selection;
 	int SelectionStart;
 	BitFlags ECFlags;
@@ -320,7 +341,7 @@ public:
 	int ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent) override;
 	void Show() override;
 	void Changed(bool DelBlock = false) override;
-	void SetCallbackState(bool Enable) { m_Callback.Active = Enable; }
+	void SetCallbackState(bool Enable) { SetCallbackActive(Enable); }
 
 	void AutoComplete(bool Manual, bool DelBlock);
 	void EnableAC(bool Permanent = false);
