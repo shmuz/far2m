@@ -131,6 +131,7 @@ public:
 	void PushString(const char* Param)       { SendValue(Param ? Param : ""); }
 	void PushString(const wchar_t* Param)    { SendValue(Param ? Param : L""); }
 	void PushString(const FARString& Param)  { SendValue(Param.CPtr()); }
+	void PushString(const std::wstring& Par) { SendValue(Par.c_str()); }
 	void PushNil()                           { SendValue(FMVT_NIL); }
 	void PushTable()                         { SendValue(FMVT_NEWTABLE); }
 	void SetTable()                          { SendValue(FMVT_SETTABLE); }
@@ -217,7 +218,7 @@ private:
 	void SendValue(const FarMacroValue &Value);
 	void fattrFuncImpl(int Type);
 	void panelsetpathFuncImpl(bool IsPlugin);
-	int get_config_index();
+	int get_config_index(const wchar_t *FuncName);
 
 	const FarMacroCall* mData;
 };
@@ -427,9 +428,9 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 			if (!(m_Area == MACROAREA_USERMENU || m_Area == MACROAREA_MAINMENU || m_Area == MACROAREA_MENU)
 				&& CurrentWindow && CurrentWindow->GetType()==NeedType)
 			{
-				auto CurSelected = (m_Area==MACROAREA_SHELL && CtrlObject->CmdLine->IsVisible()) ?
-					CtrlObject->CmdLine->VMProcess(CheckCode) : CurrentWindow->VMProcess(CheckCode);
-
+				auto CurSelected = (m_Area==MACROAREA_SHELL && CtrlObject->CmdLine && CtrlObject->CmdLine->IsVisible())
+						? CtrlObject->CmdLine->VMProcess(CheckCode)
+						: CurrentWindow->VMProcess(CheckCode);
 				return api.PushBoolean(CurSelected);
 			}
 			else
@@ -448,10 +449,13 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 				&& CurrentWindow && CurrentWindow->GetType() == MODALTYPE_PANELS
 				&& !(m_Area == MACROAREA_INFOPANEL || m_Area == MACROAREA_QVIEWPANEL || m_Area == MACROAREA_TREEPANEL))
 			{
-				if (CheckCode == MCODE_C_EMPTY)
-					Ret=CtrlObject->CmdLine->GetLength()?0:1;
-				else
-					Ret=CtrlObject->CmdLine->VMProcess(CheckCode);
+				if (CtrlObject->CmdLine)
+				{
+					if (CheckCode == MCODE_C_EMPTY)
+						Ret = CtrlObject->CmdLine->GetLength() ? 0 : 1;
+					else
+						Ret = CtrlObject->CmdLine->VMProcess(CheckCode);
+				}
 			}
 			else
 			{
@@ -515,7 +519,7 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 		{
 			if (CurrentWindow && CurrentWindow->GetType()==MODALTYPE_DIALOG) // ?? Mode == MACROAREA_DIALOG ??
 				return api.PushInteger(CurrentWindow->VMProcess(CheckCode));
-			break;
+			return api.PushInteger(0);
 		}
 
 		case MCODE_V_DLGINFOID:      // Dlg->Info.Id
@@ -830,13 +834,13 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 
 		case MCODE_V_MENUINFOID: // Menu.Id
 		{
-			auto f = GetTopModal();
-
-			if (dynamic_cast<VMenu*>(f))
+			if (auto f = dynamic_cast<VMenu*>(GetTopModal()))
 			{
-				const auto Id = reinterpret_cast<GUID*> (f->VMProcess(CheckCode));
-				const auto &strGuid = GuidToString(*Id);
-				return api.PushString(strGuid.c_str());
+				if (const auto *Id = reinterpret_cast<GUID*> (f->VMProcess(CheckCode)))
+				{
+					const auto &strGuid = GuidToString(*Id);
+					return api.PushString(strGuid.c_str());
+				}
 			}
 			return api.PushString(L"");
 		}
@@ -895,7 +899,8 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 		{
 			if (GetArea() == MACROAREA_HELP)
 			{
-				FrameManager->GetCurrentFrame()->VMProcess(CheckCode,&tmpStr,0);
+				if (auto *frame = FrameManager->GetCurrentFrame())
+					frame->VMProcess(CheckCode, &tmpStr, 0);
 			}
 			return api.PushString(tmpStr);
 		}
@@ -1097,7 +1102,7 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 			auto& p2 = Params[1];
 
 			if (auto f = GetTopModal())
-				Ret = f->VMProcess(CheckCode,(void*)(LONG_PTR)p2.i(),p1.i());
+				Ret = f->VMProcess(CheckCode, (void*)(LONG_PTR)p2.getInteger(), p1.getInteger());
 
 			return api.PushInteger(Ret);
 		}
@@ -1111,7 +1116,7 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 
 			const auto CurArea = GetArea();
 			auto TopFrame = GetTopModal();
-			auto Ret = (CheckCode == MCODE_F_MENU_ITEMSTATUS) ? TVar(-1) : TVar(L"");
+			auto Out = (CheckCode == MCODE_F_MENU_ITEMSTATUS) ? TVar(-1) : TVar(L"");
 
 			if (TopFrame && (IsMenuArea(CurArea) || CurArea == MACROAREA_DIALOG))
 			{
@@ -1121,7 +1126,7 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 					{
 						auto HotKey = static_cast<wchar_t>(Result);
 						tmpStr.Copy(HotKey);
-						Ret = tmpStr.CPtr();
+						Out = tmpStr.CPtr();
 					}
 				}
 				else if (CheckCode == MCODE_F_MENU_GETVALUE)
@@ -1132,16 +1137,16 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 						tmpStr = NewStr;
 						HiText2Str(tmpStr, NewStr);
 						RemoveExternalSpaces(tmpStr);
-						Ret = tmpStr.CPtr();
+						Out = tmpStr.CPtr();
 					}
 				}
 				else // if (CheckCode == MCODE_F_MENU_ITEMSTATUS)
 				{
-					Ret = TopFrame->VMProcess(CheckCode, nullptr, ItemPos);
+					Out = TopFrame->VMProcess(CheckCode, nullptr, ItemPos);
 				}
 			}
 
-			return api.PushValue(Ret);
+			return api.PushValue(Out);
 		}
 
 		case MCODE_F_MENU_SELECT:      // N=Menu.Select(S[,N[,Dir]])
@@ -1239,17 +1244,16 @@ void FarMacroApi::trimFunc()
 {
 	auto Params = parseParams(2);
 	const auto mode = static_cast<int>(Params[1].asInteger());
-	auto p = wcsdup(Params[0].toString());
+	FARString str(Params[0].toString());
 
 	switch (mode)
 	{
-		case 0: p=RemoveExternalSpaces(p); break;  // alltrim
-		case 1: p=RemoveLeadingSpaces(p); break;   // ltrim
-		case 2: p=RemoveTrailingSpaces(p); break;  // rtrim
+		case 0: RemoveExternalSpaces(str); break;  // alltrim
+		case 1: RemoveLeadingSpaces(str); break;   // ltrim
+		case 2: RemoveTrailingSpaces(str); break;  // rtrim
 		default: break;
 	}
-	PushString(p);
-	free(p);
+	PushString(str);
 }
 
 // S=substr(S,start[,length])
@@ -1309,7 +1313,7 @@ void FarMacroApi::substrFunc()
 	return PushString(length ? FARString(p+start,length).CPtr() : L"");
 }
 
-static bool SplitFileName(const wchar_t *lpFullName,FARString &strDest,int nFlags)
+static bool SplitFileName(const wchar_t *lpFullName, FARString &strDest, int nFlags)
 {
 	enum {
 		FLAG_DISK = 0x01,
@@ -1317,108 +1321,58 @@ static bool SplitFileName(const wchar_t *lpFullName,FARString &strDest,int nFlag
 		FLAG_NAME = 0x04,
 		FLAG_EXT  = 0x08,
 	};
-	const wchar_t *s = lpFullName; //start of sub-string
-	const wchar_t *p = s; //current FARString pointer
-	const wchar_t *es = s+StrLength(s); //end of string
-	const wchar_t *e; //end of sub-string
 
-	if (!*p)
+	strDest.Clear();
+
+	if (!lpFullName || !*lpFullName)
 		return false;
 
-	if ((*p == L'/') && (*(p+1) == L'/'))   //share
+	const wchar_t *s = lpFullName;
+	const wchar_t *p = s;
+	const wchar_t *es = s + StrLength(s);
+
+	if (p[0] == L'/' && p[1] == L'/')   // share (//server/share)
 	{
-		p += 2;
-		p = wcschr(p, L'/');
-
+		p = wcschr(p + 2, L'/');
 		if (!p)
-			return false; //invalid share (\\server\)
+			return false; // invalid share (//server)
 
-		p = wcschr(p+1, L'/');
-
+		p = wcschr(p + 1, L'/');
 		if (!p)
 			p = es;
 
-		if ((nFlags & FLAG_DISK) == FLAG_DISK)
-		{
-			strDest=s;
-			strDest.Truncate(p-s);
-		}
+		if (nFlags & FLAG_DISK)
+			strDest = FARString(s, p - s);
 	}
-	else
+	else if (p[1] == L':')   // drive letter (C:)
 	{
-		if (*(p+1) == L':')
-		{
-			p += 2;
-
-			if ((nFlags & FLAG_DISK) == FLAG_DISK)
-			{
-				size_t Length=strDest.GetLength()+p-s;
-				strDest+=s;
-				strDest.Truncate(Length);
-			}
-		}
+		p += 2;
+		if (nFlags & FLAG_DISK)
+			strDest = FARString(s, p - s);
 	}
 
-	e = nullptr;
 	s = p;
 
-	while (p && *p)
+	if (const wchar_t *slash = wcsrchr(s, L'/'))
 	{
-		p = wcschr(p, L'/');
+		if (nFlags & FLAG_PATH)
+			strDest += FARString(s, slash - s + 1);
 
-		if (p)
-		{
-			e = p;
-			p++;
-		}
+		s = slash + 1;
 	}
 
-	if (e)
-	{
-		if ((nFlags & FLAG_PATH))
-		{
-			size_t Length=strDest.GetLength()+e-s;
-			strDest+=s;
-			strDest.Truncate(Length);
-		}
-
-		s = e+1;
-		p = s;
-	}
-
-	if (!p)
-		p = s;
-
-	e = nullptr;
-
-	while (p && *p)
-	{
-		p = wcschr(p+1, L'.');
-
-		if (p)
-			e = p;
-	}
-
-	if (!e)
-		e = es;
+	const wchar_t *ext = *s ? wcsrchr(s + 1, L'.') : nullptr;
+	if (!ext)
+		ext = es;
 
 	if (!strDest.IsEmpty())
 		AddEndSlash(strDest);
 
 	if (nFlags & FLAG_NAME)
-	{
-		const wchar_t *ptr = wcschr(s, L':');
-
-		if (ptr)
-			s=ptr+1;
-
-		size_t Length=strDest.GetLength()+e-s;
-		strDest+=s;
-		strDest.Truncate(Length);
-	}
+		strDest += FARString(s, ext - s);
 
 	if (nFlags & FLAG_EXT)
-		strDest+=e;
+		strDest += ext;
 
 	return true;
 }
@@ -1587,13 +1541,13 @@ void FarMacroApi::maxFunc()
 void FarMacroApi::modFunc()
 {
 	auto Params = parseParams(2);
+	int64_t v0 = Params[0].getInteger();
+	int64_t v1 = Params[1].getInteger();
 
-	if (!Params[1].asInteger())
-	{
+	if (v1 == 0 || (v0 == INT64_MIN && v1 == -1))
 		PushNumber(0);
-	}
 	else
-		PushValue(Params[0].i() % Params[1].i());
+		PushValue(v0 % v1);
 }
 
 // N=index(S1,S2[,Mode])
@@ -1639,10 +1593,12 @@ void FarMacroApi::dateFunc()
 void FarMacroApi::xlatFunc()
 {
 	auto Params = parseParams(2);
-	auto StrParam = wcsdup(Params[0].toString());
-	::Xlat(StrParam,0,StrLength(StrParam),Opt.XLat.Flags);
+	std::wstring StrParam = Params[0].toString();
+	const auto Flags = Params[1].isNumber()
+			? (DWORD) Params[1].getInteger()
+			: (DWORD) Opt.XLat.Flags;
+	::Xlat(StrParam.data(), 0, StrParam.size(), Flags);
 	PushString(StrParam);
-	free(StrParam);
 }
 
 // S=prompt(["Title"[,"Prompt"[,flags[, "Src"[, "History"]]]]])
@@ -1660,7 +1616,7 @@ void FarMacroApi::promptFunc()
 	// если не указан history, то принудительно отключаем историю для ЭТОГО prompt()
 	const DWORD oldMask = GetHistoryDisableMask();
 	if (!history[0])
-		SetHistoryDisableMask(1 << HISTORYTYPE_DIALOG);
+		SetHistoryDisableMask(oldMask | (1 << HISTORYTYPE_DIALOG));
 
 	FARString strDest;
 	if (GetString(title, prompt, history, src, strDest, {}, (Flags & ~FIB_CHECKBOX) | FIB_ENABLEEMPTY))
@@ -1685,12 +1641,11 @@ void FarMacroApi::msgBoxFunc()
 	Flags |= FMSG_ALLINONE;
 
 	if (!HIWORD(Flags) || HIWORD(Flags) > HIWORD(FMSG_MB_RETRYCANCEL))
-		Flags |= FMSG_MB_OK;
+		Flags = (Flags & 0xFFFF) | FMSG_MB_OK;
 
-	union { const wchar_t **pMany; const wchar_t *pOne; };
-	auto TempBuf = FARString(title) + L"\n" + text;
-	pOne = TempBuf;
-	PushInteger(1 + FarMessageFn(-1, Flags, nullptr, pMany, 0, 0));
+	auto Buf = FARString(title) + L"\n" + text;
+	auto Items = reinterpret_cast<const wchar_t* const*>(Buf.CPtr());
+	PushInteger(1 + FarMessageFn(-1, Flags, nullptr, Items, 0, 0));
 }
 
 // V=Panel.Select(panelType,Action[,Mode[,Items]])
@@ -1833,25 +1788,25 @@ void FarMacroApi::fattrFuncImpl(int Type)
 // N=fattr(S)
 void FarMacroApi::fattrFunc()
 {
-	return fattrFuncImpl(0);
+	return fattrFuncImpl(f_fattr_fs);
 }
 
 // N=fexist(S)
 void FarMacroApi::fexistFunc()
 {
-	return fattrFuncImpl(2);
+	return fattrFuncImpl(f_fexist_fs);
 }
 
 // N=panel.fattr(S)
 void FarMacroApi::panelfattrFunc()
 {
-	return fattrFuncImpl(1);
+	return fattrFuncImpl(f_pattr_panel);
 }
 
 // N=panel.fexist(S)
 void FarMacroApi::panelfexistFunc()
 {
-	return fattrFuncImpl(3);
+	return fattrFuncImpl(f_fexist_panel);
 }
 
 // N=FLock(Nkey,NState)
@@ -1916,9 +1871,10 @@ void FarMacroApi::dlgsetfocusFunc()
 	return PushValue(Ret);
 }
 
-int FarMacroApi::get_config_index()
+int FarMacroApi::get_config_index(const wchar_t *FuncName)
 {
 	int Index = -1;
+	FARString str;
 
 	if (mData->Count) {
 		const auto &Val = mData->Values[0];
@@ -1926,7 +1882,8 @@ int FarMacroApi::get_config_index()
 		if (IsNum(Val)) {
 			Index = ToInt(Val) - 1;
 			if (Index < 0 || Index >= (int)ConfigOptGetSize()) {
-				PushError(L"GetConfig: numeric index out of range");
+				str.Format(L"%ls: numeric index out of range", FuncName);
+				PushError(str);
 				return -1;
 			}
 		}
@@ -1935,8 +1892,10 @@ int FarMacroApi::get_config_index()
 		}
 	}
 
-	if (Index < 0)
-		PushError(L"GetConfig: invalid parameter specification");
+	if (Index < 0) {
+		str.Format(L"%ls: invalid parameter specification", FuncName);
+		PushError(str);
+	}
 
 	return Index;
 }
@@ -1949,7 +1908,7 @@ void FarMacroApi::fargetconfigFunc()
 		return PushNumber(ConfigOptGetSize());
 	}
 
-	int Index = get_config_index();
+	int Index = get_config_index(L"GetConfig");
 	if (Index < 0)
 		return;  // PushError was already called
 
@@ -2049,7 +2008,7 @@ static bool _SetConfig(int Index, const FarMacroValue &Value)
 //   where Index may be integer or string (Key.Name)
 void FarMacroApi::farsetconfigFunc()
 {
-	int Index = get_config_index();
+	int Index = get_config_index(L"SetConfig");
 	if (Index < 0)
 		return;  // PushError was already called
 
@@ -2100,6 +2059,8 @@ void FarMacroApi::dlggetvalueFunc()
 		else if (Index >= 0 && Index < Dlg->ItemCount())
 		{
 			const DialogItemEx &Item = DlgItem[Index];
+			const auto *CurListPtr = (Item.Type == DI_COMBOBOX || Item.Type == DI_LISTBOX)
+					? Item.ListPtr : nullptr;
 
 			if (!InfoID)
 			{
@@ -2107,10 +2068,10 @@ void FarMacroApi::dlggetvalueFunc()
 				{
 					InfoID = 7;
 				}
-				else if (Item.Type == DI_COMBOBOX || Item.Type == DI_LISTBOX)
+				else if (CurListPtr)
 				{
 					FarListGetItem ListItem {};
-					ListItem.ItemIndex = Item.ListPtr->GetSelectPos();
+					ListItem.ItemIndex = CurListPtr->GetSelectPos();
 
 					if (SendDlgMessage(Dlg, DM_LISTGETITEM, Index, (LONG_PTR)&ListItem))
 						Ret = ListItem.Item.Text;
@@ -2127,7 +2088,7 @@ void FarMacroApi::dlggetvalueFunc()
 
 			switch (InfoID)
 			{
-				case 1: Ret = Item.Type;   break;
+				case 1: Ret = Item.Type;  break;
 				case 2: Ret = Item.X1;    break;
 				case 3: Ret = Item.Y1;    break;
 				case 4: Ret = Item.X2;    break;
@@ -2139,9 +2100,9 @@ void FarMacroApi::dlggetvalueFunc()
 					{
 						Ret = Item.Selected;
 					}
-					else if (Item.Type == DI_COMBOBOX || Item.Type == DI_LISTBOX)
+					else if (CurListPtr)
 					{
-						Ret = Item.ListPtr->GetSelectPos()+1;
+						Ret = CurListPtr->GetSelectPos()+1;
 					}
 					else
 					{
@@ -2163,9 +2124,9 @@ void FarMacroApi::dlggetvalueFunc()
 				}
 				case 11:
 				{
-					if (Item.Type == DI_COMBOBOX || Item.Type == DI_LISTBOX)
+					if (CurListPtr)
 					{
-						Ret = Item.ListPtr->GetItemCount();
+						Ret = CurListPtr->GetItemCount();
 					}
 					break;
 				}
@@ -2458,34 +2419,19 @@ void FarMacroApi::clipFunc()
 		}
 		case 2: // Add "S" into Clipboard
 		{
-			TVar varClip(Val.s());
 			Clipboard clip;
 			int64_t Ret = 0;
 
 			if (clip.Open())
 			{
-				wchar_t *CopyData=clip.Paste();
-
-				if (CopyData)
+				FARString strClip;
+				if (wchar_t *CopyData = clip.Paste())
 				{
-					size_t DataSize=StrLength(CopyData);
-					wchar_t *NewPtr=(wchar_t *)realloc(CopyData,(DataSize+StrLength(Val.s())+2)*sizeof(wchar_t));
-
-					if (NewPtr)
-					{
-						CopyData=NewPtr;
-						wcscpy(CopyData+DataSize,Val.s());
-						varClip=CopyData;
-						free(CopyData);
-					}
-					else
-					{
-						free(CopyData);
-					}
+					strClip = CopyData;
+					free(CopyData);
 				}
-
-				Ret = clip.Copy(varClip.s());
-
+				strClip += Val.s();
+				Ret = clip.Copy(strClip.CPtr());
 				clip.Close();
 			}
 			return PushInteger(Ret);
@@ -2564,7 +2510,7 @@ void FarMacroApi::panelsetposidxFunc()
 					long Direct=idxItem < 0?-1:1;
 
 					if( Direct < 0 )
-						idxItem=-idxItem;
+						idxItem = -idxItem;
 					idxItem--;
 
 					if( Direct < 0 )
@@ -2702,7 +2648,7 @@ void FarMacroApi::replaceFunc()
 	auto& Find  = Params[1];
 	auto& Src   = Params[0];
 	// TODO: Здесь нужно проверить в соответствии с УНИХОДОМ!
-	int cnt=0;
+	int cnt = 0;
 
 	if( StrLength(Find.s()) )
 	{
@@ -2713,20 +2659,20 @@ void FarMacroApi::replaceFunc()
 
 	if (cnt)
 	{
-		FARString strStr=Src.s();
-		cnt=(int)Count.i();
+		FARString strStr = Src.s();
+		cnt = (int)Count.getInteger();
 
 		if (cnt <= 0)
-			cnt=-1;
+			cnt = -1;
 
-		ReplaceStrings(strStr,Find.s(),Repl.s(),cnt,!Mode);
+		ReplaceStrings(strStr, Find.s(), Repl.s(), cnt, !Mode);
 		PushString(strStr);
 	}
 	else
 		PushString(Src.s());
 }
 
-// V=Panel.Item(typePanel,Index,Property)
+// V=Panel.Item(whichPanel,Index,Property)
 void FarMacroApi::panelitemFunc()
 {
 	auto Params = parseParams(3);
@@ -2742,8 +2688,8 @@ void FarMacroApi::panelitemFunc()
 	{
 		if (Property == 0 || Property == 1)
 		{
-			const TreeItem *treeItem = treeList->GetItem(Index);
-			return PushString(treeItem ? treeItem->strName : L"");
+			if (const TreeItem *treeItem = treeList->GetItem(Index))
+				return PushString(treeItem->strName);
 		}
 		return PushInteger(0);
 	}
@@ -2751,10 +2697,18 @@ void FarMacroApi::panelitemFunc()
 	else if (auto fileList = dynamic_cast<FileList*>(SelPanel))
 	{
 		const FileListItem *filelistItem = fileList->GetItem(Index);
-		FARString strDate, strTime;
 
 		if (filelistItem == nullptr)
 			return PushInteger(0);
+
+		const auto FormatDate = [&] (const FILETIME &ft)
+		{
+			FARString strDate, strTime;
+			ConvertDate(ft, strDate, strTime, 8, 1, true);
+			strDate += L" ";
+			strDate += strTime;
+			PushString(strDate);
+		};
 
 		switch (Property)
 		{
@@ -2766,22 +2720,13 @@ void FarMacroApi::panelitemFunc()
 				return PushInteger(filelistItem->FileAttr);
 
 			case 3:  // CreationTime
-				ConvertDate(filelistItem->CreationTime,strDate,strTime,8,1,true);
-				strDate += L" ";
-				strDate += strTime;
-				return PushString(strDate);
+				return FormatDate(filelistItem->CreationTime);
 
 			case 4:  // AccessTime
-				ConvertDate(filelistItem->AccessTime,strDate,strTime,8,1,true);
-				strDate += L" ";
-				strDate += strTime;
-				return PushString(strDate);
+				return FormatDate(filelistItem->AccessTime);
 
 			case 5:  // WriteTime
-				ConvertDate(filelistItem->WriteTime,strDate,strTime,8,1,true);
-				strDate += L" ";
-				strDate += strTime;
-				return PushString(strDate);
+				return FormatDate(filelistItem->WriteTime);
 
 			case 6:  // FileSize
 				return PushInteger(filelistItem->FileSize);
@@ -2827,10 +2772,7 @@ void FarMacroApi::panelitemFunc()
 				return PushInteger(0);
 
 			case 20:  // ChangeTime
-				ConvertDate(filelistItem->ChangeTime,strDate,strTime,8,1,true);
-				strDate += L" ";
-				strDate += strTime;
-				return PushString(strDate);
+				return FormatDate(filelistItem->ChangeTime);
 
 			case 21:  // ChangeTime (FILETIME)
 				return PushInteger((int64_t)FileTimeToUI64(&filelistItem->ChangeTime));
@@ -2853,19 +2795,17 @@ void FarMacroApi::lenFunc()
 void FarMacroApi::ucaseFunc()
 {
 	auto Params = parseParams(1);
-	wchar_t* Val = wcsdup(Params[0].toString());
-	StrUpper(Val);
+	std::wstring Val = Params[0].toString();
+	StrUpper(Val.data());
 	PushString(Val);
-	free(Val);
 }
 
 void FarMacroApi::lcaseFunc()
 {
 	auto Params = parseParams(1);
-	wchar_t* Val = wcsdup(Params[0].toString());
-	StrLower(Val);
+	std::wstring Val = Params[0].toString();
+	StrLower(Val.data());
 	PushString(Val);
-	free(Val);
 }
 
 void FarMacroApi::stringFunc()
@@ -2917,7 +2857,9 @@ void FarMacroApi::absFunc()
 	case vtInteger:
 		{
 			auto i = Params[0].asInteger();
-			if (i < 0)
+			if (i == INT64_MIN)
+				Result = 0;
+			else if (i < 0)
 				Result = -i;
 			else
 				Result = Params[0];
@@ -2944,14 +2886,8 @@ void FarMacroApi::absFunc()
 void FarMacroApi::ascFunc()
 {
 	auto Params = parseParams(1);
-	auto& Var = Params[0];
-
-	if (Var.isString())
-	{
-		Var = (int64_t)(*Var.toString());
-		Var.toInteger();
-	}
-	PushValue(Var);
+	const auto& Var = Params[0];
+	PushInteger(Var.isString() ? *Var.s() : 0);
 }
 
 // N=FMatch(S,Mask)
@@ -3009,12 +2945,12 @@ void FarMacroApi::editorselFunc()
 		Mode == MACROAREA_VIEWER ? MODALTYPE_VIEWER :
 		Mode == MACROAREA_DIALOG ? MODALTYPE_DIALOG : MODALTYPE_PANELS; // MACROAREA_SHELL?
 
-	if (CurFrame && CurFrame->GetType()==NeedType)
+	if (CurFrame && CurFrame->GetType() == NeedType)
 	{
-		if (Mode==MACROAREA_SHELL && CtrlObject->CmdLine->IsVisible())
-			Ret=CtrlObject->CmdLine->VMProcess(MCODE_F_EDITOR_SEL,(void*)Action.toInteger(),Opt.i());
+		if (Mode==MACROAREA_SHELL && CtrlObject->CmdLine && CtrlObject->CmdLine->IsVisible())
+			Ret = CtrlObject->CmdLine->VMProcess(MCODE_F_EDITOR_SEL, (void*)Action.toInteger(), Opt.getInteger());
 		else
-			Ret=CurFrame->VMProcess(MCODE_F_EDITOR_SEL,(void*)Action.toInteger(),Opt.i());
+			Ret = CurFrame->VMProcess(MCODE_F_EDITOR_SEL, (void*)Action.toInteger(), Opt.getInteger());
 	}
 
 	PushValue(Ret);
@@ -3121,6 +3057,7 @@ void FarMacroApi::kbdLayoutFunc()
 	//HKL  RetLayout=(HKL)0; //Layout=(HKL)0,
 
 	//PushValue(Ret ? TVar(static_cast<INT64>(reinterpret_cast<INT_PTR>(RetLayout))) : 0);
+	PushInteger(0);
 }
 
 //### temporary function, for test only

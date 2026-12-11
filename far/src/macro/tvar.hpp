@@ -95,11 +95,12 @@ class TVar
 		TVarType type() const { return vType; }
 		void SetType(TVarType newType) { vType = newType; }
 
-		int isString()   const { return vType == vtString;  }
-		int isInteger()  const { return vType == vtInteger; }
-		int isDouble()   const { return vType == vtDouble;  }
-		int isTable()    const { return vType == vtTable; }
-		int isUnknown()  const { return vType == vtUnknown;  }
+		bool isString()  const { return vType == vtString;  }
+		bool isInteger() const { return vType == vtInteger; }
+		bool isDouble()  const { return vType == vtDouble;  }
+		bool isNumber()  const { return vType == vtInteger || vType == vtDouble; }
+		bool isTable()   const { return vType == vtTable; }
+		bool isUnknown() const { return vType == vtUnknown;  }
 
 		double d()         const;
 		int64_t i()        const;

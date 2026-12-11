@@ -1118,7 +1118,8 @@ static int FarMessageFnSynched(INT_PTR PluginNumber, const GUID *Id, DWORD Flags
 		}
 		if (*Msg)
 			m.Add(Msg);
-	} else {
+	}
+	else {
 		for (int i = 0; i < ItemsNumber; i++)
 			m.Add(Items[i]);
 	}

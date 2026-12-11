@@ -300,8 +300,8 @@ public:
 	int FindItem(const FarListFind *FindItem);
 	int FindItem(int StartIndex, const wchar_t *Pattern, DWORD Flags = 0);
 
-	int GetItemCount() { return ItemCount; }
-	int GetShowItemCount() { return ItemCount - ItemHiddenCount; }
+	int GetItemCount() const { return ItemCount; }
+	int GetShowItemCount() const { return ItemCount - ItemHiddenCount; }
 	int GetVisualPos(int Pos);
 	int VisualPosToReal(int VPos);
 
@@ -311,7 +311,7 @@ public:
 	size_t GetUserDataSize(int Position = -1);
 	size_t SetUserData(const void *Data, size_t Size = 0, int Position = -1);
 
-	int GetSelectPos() { return SelectPos; }
+	int GetSelectPos() const { return SelectPos; }
 	int GetSelectPos(FarListPos *ListPos);
 	int SetSelectPos(const FarListPos *ListPos);
 	int SetSelectPos(int Pos, int Direct, bool stop_on_edge = false);

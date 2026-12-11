@@ -133,16 +133,13 @@ wchar_t Xlator::Transcode(wchar_t chr)
 	return chr;
 }
 
-wchar_t* WINAPI Xlat(wchar_t *Line,
-                     int StartPos,
-                     int EndPos,
-                     DWORD Flags)
+wchar_t* WINAPI Xlat(wchar_t *Line, int StartPos, int EndPos, DWORD Flags)
 {
 	if (!Line || !*Line)
 		return nullptr;
 
 	int Length = StrLength(Line);
-	EndPos = (EndPos == -1) ? Length : Min(EndPos, Length);
+	EndPos = (EndPos < 0) ? Length : Min(EndPos, Length);
 	StartPos = Max(StartPos, 0);
 
 	if (StartPos > EndPos || StartPos >= Length) {
