@@ -1107,41 +1107,41 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 		case MCODE_F_MENU_GETHOTKEY:      // S=gethotkey([N])
 		{
 			auto Params = api.parseParams(1);
-			auto MenuItemPos = Params[0].toInteger() - 1;
+			const auto ItemPos = Params[0].toInteger() - 1;
 
-			TVar Out = -1;
-			auto CurArea = GetArea();
+			const auto CurArea = GetArea();
+			auto TopFrame = GetTopModal();
+			auto Ret = (CheckCode == MCODE_F_MENU_ITEMSTATUS) ? TVar(-1) : TVar(L"");
 
-			if (auto f = GetTopModal(); f && (IsMenuArea(CurArea) || CurArea == MACROAREA_DIALOG))
+			if (TopFrame && (IsMenuArea(CurArea) || CurArea == MACROAREA_DIALOG))
 			{
-				Out = L"";
 				if (CheckCode == MCODE_F_MENU_GETHOTKEY)
 				{
-					if (auto Result = f->VMProcess(CheckCode, nullptr, MenuItemPos))
+					if (auto Result = TopFrame->VMProcess(CheckCode, nullptr, ItemPos))
 					{
 						auto HotKey = static_cast<wchar_t>(Result);
 						tmpStr.Copy(HotKey);
-						Out = tmpStr.CPtr();
+						Ret = tmpStr.CPtr();
 					}
 				}
 				else if (CheckCode == MCODE_F_MENU_GETVALUE)
 				{
 					FARString NewStr;
-					if (f->VMProcess(CheckCode, &NewStr, MenuItemPos))
+					if (TopFrame->VMProcess(CheckCode, &NewStr, ItemPos))
 					{
 						tmpStr = NewStr;
 						HiText2Str(tmpStr, NewStr);
 						RemoveExternalSpaces(tmpStr);
-						Out = tmpStr.CPtr();
+						Ret = tmpStr.CPtr();
 					}
 				}
 				else // if (CheckCode == MCODE_F_MENU_ITEMSTATUS)
 				{
-					Out = f->VMProcess(CheckCode, nullptr, MenuItemPos);
+					Ret = TopFrame->VMProcess(CheckCode, nullptr, ItemPos);
 				}
 			}
 
-			return api.PushValue(Out);
+			return api.PushValue(Ret);
 		}
 
 		case MCODE_F_MENU_SELECT:      // N=Menu.Select(S[,N[,Dir]])
@@ -2299,28 +2299,27 @@ void FarMacroApi::editorposFunc()
 	PushInteger(Ret);
 }
 
-// OldVar=Editor.Set(Idx,Var)
+// OldVal=Editor.Set(Idx,Val)
 void FarMacroApi::editorsetFunc()
 {
-	TVar Ret(-1);
 	auto Params = parseParams(2);
-	auto& Value = Params[1];
 	int Index = Params[0].getInt32();
+	TVar Ret(-1);
 
 	Editor *Memo;
 	FileEditor *CurEditor = GetActiveEditor(&Memo);
 	if (CurEditor == nullptr)
 		return PushValue(Ret);
 
-	long longState = -1;
+	long Value = -1;
 	bool CanSet = false;
 
-	if (mData->Count > 1)
+	if (mData->Count > 1 && !Params[1].isUnknown())
 	{
 		if (Index != 12)
 		{
-			longState = (long)Value.toInteger();
-			CanSet = (longState != -1);
+			Value = (long)Params[1].toInteger();
+			CanSet = (Value != -1);
 		}
 		else
 			CanSet = IsStr(mData->Values[1]);
@@ -2331,101 +2330,94 @@ void FarMacroApi::editorsetFunc()
 
 	switch (Index)
 	{
-		case 0:  // TabSize;
-			Ret=EdOpt.TabSize; break;
-		case 1:  // ExpandTabs;
-			Ret=EdOpt.ExpandTabs; break;
-		case 2:  // PersistentBlocks;
-			Ret=EdOpt.PersistentBlocks; break;
-		case 3:  // DelRemovesBlocks;
-			Ret=EdOpt.DelRemovesBlocks; break;
-		case 4:  // AutoIndent;
-			Ret=EdOpt.AutoIndent; break;
-		case 5:  // AutoDetectCodePage;
-			Ret=EdOpt.AutoDetectCodePage; break;
-		case 6:  // DefaultCodePage;
-			Ret=(int)EdOpt.DefaultCodePage; break;
-		case 7:  // CursorBeyondEOL;
-			Ret=EdOpt.CursorBeyondEOL; break;
-		case 8:  // BSLikeDel;
-			Ret=EdOpt.BSLikeDel; break;
-		case 9:  // CharCodeBase;
-			Ret=EdOpt.CharCodeBase; break;
-		case 10: // SavePos;
-			Ret=EdOpt.SavePos; break;
-		case 11: // SaveShortPos;
-			Ret=EdOpt.SaveShortPos; break;
-		case 12: // char WordDiv[256];
-			Ret=TVar(EdOpt.strWordDiv); break;
-		case 14: // AllowEmptySpaceAfterEof;
-			Ret=EdOpt.AllowEmptySpaceAfterEof; break;
-		case 15: // ShowScrollBar;
-			Ret=EdOpt.ShowScrollBar; break;
-		case 16: // EditOpenedForWrite;
-			Ret=EdOpt.EditOpenedForWrite; break;
-		case 17: // SearchSelFound;
-			Ret=EdOpt.SearchSelFound; break;
-		case 18: // SearchRegexp;
-			Ret=EdOpt.SearchRegexp; break;
-		case 19: // SearchPickUpWord;
-			Ret=EdOpt.SearchPickUpWord; break;
-		case 20: // ShowWhiteSpace;
-			Ret=EdOpt.ShowWhiteSpace; break;
+		case 0:
+			Ret = EdOpt.TabSize;
+			EdOpt.TabSize = Value;
+			break;
+		case 1:
+			Ret = EdOpt.ExpandTabs;
+			EdOpt.ExpandTabs = Value;
+			break;
+		case 2:
+			Ret = EdOpt.PersistentBlocks;
+			EdOpt.PersistentBlocks = Value;
+			break;
+		case 3:
+			Ret = EdOpt.DelRemovesBlocks;
+			EdOpt.DelRemovesBlocks = Value;
+			break;
+		case 4:
+			Ret = EdOpt.AutoIndent;
+			EdOpt.AutoIndent = Value;
+			break;
+		case 5:
+			Ret = EdOpt.AutoDetectCodePage;
+			EdOpt.AutoDetectCodePage = Value;
+			break;
+		case 6:
+			Ret = (int)EdOpt.DefaultCodePage;
+			EdOpt.DefaultCodePage = Value;
+			break;
+		case 7:
+			Ret = EdOpt.CursorBeyondEOL;
+			EdOpt.CursorBeyondEOL = Value;
+			break;
+		case 8:
+			Ret = EdOpt.BSLikeDel;
+			EdOpt.BSLikeDel = Value;
+			break;
+		case 9:
+			Ret = EdOpt.CharCodeBase;
+			EdOpt.CharCodeBase = Value;
+			break;
+		case 10:
+			Ret = EdOpt.SavePos;
+			EdOpt.SavePos = Value;
+			break;
+		case 11:
+			Ret = EdOpt.SaveShortPos;
+			EdOpt.SaveShortPos = Value;
+			break;
+		case 12:
+			Ret = TVar(EdOpt.strWordDiv);
+			if (CanSet)
+				EdOpt.strWordDiv = mData->Values[1].String;
+			break;
+		case 14:
+			Ret = EdOpt.AllowEmptySpaceAfterEof;
+			EdOpt.AllowEmptySpaceAfterEof = Value;
+			break;
+		case 15:
+			Ret = EdOpt.ShowScrollBar;
+			EdOpt.ShowScrollBar = Value;
+			break;
+		case 16:
+			Ret = EdOpt.EditOpenedForWrite;
+			EdOpt.EditOpenedForWrite = Value;
+			break;
+		case 17:
+			Ret = EdOpt.SearchSelFound;
+			EdOpt.SearchSelFound = Value;
+			break;
+		case 18:
+			Ret = EdOpt.SearchRegexp;
+			EdOpt.SearchRegexp = Value;
+			break;
+		case 19:
+			Ret = EdOpt.SearchPickUpWord;
+			EdOpt.SearchPickUpWord = Value;
+			break;
+		case 20:
+			Ret = EdOpt.ShowWhiteSpace;
+			EdOpt.ShowWhiteSpace = Value;
+			break;
 		default:
-			Ret = -1;
+			CanSet = false;
+			break;
 	}
 
 	if (CanSet)
 	{
-		switch (Index)
-		{
-			case 0:  // TabSize;
-				EdOpt.TabSize=longState; break;
-			case 1:  // ExpandTabs;
-				EdOpt.ExpandTabs=longState; break;
-			case 2:  // PersistentBlocks;
-				EdOpt.PersistentBlocks=longState; break;
-			case 3:  // DelRemovesBlocks;
-				EdOpt.DelRemovesBlocks=longState; break;
-			case 4:  // AutoIndent;
-				EdOpt.AutoIndent=longState; break;
-			case 5:  // AutoDetectCodePage;
-				EdOpt.AutoDetectCodePage=longState; break;
-			case 6:  // DefaultCodePage;
-				EdOpt.DefaultCodePage=longState; break;
-			case 7:  // CursorBeyondEOL;
-				EdOpt.CursorBeyondEOL=longState; break;
-			case 8:  // BSLikeDel;
-				EdOpt.BSLikeDel=longState; break;
-			case 9:  // CharCodeBase;
-				EdOpt.CharCodeBase=longState; break;
-			case 10: // SavePos;
-				EdOpt.SavePos=longState; break;
-			case 11: // SaveShortPos;
-				EdOpt.SaveShortPos=longState; break;
-			case 12: // char WordDiv[256];
-				if (mData->Count > 1 && IsStr(mData->Values[1]))
-					EdOpt.strWordDiv = mData->Values[1].String;
-				break;
-			case 14: // AllowEmptySpaceAfterEof;
-				EdOpt.AllowEmptySpaceAfterEof=longState; break;
-			case 15: // ShowScrollBar;
-				EdOpt.ShowScrollBar=longState; break;
-			case 16: // EditOpenedForWrite;
-				EdOpt.EditOpenedForWrite=longState; break;
-			case 17: // SearchSelFound;
-				EdOpt.SearchSelFound=longState; break;
-			case 18: // SearchRegexp;
-				EdOpt.SearchRegexp=longState; break;
-			case 19: // SearchPickUpWord;
-				EdOpt.SearchPickUpWord=longState; break;
-			case 20: // ShowWhiteSpace;
-				EdOpt.ShowWhiteSpace=longState; break;
-			default:
-				Ret=-1;
-				break;
-		}
-
 		CurEditor->SetEditorOptions(EdOpt);
 		CurEditor->ShowStatus();
 	}
@@ -2734,50 +2726,37 @@ void FarMacroApi::replaceFunc()
 		PushString(Src.s());
 }
 
-// V=Panel.Item(typePanel,Index,TypeInfo)
+// V=Panel.Item(typePanel,Index,Property)
 void FarMacroApi::panelitemFunc()
 {
 	auto Params = parseParams(3);
-	auto& P2 = Params[2];
-	auto& P1 = Params[1];
-	int typePanel = Params[0].getInt32();
+	int whichPanel = Params[0].getInt32();
+	const int Index = (int)(Params[1].toInteger()) - 1;
+	const int Property = (int)Params[2].toInteger();
 
-	Panel *SelPanel = SelectPanel(typePanel);
+	Panel *SelPanel = SelectPanel(whichPanel);
 	if (!SelPanel)
+		return PushInteger(0);
+
+	if (auto treeList = dynamic_cast<TreeList*>(SelPanel))
 	{
-		return PushError(L"No panel selected");
-	}
-
-	int TypePanel=SelPanel->GetType(); //FILE_PANEL,TREE_PANEL,QVIEW_PANEL,INFO_PANEL
-
-	if (!(TypePanel == FILE_PANEL || TypePanel ==TREE_PANEL))
-	{
-		return PushError(L"Unsupported panel type");
-	}
-
-	int Index=(int)(P1.toInteger())-1;
-	int TypeInfo=(int)P2.toInteger();
-	FileList *fileList;
-	TreeList *treeList;
-
-	if ((treeList = dynamic_cast<TreeList*>(SelPanel)))
-	{
-		const TreeItem *treeItem = treeList->GetItem(Index);
-
-		if (treeItem && !TypeInfo)
+		if (Property == 0 || Property == 1)
 		{
-			return PushString(treeItem->strName);
+			const TreeItem *treeItem = treeList->GetItem(Index);
+			return PushString(treeItem ? treeItem->strName : L"");
 		}
+		return PushInteger(0);
 	}
-	else if ((fileList = dynamic_cast<FileList*>(SelPanel)))
+
+	else if (auto fileList = dynamic_cast<FileList*>(SelPanel))
 	{
-		const FileListItem *filelistItem;
+		const FileListItem *filelistItem = fileList->GetItem(Index);
 		FARString strDate, strTime;
 
-		if (nullptr == (filelistItem = fileList->GetItem(Index)))
+		if (filelistItem == nullptr)
 			return PushInteger(0);
 
-		switch (TypeInfo)
+		switch (Property)
 		{
 			case 0:  // Name
 			case 1:  // ShortName obsolete, use Name
@@ -2855,10 +2834,13 @@ void FarMacroApi::panelitemFunc()
 
 			case 21:  // ChangeTime (FILETIME)
 				return PushInteger((int64_t)FileTimeToUI64(&filelistItem->ChangeTime));
+
+			default:
+				return PushInteger(0);
 		}
 	}
 
-	PushError(L"Operation not supported");
+	return PushInteger(0);
 }
 
 // N=len(V)
