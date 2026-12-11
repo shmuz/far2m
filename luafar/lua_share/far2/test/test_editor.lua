@@ -314,8 +314,12 @@ end
 
 -- This test requires that Colorer is either inactive or not loaded
 local function test_multiple_instances()
-  local hColorer = far.FindPlugin("PFM_SYSID", 0xD2F36B62) -- Colorer's SysID
-  if hColorer then far.UnloadPlugin(hColorer) end
+  local hColorer = far.FindPlugin(F.PFM_SYSID, 0xD2F36B62) -- Colorer's SysID
+  if hColorer then
+    local info = far.GetPluginInformation(hColorer)
+    far.UnloadPlugin(hColorer)
+    if info then mf.AddExitHandler(far.LoadPlugin, F.PLT_PATH, info.ModuleName) end
+  end
 
   local flags = {EF_NONMODAL=1, EF_IMMEDIATERETURN=1, EF_DISABLEHISTORY=1, EF_DELETEONCLOSE=1}
   local N = 10
