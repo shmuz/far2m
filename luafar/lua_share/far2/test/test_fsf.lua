@@ -95,10 +95,79 @@ local function test_path_funcs()
 end
 
 
-local function test_text_funcs()
-  asrt.eq(far.FormatFileSize(123456, 8), "  123456")
+local function test_FormatFileSize()
+  -- Basic width, alignment, zero, truncation (Width < 5 disables scaling)
+  asrt.eq(far.FormatFileSize(123456, 0),  "123456")
+  asrt.eq(far.FormatFileSize(123456, -1), "123456")
+  asrt.eq(far.FormatFileSize(123456, 8),  "  123456")
   asrt.eq(far.FormatFileSize(123456, -8), "123456  ")
+  asrt.eq(far.FormatFileSize(123456, 4),  "1234")
+  asrt.eq(far.FormatFileSize(0, 0),       "0")
+  asrt.eq(far.FormatFileSize(0, 5),       "    0")
+  asrt.eq(far.FormatFileSize(0, -5),      "0    ")
 
+  if win.GetEnv("FARLANG") ~= "English" then return end
+
+  -- FFFS_SHOWBYTESINDEX
+  asrt.eq(far.FormatFileSize(0,   0, F.FFFS_SHOWBYTESINDEX), "0 B")
+  asrt.eq(far.FormatFileSize(123, 0, F.FFFS_SHOWBYTESINDEX), "123 B")
+  asrt.eq(far.FormatFileSize(123, 0, F.FFFS_SHOWBYTESINDEX + F.FFFS_ECONOMIC), "123B")
+  asrt.eq(far.FormatFileSize(123, 0, F.FFFS_SHOWBYTESINDEX + F.FFFS_THOUSAND), "123 b")
+  asrt.eq(far.FormatFileSize(123, 6, F.FFFS_SHOWBYTESINDEX), " 123 B")
+  asrt.eq(far.FormatFileSize(123, 6, F.FFFS_SHOWBYTESINDEX + F.FFFS_ECONOMIC), "  123B")
+
+  -- FFFS_COMMAS (far2m uses space as thousands separator)
+  asrt.eq(far.FormatFileSize(12345678, 0,  F.FFFS_COMMAS), "12 345 678")
+  asrt.eq(far.FormatFileSize(12345678, 12, F.FFFS_COMMAS), "  12 345 678")
+  asrt.eq(far.FormatFileSize(12345678, 8,  F.FFFS_COMMAS), "12 056 K")
+  asrt.eq(far.FormatFileSize(12345678, 7,  F.FFFS_COMMAS), "   12 M")
+
+  -- Automatic width-based scaling (Width >= 5)
+  asrt.eq(far.FormatFileSize(12345678, 7), "12056 K")
+  asrt.eq(far.FormatFileSize(12345678, 6), "  12 M")
+  asrt.eq(far.FormatFileSize(12345678, 6, F.FFFS_ECONOMIC), "12056K")
+  asrt.eq(far.FormatFileSize(12345678, 7, F.FFFS_THOUSAND), "12346 k")
+  asrt.eq(far.FormatFileSize(12345678, 6, F.FFFS_THOUSAND), "  12 m")
+
+  -- FFFS_FLOATSIZE (thresholds, carry-over at .995+, ECONOMIC 1-digit truncation for > 9)
+  asrt.eq(far.FormatFileSize(0,        0, F.FFFS_FLOATSIZE), "0")
+  asrt.eq(far.FormatFileSize(999,      0, F.FFFS_FLOATSIZE), "999")
+  asrt.eq(far.FormatFileSize(999,      0, F.FFFS_FLOATSIZE + F.FFFS_SHOWBYTESINDEX), "999 B")
+  asrt.eq(far.FormatFileSize(1000,     0, F.FFFS_FLOATSIZE), "0.98 K")
+  asrt.eq(far.FormatFileSize(1023,     0, F.FFFS_FLOATSIZE), "1.00 K")
+  asrt.eq(far.FormatFileSize(1000,     0, F.FFFS_FLOATSIZE + F.FFFS_THOUSAND), "1.00 k")
+  asrt.eq(far.FormatFileSize(1024,     0, F.FFFS_FLOATSIZE), "1.00 K")
+  asrt.eq(far.FormatFileSize(1024,     0, F.FFFS_FLOATSIZE + F.FFFS_ECONOMIC), "1.00K")
+  asrt.eq(far.FormatFileSize(1024,     8, F.FFFS_FLOATSIZE), "  1.00 K")
+  asrt.eq(far.FormatFileSize(1024,     8, F.FFFS_FLOATSIZE + F.FFFS_ECONOMIC), "   1.00K")
+  asrt.eq(far.FormatFileSize(12345678, 0, F.FFFS_FLOATSIZE), "11.77 M")
+  asrt.eq(far.FormatFileSize(12345678, 0, F.FFFS_FLOATSIZE + F.FFFS_ECONOMIC), "11.7M")
+  asrt.eq(far.FormatFileSize(12340000, 0, F.FFFS_FLOATSIZE + F.FFFS_THOUSAND), "12.34 m")
+  asrt.eq(far.FormatFileSize(12340000, 0, F.FFFS_FLOATSIZE + F.FFFS_THOUSAND + F.FFFS_ECONOMIC), "12.3m")
+
+  -- FFFS_MINSIZEINDEX (0=K, 1=M, 2=G, 3=T) and rounding boundaries
+  asrt.eq(far.FormatFileSize(12345678, 0, F.FFFS_MINSIZEINDEX, 0), "12056 K")
+  asrt.eq(far.FormatFileSize(12345678, 0, F.FFFS_MINSIZEINDEX, 1), "12 M")
+  asrt.eq(far.FormatFileSize(12345678, 0, F.FFFS_MINSIZEINDEX, 2), "0 G")
+  asrt.eq(far.FormatFileSize(12345678, 0, F.FFFS_MINSIZEINDEX, 3), "0 T")
+  asrt.eq(far.FormatFileSize(12345678, 8, F.FFFS_MINSIZEINDEX, 1), "    12 M")
+  asrt.eq(far.FormatFileSize(12345678, 0, F.FFFS_MINSIZEINDEX + F.FFFS_COMMAS, 0), "12 056 K")
+  asrt.eq(far.FormatFileSize(12345678, 0, F.FFFS_MINSIZEINDEX + F.FFFS_ECONOMIC, 1), "12M")
+  asrt.eq(far.FormatFileSize(12345678, 0, F.FFFS_MINSIZEINDEX + F.FFFS_THOUSAND, 0), "12346 k")
+  asrt.eq(far.FormatFileSize(512,      0, F.FFFS_MINSIZEINDEX, 0), "0 K")
+  asrt.eq(far.FormatFileSize(513,      0, F.FFFS_MINSIZEINDEX, 0), "1 K")
+  asrt.eq(far.FormatFileSize(1536,     0, F.FFFS_MINSIZEINDEX, 0), "1 K")
+  asrt.eq(far.FormatFileSize(1537,     0, F.FFFS_MINSIZEINDEX, 0), "2 K")
+
+  -- Large 64-bit sizes (P and E via automatic/float scaling)
+  asrt.eq(far.FormatFileSize(1024^5, 0, F.FFFS_FLOATSIZE), "1.00 P")
+  asrt.eq(far.FormatFileSize(1024^6, 0, F.FFFS_FLOATSIZE), "1.00 E")
+  asrt.eq(far.FormatFileSize(1000^5, 0, F.FFFS_FLOATSIZE + F.FFFS_THOUSAND), "1.00 p")
+  asrt.eq(far.FormatFileSize(1024^6, 5), "  1 E")
+end
+
+
+local function test_text_funcs()
   asrt.istrue  (far.LIsAlpha("A"))
   asrt.istrue  (far.LIsAlpha("Я"))
   asrt.isfalse (far.LIsAlpha("7"))
@@ -294,6 +363,7 @@ local function test_all()
   test_path_funcs()
   test_ProcessName()
   test_text_funcs()
+  test_FormatFileSize()
 end
 
 

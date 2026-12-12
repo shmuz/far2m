@@ -2160,7 +2160,18 @@ size_t WINAPI farFormatFileSize(uint64_t Size, int Width, DWORD Flags, wchar_t *
 		InternalFlags|= COLUMN_SHOWBYTESINDEX;    // Показывать суффиксы B,K,M,G,T,P,E
 
 	FARString DestStr;
-	FileSizeToStr(DestStr, Size, Width, InternalFlags);
+	if (Width == 0) {
+		if ((InternalFlags & COLUMN_MINSIZEINDEX) && !(InternalFlags & COLUMN_FLOATSIZE)) {
+			FileSizeToStr(DestStr, Size, 64, InternalFlags);
+			RemoveLeadingSpaces(DestStr);
+		}
+		else {
+			FileSizeToStr(DestStr, Size, -1, InternalFlags);
+		}
+	}
+	else {
+		FileSizeToStr(DestStr, Size, Width, InternalFlags);
+	}
 
 	if (Dest && DestSize) {
 		wcsncpy(Dest, DestStr.CPtr(), DestSize - 1);

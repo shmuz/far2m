@@ -551,8 +551,44 @@ local function test_mf_waitkey()
 end
 
 local function test_mf_size2str()
-  asrt.eq (mf.size2str(123,0,5), "  123")
-  asrt.eq (mf.size2str(123,0,-5), "123  ")
+  -- Defaults and non-number argument coercion
+  asrt.eq (mf.size2str(123),                  "123")
+  asrt.eq (mf.size2str(123, nil, nil),        "123")
+  asrt.eq (mf.size2str(123, "bad", "bad"),    "123")
+  asrt.eq (mf.size2str(12345678),             "12345678")
+
+  if win.GetEnv("FARLANG") ~= "English" then return end
+
+  -- Width, alignment, and automatic scaling
+  asrt.eq (mf.size2str(123, 0, 5),            "  123")
+  asrt.eq (mf.size2str(123, 0, -5),           "123  ")
+  asrt.eq (mf.size2str(12345678, 0, 7),       "12056 K")
+  asrt.eq (mf.size2str(12345678, 0, 6),       "  12 M")
+
+  -- Standard flags
+  asrt.eq (mf.size2str(12345678, F.FFFS_COMMAS), "12 345 678")
+  asrt.eq (mf.size2str(12345678, F.FFFS_FLOATSIZE), "11.77 M")
+  asrt.eq (mf.size2str(12345678, F.FFFS_FLOATSIZE + F.FFFS_ECONOMIC), "11.7M")
+  asrt.eq (mf.size2str(12340000, F.FFFS_FLOATSIZE + F.FFFS_THOUSAND), "12.34 m")
+  asrt.eq (mf.size2str(123, F.FFFS_SHOWBYTESINDEX), "123 B")
+  asrt.eq (mf.size2str(123, F.FFFS_SHOWBYTESINDEX + F.FFFS_ECONOMIC), "123B")
+
+  -- Packed FFFS_MINSIZEINDEX (0=K, 1=M, 2=G, 3=T) and high-bit combinations
+  asrt.eq (mf.size2str(12345678, F.FFFS_MINSIZEINDEX + 0), "12056 K")
+  asrt.eq (mf.size2str(12345678, F.FFFS_MINSIZEINDEX + 1), "12 M")
+  asrt.eq (mf.size2str(12345678, F.FFFS_MINSIZEINDEX + 2), "0 G")
+  asrt.eq (mf.size2str(12345678, F.FFFS_MINSIZEINDEX + 3), "0 T")
+  asrt.eq (mf.size2str(12345678, F.FFFS_MINSIZEINDEX + 1, 8), "    12 M")
+  asrt.eq (mf.size2str(12345678, F.FFFS_ECONOMIC + F.FFFS_MINSIZEINDEX + 1), "12M")
+  asrt.eq (mf.size2str(12345678, F.FFFS_THOUSAND + F.FFFS_MINSIZEINDEX + 0), "12346 k")
+  asrt.eq (mf.size2str(1234567890, F.FFFS_COMMAS + F.FFFS_MINSIZEINDEX + 1), "1 177 M")
+
+  -- Low index bits ignored when FFFS_MINSIZEINDEX is not set
+  asrt.eq (mf.size2str(12345678, 1),          "12345678")
+  asrt.eq (mf.size2str(12345678, 3),          "12345678")
+
+  -- Large 64-bit size
+  asrt.eq (mf.size2str(1024^5, F.FFFS_FLOATSIZE), "1.00 P")
 end
 
 local function test_mf_xlat()

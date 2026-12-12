@@ -2125,12 +2125,15 @@ static int far_XLat(lua_State *L)
 
 static int far_FormatFileSize(lua_State *L)
 {
-	uint64_t Size = (uint64_t) luaL_checknumber(L, 1);
-	int Width = (int) luaL_checkinteger(L, 2);
-	if (abs(Width) > 10000)
-		return luaL_error(L, "the 'Width' argument exceeds 10000");
+	double dSize = luaL_checknumber(L, 1);
+	uint64_t Size = (dSize > 0) ? (uint64_t)dSize : 0;
 
-	flags_t Flags = OptFlags(L, 3, 0) & ~FFFS_MINSIZEINDEX_MASK;
+	double dWidth = luaL_checknumber(L, 2);
+	if (!(dWidth >= -10000 && dWidth <= 10000))
+		return luaL_error(L, "the 'Width' argument exceeds 10000");
+	int Width = (int)dWidth;
+
+	flags_t Flags = OptFlags(L, 3, 0) & ~(flags_t)FFFS_MINSIZEINDEX_MASK;
 	Flags |= luaL_optinteger(L, 4, 0) & FFFS_MINSIZEINDEX_MASK;
 
 	size_t bufsize = FSF.FormatFileSize(Size, Width, Flags, NULL, 0);

@@ -153,7 +153,7 @@ end
 mf.size2str = function(Size, Flags, Width)
   Flags = type(Flags)=="number" and Flags or 0
   Width = type(Width)=="number" and Width or 0
-  return far.FormatFileSize(Size, Width, Flags, Flags)
+  return far.FormatFileSize(Size, Width, Flags, band(Flags, F.FFFS_MINSIZEINDEX_MASK))
 end
 
 mf.usermenu = function(mode, filename)
@@ -369,7 +369,9 @@ Editor.DelLine = function(Line)
         if Line <= info.TotalLines then
           editor.SetPosition(nil,Line)
           ok = editor.DeleteString()
-          if info.CurLine > Line then info.CurLine = info.CurLine-1 end
+          if ok and info.CurLine > Line then
+            info.CurLine = info.CurLine-1
+          end
           editor.SetPosition(nil,info) -- restore the position
         end
       else
@@ -387,13 +389,13 @@ Editor.InsStr = function(S, Line)
       Line = tonumber(Line)
       Line = (Line and Line >= 1) and math.floor(Line) or info.CurLine
       if Line <= info.TotalLines then
+        local lineInfo = editor.GetString(nil, Line)
         editor.UndoRedo(nil, F.EUR_BEGIN)
-        Line = Line + 1
         if type(S)=="number" then S = tostring(S) end
         if type(S)~="string" then S = "" end
-        editor.SetPosition(nil, Line, 1)
+        editor.SetPosition(nil, Line, lineInfo.StringLength + 1)
         editor.InsertString()
-        editor.SetString(nil, Line, S)
+        editor.SetString(nil, Line + 1, S, lineInfo.StringEOL)
         if info.CurLine > Line then info.CurLine = info.CurLine+1 end
         editor.SetPosition(nil,info) -- restore the position
         editor.UndoRedo(nil, F.EUR_END)
@@ -454,29 +456,25 @@ Menu.Show = function (Items, TitleAndFooter, Flags, SelectOrFilter, X, Y)
   if Items then
     for v,eol in tostring(Items):gmatch("([^\r\n]*)(\r?\n?)") do
       if v=="" and eol=="" then break end
-      local txt = v:gsub("[\1\2\3\4]%s?", "")
-      local sep = v:find("\1")
-      local a2  = v:find("\2")
-      local a3  = v:find("\3")
-      local a4  = v:find("\4")
-      if sep then
-        table.insert(separators, {text=txt; separator=true; checked=a2; disable=a3; grayed=a4;
-                     Pos=#rows+#separators+1; })
+      local text = v:gsub("[\1\2\3\4]%s?", "")
+      local separ   = v:find("\1") ~= nil
+      local checked = v:find("\2") ~= nil
+      local disable = v:find("\3") ~= nil
+      local grayed  = v:find("\4") ~= nil
+      if separ then
+        table.insert(separators, { text=text; separator=true; checked=checked;
+                     disable=disable; grayed=grayed; Pos=#rows+#separators+1; })
       else
-        if not (remdups and remdups[txt]) then
-          table.insert(rows, {text=txt; checked=a2; disable=a3; grayed=a4; })
+        if not (remdups and remdups[text]) then
+          table.insert(rows, { text=text; checked=checked; disable=disable; grayed=grayed; })
         end
-        if remdups then remdups[txt] = true end
+        if remdups then remdups[text] = true end
       end
     end
   end
 
   if bSorting then
-    table.sort(rows, function(a,b)
-        local n1,n2 = tonumber(a.text,10), tonumber(b.text,10)
-        if n1 and n2 then return n1 < n2 end
-        return a.text < b.text
-      end)
+    table.sort(rows, function(a,b) return a.text:ncasecmp(b.text) < 0; end)
   end
 
   if bAutoNumbering then
@@ -489,7 +487,8 @@ Menu.Show = function (Items, TitleAndFooter, Flags, SelectOrFilter, X, Y)
 
   -- insert separators (they neither participate in sort nor in removing duplicates)
   for _, sep in ipairs(separators) do
-    table.insert(rows, sep.Pos, sep); sep.Pos=nil
+    table.insert(rows, sep.Pos, sep)
+    sep.Pos = nil
   end
 
   if TitleAndFooter then
@@ -514,8 +513,10 @@ Menu.Show = function (Items, TitleAndFooter, Flags, SelectOrFilter, X, Y)
     if not item then
       return bResultAsIndex and 0 or ""
     elseif item.BreakKey == "INSERT" then
-      rows[pos].checked = not rows[pos].checked
-      props.SelectIndex = pos
+      if rows[pos] then
+        rows[pos].checked = not rows[pos].checked
+        props.SelectIndex = pos
+      end
     elseif bMultiSelect then
       local t = {}
       for i,r in ipairs(rows) do
@@ -598,7 +599,7 @@ Panel = {
   FExist    = function(...) return MacroCallFar(mc.MCODE_F_PANEL_FEXIST, ...) end,
   Item      = function(a,b,c)
     local r = MacroCallFar(mc.MCODE_F_PANELITEM,a,b,c)
-    if c==8 and r==0 then r=false end -- 8:Selected; boolean property
+    if tonumber(c)==8 and r==0 then r=false end -- 8:Selected; boolean property
     return r
   end,
   Select    = function(...) return MacroCallFar(mc.MCODE_F_PANEL_SELECT, ...) end,
@@ -627,26 +628,18 @@ local EVAL_RUNTIMEERROR  = -4  -- макрос был прерван в резу
 
 local function Eval_GetData (str) -- Получение данных макроса для Eval(S,2).
   local Mode = far.MacroGetArea()
-  local UseCommon = false
+  local UseCommon = true
   str = str:match("^%s*(.-)%s*$")
 
-  local slash, strArea, strKey = str:match("^(/?)(.-)/(.+)$")
-  if slash == '/' then
-    strKey = str:sub(2)
-    UseCommon = true
-  elseif strArea then
-    if strArea ~= "." then -- вариант "./Key" не подразумевает поиск в макрообласти Common
-      local SpecifiedMode = utils.GetAreaCode(strArea)
-      if SpecifiedMode then
-        Mode = SpecifiedMode
-      else
-        strKey = str
-        UseCommon = true
-      end
-    end
-  else
-    strKey = str
-    UseCommon = true
+  local strArea, strKey = regex.match(str, [[ ^ (?: (\. | \w*) \/ )? (\S+) $ ]], 1, "x")
+  if not strKey then
+    return nil
+  elseif strArea == "." then -- вариант "./Key" не подразумевает поиск в макрообласти Common
+    UseCommon = false
+  elseif strArea and strArea ~= "" then
+    UseCommon = false
+    Mode = utils.GetAreaCode(strArea)
+    if not Mode then return nil end
   end
 
   return Mode, strKey, UseCommon
@@ -705,7 +698,7 @@ mf.mload = Sett.mload
 function mf.printconsole(...)
   local narg = select("#", ...)
   for i=1,narg do
-    local text = select(i, ...)
+    local text = tostring(select(i, ...))
     if i > 1 then far.WriteConsole("\t") end
     far.WriteConsole(text)
   end
