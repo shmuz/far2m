@@ -1651,7 +1651,8 @@ void Dialog::ShowDialog(int ID)
 	DialogMode.Set(DMODE_DRAWING);	// диалог рисуется!!!
 	SCOPED_ACTION(ChangePriority)(ChangePriority::NORMAL);
 
-	if (ID == -1)		// рисуем все?
+	const bool DrawAll = (ID == -1);
+	if (DrawAll)		// рисуем все?
 	{
 		// Перед прорисовкой диалога посылаем сообщение в обработчик
 		if (!DlgProc(DN_DRAWDIALOG, 0, 0)) {
@@ -2172,15 +2173,17 @@ void Dialog::ShowDialog(int ID)
 	DialogMode.Clear(DMODE_DRAWING);	// конец отрисовки диалога!!!
 	DialogMode.Set(DMODE_SHOW);			// диалог на экране!
 
-	if (DialogMode.Check(DMODE_DRAGGED)) {
-		/*
-			- BugZ#813 - DM_RESIZEDIALOG в DN_DRAWDIALOG -> проблема: Ctrl-F5 - отрисовка только полозьев.
-			Убираем вызов плагиновго обработчика.
-		*/
-		// DlgProc(DN_DRAWDIALOGDONE,1,0);
-		DefDlgProc(DN_DRAWDIALOGDONE, 1, 0);
-	} else
-		DlgProc(DN_DRAWDIALOGDONE, 0, 0);
+	if (DrawAll) {
+		if (DialogMode.Check(DMODE_DRAGGED)) {
+			/*
+				- BugZ#813 - DM_RESIZEDIALOG в DN_DRAWDIALOG -> проблема: Ctrl-F5 - отрисовка только полозьев.
+				Убираем вызов плагиновго обработчика.
+			*/
+			// DlgProc(DN_DRAWDIALOGDONE,1,0);
+			DefDlgProc(DN_DRAWDIALOGDONE, 1, 0);
+		} else
+			DlgProc(DN_DRAWDIALOGDONE, 0, 0);
+	}
 }
 
 int Dialog::LenStrItem(int ID, const wchar_t *lpwszStr)
@@ -4509,6 +4512,21 @@ LONG_PTR Dialog::DlgProc(int Msg, int Param1, LONG_PTR Param2)
 	if (DialogMode.Check(DMODE_ENDLOOP))
 		return 0;
 
+	static thread_local int s_DlgProcDepth = 0;
+	constexpr int MAX_DLGPROC_DEPTH = 64;
+	if (s_DlgProcDepth >= MAX_DLGPROC_DEPTH) {
+		fprintf(stderr,
+			"%s: recursion limit (%d) exceeded (hDlg=%p, Msg=%d, Param1=%d)\n",
+			__FUNCTION__, MAX_DLGPROC_DEPTH, (void *)this, Msg, Param1);
+		return 0;
+	}
+
+	struct DepthGuard {
+		int &Depth;
+		explicit DepthGuard(int &d) : Depth(d) { ++Depth; }
+		~DepthGuard() { --Depth; }
+	} depthGuard(s_DlgProcDepth);
+
 	FarDialogEvent de = {this, Msg, Param1, Param2, 0};
 
 	if (!CheckDialogMode(DMODE_NOPLUGINS)) {
@@ -5277,6 +5295,9 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 		}
 		/*****************************************************************/
 		case DM_SETCURSORPOS: {
+			if (!Param2)
+				return FALSE;
+
 			const auto Coord = reinterpret_cast<COORD*>(Param2);
 
 			if (FarIsEdit(Type) && CurItem.EditPtr && Coord->X >= 0) {
@@ -5303,9 +5324,12 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 
 				// переместим если надо
 				if (DialogMode.Check(DMODE_SHOW) && FocusPos == Param1) {
-					// что-то одно надо убрать :-)
-					MoveCursor(X + X1, Y + Y1);	// ???
-					ShowDialog(Param1);					// ???
+					if (CurItem.UCData->Pos.X >= 0 && CurItem.UCData->Pos.Y >= 0) {
+						MoveCursor(X + X1, Y + Y1);
+						SetCursorType(CurItem.UCData->Visible, CurItem.UCData->Size);
+					} else {
+						SetCursorType(false, -1);
+					}
 				}
 
 				return TRUE;
