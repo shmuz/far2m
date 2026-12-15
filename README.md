@@ -45,6 +45,7 @@ Inside, LuaMacro, MultiArc, NetCfg, NetRocks, OpenWith, Python, SimpleIndent, Tm
 * libneon27-dev (or later, optional - needed for NetRocks/WebDAV)
 * libarchive-dev (optional - needed for better archives support in multiarc)
 * libicu-dev (optional - needed if used non-default ICU_MODE, see `-DICU_MODE` command line option)
+* libsqlite3-dev
 * libluajit-5.1-dev
 * uuid-dev
 * cmake ( >= 3.5 )
@@ -54,7 +55,7 @@ Inside, LuaMacro, MultiArc, NetCfg, NetRocks, OpenWith, Python, SimpleIndent, Tm
 
 #### Or simply on Debian/Ubuntu:
 ``` sh
-apt-get install libwxgtk3.0-gtk3-dev libx11-dev libxi-dev libxml2-dev libuchardet-dev libssh-dev libssl-dev libsmbclient-dev libnfs-dev libneon27-dev libarchive-dev libluajit-5.1-dev uuid-dev cmake g++ git
+apt-get install libwxgtk3.0-gtk3-dev libx11-dev libxi-dev libxml2-dev libuchardet-dev libssh-dev libssl-dev libsmbclient-dev libnfs-dev libneon27-dev libarchive-dev libsqlite3-dev libluajit-5.1-dev uuid-dev cmake g++ git
 
 ```
 In older distributives: use libwxgtk3.0-dev instead of libwxgtk3.0-gtk3-dev
