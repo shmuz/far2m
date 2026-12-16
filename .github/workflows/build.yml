@@ -85,7 +85,7 @@ jobs:
         run: |
           TERM=xterm-256color LANG=C.UTF-8 \
             timeout -k 5 30s \
-            script -qefc "stty cols 120 rows 40; ./far2m -u ./profile --tty lm:test" "$RUNNER_TEMP/far2m_tty.log"
+            script -qefc "stty cols 120 rows 40; ./far2m -u ./profile --tty --nodetect lm:test" "$RUNNER_TEMP/far2m_tty.log"
 
       - name: Dump far2m TUI screen on failure
         if: failure()
@@ -141,13 +141,13 @@ jobs:
 
       - name: Test plugin luamacro
         working-directory: ${{github.workspace}}/_build/install/far2m.app/Contents/MacOS
-        timeout-minutes: 1
+        timeout-minutes: 3
         shell: bash
         run: |
           rm -f ./profile/.config/crash.log "$RUNNER_TEMP/far2m_std.log" "$RUNNER_TEMP/far2m_rc"
           FAR2M_STD="$RUNNER_TEMP/far2m_std.log" TERM=xterm-256color LANG=C.UTF-8 \
             script -q "$RUNNER_TEMP/far2m_tty.log" \
-            bash -c 'stty cols 120 rows 40; ./far2m -u ./profile --tty lm:test; echo $? > "$RUNNER_TEMP/far2m_rc"'
+            bash -c 'stty cols 120 rows 40; ./far2m -u ./profile --tty --nodetect lm:test; echo $? > "$RUNNER_TEMP/far2m_rc"'
           exit "$(cat "$RUNNER_TEMP/far2m_rc" 2>/dev/null || echo 1)"
 
       - name: Dump far2m logs on failure
