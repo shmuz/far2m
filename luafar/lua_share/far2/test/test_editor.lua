@@ -277,8 +277,8 @@ local function test_Misc()
   editor.Quit()
 end
 
--- "Several lines are merged into one".
-local function test_issue_3129()
+-- 0003129: Multiple lines are merged into one
+local function test_mantis_3129()
   local fname = OpenTempFile(false)
   for k=1,3 do
     editor.InsertString()
@@ -425,6 +425,9 @@ local function test_editor_bc3a1124()
   asrt.istrue(win.DeleteFile(fname))
 end
 
+-- 0002571: Undo after copying a block leaves spaces
+-- * Undo after copying a block leaves lines containing spaces
+--   instead of blank lines at the end of the file.
 local function test_mantis_2571()
   OpenTempFile(true)
 
@@ -459,6 +462,9 @@ local function test_mantis_2571()
   asrt.istrue(Area.Shell)
 end
 
+-- 0003367: Undo leaves spaces that weren't there
+-- * With the "Cursor beyond end of line" option enabled, move right
+--   across an empty line and type any character, then press CtrlZ.
 local function test_mantis_3367()
   OpenTempFile(true)
 
@@ -493,10 +499,10 @@ local function test_all()
   test_Editor_Sel()
   test_Editor_InsStr()
   test_Misc()
-  test_issue_3129()
   test_multiple_instances()
   test_editor_bc3a1124()
   test_mantis_2571()
+  test_mantis_3129()
   test_mantis_3367()
 end
 

@@ -3,16 +3,18 @@ local asrt = require "far2.assert"
 local F = far.Flags
 
 --[[------------------------------------------------------------------------------------------------
-0001722: DN_EDITCHANGE приходит лишний раз и с ложной информацией
+0001722: DN_EDITCHANGE is sent an extra time with incorrect information
 
 Description:
-  [ Far 2.0.1807, Far 3.0.1897 ]
-  Допустим диалог состоит из единственного элемента DI_EDIT, больше элементов нет. При появлении
-  диалога сразу нажмём на клавишу, допустим, W. Приходят два события DN_EDITCHANGE вместо одного,
-  причём в первом из них PtrData указывает на пустую строку.
+  [Far 2.0.1807, Far 3.0.1897]
+  Suppose a dialog contains a single DI_EDIT item and no other items.
 
-  Последующие нажатия на клавиши, вызывающие изменения текста, отрабатываются правильно, лишние
-  ложные события не приходят.
+  As soon as the dialog appears, press a key—for example, W.
+  Two DN_EDITCHANGE events are sent instead of one, and in the first event,
+  PtrData points to an empty string.
+
+  Subsequent keypresses that change the text are handled correctly;
+  no extra spurious events are sent.
 --]]------------------------------------------------------------------------------------------------
 local function test_mantis_1722()
   local check = 0
@@ -30,9 +32,10 @@ local function test_mantis_1722()
   asrt.eq(Dlg[1][10], "W123")
 end
 
--- Сказано: "Флаг DIF_EDITEXPAND "расширяет" переменные среды после завершения выполнения диалога"
--- На самом деле переменные разворачиваются ещё при открытом диалоге,
--- и в момент DN_CLOSE обработчик получает уже развёрнутые строки.
+-- 0003070: DI_EDIT + DIF_EDITEXPAND: Environment variables are expanded prematurely
+-- * It says: "The DIF_EDITEXPAND flag expands environment variables after the dialog has finished."
+--   In fact, the variables are expanded while the dialog is still open,
+--   and by the time DN_CLOSE is sent, the handler receives the already-expanded strings.
 local function test_mantis_3070()
   local count = 0
   local var = "$HOME"

@@ -1179,6 +1179,13 @@ local function test_Menu_F11()
   Keys("Esc")
 end
 
+-- 0002343: Menu.Select does not work correctly with disabled items
+-- * From the Menu.Select documentation:
+--       Returns the position of the menu item, if found;
+--       0 if positioning fails (the item does not exist or is disabled);
+--       and -1 if the function is not called on a menu.
+--   However, when a disabled item is selected, Menu.Select actually selects the nearest
+--   enabled item with a higher index, or the first item if there is no such item.
 local function test_Menu_Mantis_2343()
   -- Pos = Menu.Select(S [,Mode [,Dir]])
   asrt.istrue(Area.Shell)
@@ -1188,18 +1195,23 @@ local function test_Menu_Mantis_2343()
       asrt.eq(0, Menu.Select("333", 3))
       Keys("Esc")
     end)
-  Menu.Show("[111]\n[222]\n\3 [333]\n[444]")
+  far.Menu({}, {
+    {text = "[111]"},
+    {text = "[222]"},
+    {text = "[333]"; disable = 1},
+    {text = "[444]"}
+  } )
   asrt.istrue(Area.Shell)
 end
 
 --[[------------------------------------------------------------------------------------------------
-0002554: При фильтрации видны элементы меню скрытые с помощью MIF_HIDDEN
+0002554: Menu items hidden with MIF_HIDDEN are visible during filtering
 
 Description:
-Если активировать фильтр меню (RAlt), и начать фильтровать список, то подходящие под фильтр элементы
-(с флагом MIF_HIDDEN) также будут видны.
+  If you activate the menu filter (RAlt) and start filtering the list,
+  matching items marked with the MIF_HIDDEN flag will also be shown.
 
-Даже если ни один из скрытых элементов не подходит, то при отмене фильтра все они появятся.
+Even if none of the hidden items match, canceling the filter will make all of them appear.
 --]]------------------------------------------------------------------------------------------------
 local function test_Menu_Mantis_2554()
   local Items = {
