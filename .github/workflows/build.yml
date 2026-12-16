@@ -98,12 +98,11 @@ jobs:
           print(clean[-4000:])
           ' "$RUNNER_TEMP/far2m_tty.log"
 
-  macos15-arm64-clang16:
+  macos15-intel:
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository != 'shmuz/far2m') }}
-    runs-on: macos-15
+    runs-on: macos-15-intel
 
     steps:
-
       - name: Checkout source
         uses: actions/checkout@v4
 
@@ -116,35 +115,27 @@ jobs:
           samba libnfs neon libssh
           libarchive
           luajit
-          # ossp-uuid
 
       - name: Relink 'keg-only' packages
         run: brew link libarchive --force
 
       - name: Create Build Environment
-        # Create a separate build directory as working directory for all subsequent commands
         run: mkdir -p _build
 
       - name: Configure CMake
-        # Use a bash shell so we can use the same syntax for environment variable
-        # access regardless of the host operating system
         shell: bash
-        # -S and -B options specify source and build directories
         run: cmake -S . -B _build -Wno-dev -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DPYTHON=yes
 
       - name: Build
         shell: bash
-        # Execute the build.  You can specify a specific target with "--target <NAME>"
-        run: |
-          cmake --build _build --config $BUILD_TYPE
-          # cmake --build _build --config $BUILD_TYPE -j$(sysctl -n hw.logicalcpu)
+        run: cmake --build _build --config $BUILD_TYPE -j$(sysctl -n hw.logicalcpu)
 
       - name: Test plugin luamacro
-        working-directory: ${{github.workspace}}/_build/install/far2m.app/Contents/MacOS
+        working-directory: ${{ github.workspace }}/_build/install/far2m.app/Contents/MacOS
         timeout-minutes: 3
         shell: bash
         run: |
-          rm -f ./profile/.config/crash.log "$RUNNER_TEMP/far2m_std.log" "$RUNNER_TEMP/far2m_rc"
+          rm -f ./profile/.config/crash.log "$RUNNER_TEMP/far2m_std.log" "$RUNNER_TEMP/far2m_tty.log" "$RUNNER_TEMP/far2m_rc"
           FAR2M_STD="$RUNNER_TEMP/far2m_std.log" TERM=xterm-256color LANG=C.UTF-8 \
             script -q "$RUNNER_TEMP/far2m_tty.log" \
             bash -c 'stty cols 120 rows 40; ./far2m -u ./profile --tty --nodetect lm:test; echo $? > "$RUNNER_TEMP/far2m_rc"'
@@ -154,21 +145,16 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          crash_log="${{github.workspace}}/_build/install/far2m.app/Contents/MacOS/profile/.config/crash.log"
+          crash_log="${{ github.workspace }}/_build/install/far2m.app/Contents/MacOS/profile/.config/crash.log"
           if [ -s "$crash_log" ]; then
             echo "=== CRASH.LOG ==="
             cat "$crash_log"
           fi
-          if [ -s "$RUNNER_TEMP/far2m_std.log" ]; then
-            echo "=== FAR2M_STD ==="
-            cat "$RUNNER_TEMP/far2m_std.log"
-          fi
           if [ -s "$RUNNER_TEMP/far2m_tty.log" ]; then
             echo "=== TUI SCREEN ==="
-            python3 -c '
-            import re, sys
-            data = open(sys.argv[1], "rb").read().decode("utf-8", "replace")
-            clean = re.sub(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))", "", data)
-            print(clean[-4000:])
-            ' "$RUNNER_TEMP/far2m_tty.log"
+            python3 -c 'import re, sys; data = open(sys.argv[1], "rb").read().decode("utf-8", "replace"); print(re.sub(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))", "", data)[-4000:])' "$RUNNER_TEMP/far2m_tty.log"
+          fi
+          if [ -s "$RUNNER_TEMP/far2m_std.log" ]; then
+            echo "=== FAR2M_STD (last 200 non-python lines) ==="
+            { grep -v '^\[PYTHON\]' "$RUNNER_TEMP/far2m_std.log" || true; } | tail -n 200
           fi
