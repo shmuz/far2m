@@ -6400,24 +6400,22 @@ int Editor::GetSessionBookmarks(EditorBookmarks *Param)
 		PointerToLastSessionBookmark(&iCount);
 
 		if (Param) {
-			if (Param->Line || Param->Cursor || Param->LeftPos || Param->ScreenLine) {
-				for (int i = 0; i < iCount; i++) {
-					if (Param->Line)
-						Param->Line[i] = sb_temp->Line;
+			Param->Count = (size_t) iCount;
+			for (int i = 0; i < iCount; i++) {
+				if (Param->Line)
+					Param->Line[i] = sb_temp->Line;
 
-					if (Param->Cursor)
-						Param->Cursor[i] = sb_temp->Cursor;
+				if (Param->Cursor)
+					Param->Cursor[i] = sb_temp->Cursor;
 
-					if (Param->LeftPos)
-						Param->LeftPos[i] = sb_temp->LeftPos;
+				if (Param->LeftPos)
+					Param->LeftPos[i] = sb_temp->LeftPos;
 
-					if (Param->ScreenLine)
-						Param->ScreenLine[i] = sb_temp->ScreenLine;
+				if (Param->ScreenLine)
+					Param->ScreenLine[i] = sb_temp->ScreenLine;
 
-					sb_temp = sb_temp->next;
-				}
-			} else
-				iCount = 0;
+				sb_temp = sb_temp->next;
+			}
 		}
 	}
 

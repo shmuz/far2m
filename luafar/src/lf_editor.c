@@ -412,50 +412,49 @@ static int editor_ExpandTabs(lua_State *L)
 	return 1;
 }
 
-static int PushBookmarks(lua_State *L, int EditorId, int count, int command)
+static int PushBookmarks(lua_State *L, int command)
 {
-	if (count > 0) {
-		struct EditorBookmarks ebm;
-		ebm.Line = (long*)lua_newuserdata(L, 4 * count * sizeof(long));
-		ebm.Cursor     = ebm.Line + count;
-		ebm.ScreenLine = ebm.Cursor + count;
-		ebm.LeftPos    = ebm.ScreenLine + count;
+	struct EditorInfo ei = { sizeof(ei) };
+	struct EditorBookmarks ebm = {};
+
+	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
+
+	if (!PSInfo.EditorControlV2(EditorId, ECTL_GETINFO, &ei))
+		return lua_pushnil(L), 1;
+
+	size_t Count = command == ECTL_GETBOOKMARKS
+			? (size_t)ei.BookMarkCount : (size_t)ei.SessionBookmarkCount;
+
+	if (Count) {
+		ebm.Line = (long*)lua_newuserdata(L, Count * 4 * sizeof(long));
+		ebm.Cursor     = ebm.Line + Count;
+		ebm.ScreenLine = ebm.Cursor + Count;
+		ebm.LeftPos    = ebm.ScreenLine + Count;
 		if (PSInfo.EditorControlV2(EditorId, command, &ebm)) {
-			lua_createtable(L, count, 0);
-			for (int i=0; i < count; i++) {
-				lua_pushinteger(L, i+1);
+			lua_createtable(L, Count, 0);
+			for (size_t i=0; i < Count; i++) {
 				lua_createtable(L, 0, 4);
 				PutIntToTable (L, "Line", ebm.Line[i] + 1);
 				PutIntToTable (L, "Cursor", ebm.Cursor[i] + 1);
 				PutIntToTable (L, "ScreenLine", ebm.ScreenLine[i] + 1);
 				PutIntToTable (L, "LeftPos", ebm.LeftPos[i] + 1);
-				lua_rawset(L, -3);
+				lua_rawseti(L, -2, i + 1);
 			}
 			return 1;
 		}
+		return lua_pushnil(L), 1;
 	}
-	else if (count == 0) { // make compatible with Far3 behavior
-		lua_newtable(L);
-		return 1;
-	}
-
-	return lua_pushnil(L), 1;
+	return lua_newtable(L), 1; // make compatible with Far3 behavior
 }
 
 static int editor_GetBookmarks(lua_State *L)
 {
-	struct EditorInfo ei = { sizeof(ei) };
-	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	if (!PSInfo.EditorControlV2(EditorId, ECTL_GETINFO, &ei))
-		return 0;
-	return PushBookmarks(L, EditorId, ei.BookMarkCount, ECTL_GETBOOKMARKS);
+	return PushBookmarks(L, ECTL_GETBOOKMARKS);
 }
 
 static int editor_GetSessionBookmarks(lua_State *L)
 {
-	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	int count = PSInfo.EditorControlV2(EditorId, ECTL_GETSESSIONBOOKMARKS, NULL);
-	return PushBookmarks(L, EditorId, count, ECTL_GETSESSIONBOOKMARKS);
+	return PushBookmarks(L, ECTL_GETSESSIONBOOKMARKS);
 }
 
 static int editor_AddSessionBookmark(lua_State *L)

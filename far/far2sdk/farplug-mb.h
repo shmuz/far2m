@@ -1319,11 +1319,13 @@ namespace oldfar
 
 	struct EditorBookmarks
 	{
+		size_t StructSize;
+		size_t Size;
+		size_t Count;
 		long *Line;
 		long *Cursor;
 		long *ScreenLine;
 		long *LeftPos;
-		DWORD Reserved[4];
 	};
 
 	struct EditorSetPosition

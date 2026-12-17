@@ -2350,7 +2350,8 @@ int FileEditor::EditorControl(int Command, void *Param)
 			return m_editor->DeleteSessionBookmark(m_editor->PointerToSessionBookmark((int)(INT_PTR)Param));
 		}
 		case ECTL_GETSESSIONBOOKMARKS: {
-			return m_editor->GetSessionBookmarks((EditorBookmarks *)Param);
+			m_editor->GetSessionBookmarks((EditorBookmarks *)Param);
+			return TRUE;
 		}
 		case ECTL_GETTITLE: {
 			FARString title;
