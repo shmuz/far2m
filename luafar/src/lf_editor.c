@@ -314,41 +314,62 @@ static int editor_SetKeyBar(lua_State *L)
 
 static int editor_SetParam(lua_State *L)
 {
-	int result = 0;
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
 	struct EditorSetParameter esp = {};
 	esp.Type = check_env_flag(L, 2);
 	esp.Flags = GetFlagCombination(L, 4, NULL);
 
-	if (esp.Type == ESPT_GETWORDDIV)
+	switch(esp.Type)
 	{
-		int size = PSInfo.EditorControlV2(EditorId, ECTL_SETPARAM, &esp);
-		if (size > 0)
+		case ESPT_GETWORDDIV:
 		{
-			esp.Param.wszParam = (wchar_t*)lua_newuserdata(L, (size + 1) * sizeof(wchar_t));
-			esp.Size = size + 1;
-			if (size == PSInfo.EditorControlV2(EditorId, ECTL_SETPARAM, &esp))
+			int size = PSInfo.EditorControlV2(EditorId, ECTL_SETPARAM, &esp);
+			if (size > 0)
 			{
-				esp.Param.wszParam[size] = 0;
-				lua_pushboolean(L, 1);
-				push_utf8_string(L, esp.Param.wszParam, -1);
-				return 2;
+				esp.Param.wszParam = (wchar_t*)lua_newuserdata(L, (size + 1) * sizeof(wchar_t));
+				esp.Size = size + 1;
+				if (size == PSInfo.EditorControlV2(EditorId, ECTL_SETPARAM, &esp))
+				{
+					esp.Param.wszParam[size] = 0;
+					lua_pushboolean(L, 1);
+					push_utf8_string(L, esp.Param.wszParam, -1);
+					return 2;
+				}
 			}
+			lua_pushboolean(L, 0);
+			return 1;
 		}
-	}
-	else
-	{
-		int tp = lua_type(L, 3);
-		if (tp == LUA_TNUMBER)
-			esp.Param.iParam = lua_tointeger(L, 3);
-		else if (tp == LUA_TBOOLEAN)
-			esp.Param.iParam = lua_toboolean(L, 3);
-		else if (tp == LUA_TSTRING)
-			esp.Param.wszParam = check_utf8_string(L, 3, NULL);
 
-		result = PSInfo.EditorControlV2(EditorId, ECTL_SETPARAM, &esp);
+		case ESPT_SETWORDDIV:
+			esp.Param.wszParam = (wchar_t*)opt_utf8_string(L, 3, NULL);
+			break;
+
+		case ESPT_AUTOINDENT:
+		case ESPT_CURSORBEYONDEOL:
+		case ESPT_EXPANDTABS:
+		case ESPT_LOCKMODE:
+		case ESPT_SAVEFILEPOSITION:
+		case ESPT_SETBOM:
+		case ESPT_SHOWWHITESPACE:
+			if (lua_isnumber(L, 3))
+				esp.Param.iParam = (int)lua_tointeger(L, 3);
+			else if (lua_isboolean(L, 3))
+				esp.Param.iParam = lua_toboolean(L, 3);
+			else
+				return luaL_argerror(L, 3, "invalid parameter");
+			break;
+
+		case ESPT_CHARCODEBASE:
+		case ESPT_CODEPAGE:
+		case ESPT_TABSIZE:
+			esp.Param.iParam = (int)luaL_checkinteger(L, 3);
+			break;
+
+		default:
+			return luaL_argerror(L, 2, "invalid parameter");
 	}
 
+	int result = PSInfo.EditorControlV2(EditorId, ECTL_SETPARAM, &esp);
 	lua_pushboolean(L, result);
 	return 1;
 }
