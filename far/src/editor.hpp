@@ -54,13 +54,13 @@ struct InternalEditorBookMark
 	DWORD64 LeftPos[POSCACHE_BOOKMARK_COUNT];
 };
 
-struct InternalEditorStackBookMark
+struct InternalEditorSessionBookmark
 {
 	DWORD Line;
 	DWORD Cursor;
 	DWORD ScreenLine;
 	DWORD LeftPos;
-	InternalEditorStackBookMark *prev, *next;
+	InternalEditorSessionBookmark *prev, *next;
 };
 
 struct EditorCacheParams
@@ -225,7 +225,7 @@ private:
 
 	InternalEditorBookMark m_SavePos;
 
-	InternalEditorStackBookMark *m_StackPos;
+	InternalEditorSessionBookmark *m_StackPos;
 	bool m_NewStackPos;
 
 	int m_EditorID;
@@ -297,23 +297,23 @@ private:
 	int SetBookmark(DWORD Pos);
 	int GotoBookmark(DWORD Pos);
 
-	int ClearStackBookmarks();
-	int DeleteStackBookmark(InternalEditorStackBookMark *sb_delete);
-	int RestoreStackBookmark();
-	int AddStackBookmark(bool blNewPos);
-	InternalEditorStackBookMark *PointerToFirstStackBookmark(int *piCount = nullptr);
-	InternalEditorStackBookMark *PointerToLastStackBookmark(int *piCount = nullptr);
-	InternalEditorStackBookMark *PointerToStackBookmark(int iIdx);
-	int BackStackBookmark();
-	int PrevStackBookmark();
-	int NextStackBookmark();
-	int LastStackBookmark();
-	int GotoStackBookmark(int iIdx);
-	int PushStackBookMark();
-	int PopStackBookMark();
-	int CurrentStackBookmarkIdx();
-	int GetStackBookmark(int iIdx, EditorBookMarks *Param);
-	int GetStackBookmarks(EditorBookMarks *Param);
+	int ClearSessionBookmarks();
+	int DeleteSessionBookmark(InternalEditorSessionBookmark *sb_delete);
+	int RestoreSessionBookmark();
+	int AddSessionBookmark(bool blNewPos);
+	InternalEditorSessionBookmark *PointerToFirstSessionBookmark(int *piCount = nullptr);
+	InternalEditorSessionBookmark *PointerToLastSessionBookmark(int *piCount = nullptr);
+	InternalEditorSessionBookmark *PointerToSessionBookmark(int iIdx);
+	int BackSessionBookmark();
+	int PrevSessionBookmark();
+	int NextSessionBookmark();
+	int LastSessionBookmark();
+	int GotoSessionBookmark(int iIdx);
+	int PushSessionBookmark();
+	int PopSessionBookmark();
+	int CurrentSessionBookmarkIdx();
+	int GetSessionBookmark(int iIdx, EditorBookmarks *Param);
+	int GetSessionBookmarks(EditorBookmarks *Param);
 
 	int BlockStart2NumLine(int *Pos);
 	int BlockEnd2NumLine(int *Pos);

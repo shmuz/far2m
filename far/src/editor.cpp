@@ -200,7 +200,7 @@ void Editor::FreeAllocatedData(bool FreeUndo)
 	m_UndoPos = m_UndoData.end();
 	m_UndoSkipLevel = 0;
 	m_UndoDataSize = 0;
-	ClearStackBookmarks();
+	ClearSessionBookmarks();
 	m_TopList = m_EndList = m_CurLine = nullptr;
 	m_NumLastLine = 0;
 	m_NumLine = 0;
@@ -648,35 +648,35 @@ int64_t Editor::VMProcess(int OpCode, void *vParam, int64_t iParam)
 			return m_NumLastLine;
 			// работа со стековыми закладками
 		case MCODE_F_BM_ADD:
-			return AddStackBookmark(true);
+			return AddSessionBookmark(true);
 		case MCODE_F_BM_CLEAR:
-			return ClearStackBookmarks();
+			return ClearSessionBookmarks();
 		case MCODE_F_BM_NEXT:
-			return NextStackBookmark();
+			return NextSessionBookmark();
 		case MCODE_F_BM_PREV:
-			return PrevStackBookmark();
+			return PrevSessionBookmark();
 		case MCODE_F_BM_BACK:
-			return BackStackBookmark();
+			return BackSessionBookmark();
 		case MCODE_F_BM_STAT: {
 			switch (iParam) {
 				case 0:    // BM.Stat(0) возвращает количество
-					return GetStackBookmarks(nullptr);
+					return GetSessionBookmarks(nullptr);
 				case 1:    // индекс текущей закладки (0 если закладок нет)
-					return CurrentStackBookmarkIdx() + 1;
+					return CurrentSessionBookmarkIdx() + 1;
 			}
 			return 0;
 		}
 		case MCODE_F_BM_PUSH:    // N=BM.push() - сохранить текущую позицию в виде закладки в конце стека
-			return PushStackBookMark();
+			return PushSessionBookmark();
 		case MCODE_F_BM_POP:     // N=BM.pop() - восстановить текущую позицию из закладки в конце стека и удалить закладку
-			return PopStackBookMark();
+			return PopSessionBookmark();
 		case MCODE_F_BM_GOTO:    // N=BM.goto([n]) - переход на закладку с указанным индексом (0 --> текущую)
-			return GotoStackBookmark((int)iParam - 1);
+			return GotoSessionBookmark((int)iParam - 1);
 		case MCODE_F_BM_GET:     // N=BM.Get(Idx,M) - возвращает координаты строки (M==0) или колонки (M==1) закладки с индексом (Idx=1...)
 		{
 			int64_t Ret = -1;
 			long Val[1];
-			EditorBookMarks ebm = {0};
+			EditorBookmarks ebm = {0};
 			auto iMode = (LONG_PTR)vParam;
 
 			switch (iMode) {
@@ -696,13 +696,13 @@ int64_t Editor::VMProcess(int OpCode, void *vParam, int64_t iParam)
 					return Ret;
 			}
 
-			if (GetStackBookmark((int)iParam - 1, &ebm))
+			if (GetSessionBookmark((int)iParam - 1, &ebm))
 				Ret = Val[0] + 1;
 
 			return Ret;
 		}
 		case MCODE_F_BM_DEL:    // N=BM.Del(Idx) - удаляет закладку с указанным индексом (x=1...), 0 - удаляет текущую закладку
-			return DeleteStackBookmark(PointerToStackBookmark((int)iParam - 1));
+			return DeleteSessionBookmark(PointerToSessionBookmark((int)iParam - 1));
 
 		case MCODE_F_EDITOR_SEL: {
 			int iLine;
@@ -2949,7 +2949,7 @@ void Editor::DeleteString(Edit *DelPtr, int LineNumber, bool DeleteLast, int Und
 			m_SavePos.Line[I]--;
 
 	if (m_StackPos) {
-		InternalEditorStackBookMark *sb_temp = m_StackPos, *sb_new;
+		InternalEditorSessionBookmark *sb_temp = m_StackPos, *sb_new;
 
 		while (sb_temp->prev)
 			sb_temp = sb_temp->prev;
@@ -2961,7 +2961,7 @@ void Editor::DeleteString(Edit *DelPtr, int LineNumber, bool DeleteLast, int Und
 				sb_temp->Line--;
 			else {
 				if (UndoLine == static_cast<int>(sb_temp->Line))
-					DeleteStackBookmark(sb_temp);
+					DeleteSessionBookmark(sb_temp);
 			}
 
 			sb_temp = sb_new;
@@ -3088,7 +3088,7 @@ void Editor::InsertString()
 			m_SavePos.Line[I]++;
 
 	if (m_StackPos) {
-		InternalEditorStackBookMark *sb_temp = m_StackPos;
+		InternalEditorSessionBookmark *sb_temp = m_StackPos;
 
 		while (sb_temp->prev)
 			sb_temp = sb_temp->prev;
@@ -3609,7 +3609,7 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 							m_SavePos.Line[I] += InsertedCnt;
 
 					if (m_StackPos) {
-						InternalEditorStackBookMark *sb_temp = m_StackPos;
+						InternalEditorSessionBookmark *sb_temp = m_StackPos;
 						while (sb_temp->prev)
 							sb_temp = sb_temp->prev;
 						while (sb_temp) {
@@ -5661,7 +5661,7 @@ int Editor::EditorControl(int Command, void *Param)
 
 				Info->TabSize = m_EdOpt.TabSize;
 				Info->BookMarkCount = POSCACHE_BOOKMARK_COUNT;
-				Info->SessionBookmarkCount = GetStackBookmarks(nullptr);
+				Info->SessionBookmarkCount = GetSessionBookmarks(nullptr);
 				Info->CurState = soFlags.Check(FEDITOR_LOCKMODE) ? ECSTATE_LOCKED : 0;
 				Info->CurState|= !soFlags.Check(FEDITOR_MODIFIED) ? ECSTATE_SAVED : 0;
 				Info->CurState|= soFlags.Check(FEDITOR_MODIFIED | FEDITOR_WASCHANGED) ? ECSTATE_MODIFIED : 0;
@@ -6131,12 +6131,12 @@ int Editor::GotoBookmark(DWORD Pos)
 	return FALSE;
 }
 
-int Editor::ClearStackBookmarks()
+int Editor::ClearSessionBookmarks()
 {
 	m_NewStackPos = false;
 
 	if (m_StackPos) {
-		InternalEditorStackBookMark *sb_prev = m_StackPos->prev, *sb_next;
+		InternalEditorSessionBookmark *sb_prev = m_StackPos->prev, *sb_next;
 
 		while (m_StackPos) {
 			sb_next = m_StackPos->next;
@@ -6156,7 +6156,7 @@ int Editor::ClearStackBookmarks()
 	return TRUE;
 }
 
-int Editor::DeleteStackBookmark(InternalEditorStackBookMark *sb_delete)
+int Editor::DeleteSessionBookmark(InternalEditorSessionBookmark *sb_delete)
 {
 	m_NewStackPos = false;
 
@@ -6177,7 +6177,7 @@ int Editor::DeleteStackBookmark(InternalEditorStackBookMark *sb_delete)
 	return FALSE;
 }
 
-int Editor::RestoreStackBookmark()
+int Editor::RestoreSessionBookmark()
 {
 	m_NewStackPos = false;
 
@@ -6200,20 +6200,20 @@ int Editor::RestoreStackBookmark()
 	return FALSE;
 }
 
-int Editor::AddStackBookmark(bool blNewPos)
+int Editor::AddSessionBookmark(bool blNewPos)
 {
-	InternalEditorStackBookMark *sb_old = m_StackPos;
+	InternalEditorSessionBookmark *sb_old = m_StackPos;
 
 	if (m_StackPos && m_StackPos->next) {
 		m_StackPos = m_StackPos->next;
 		m_StackPos->prev = 0;
-		ClearStackBookmarks();
+		ClearSessionBookmarks();
 		m_StackPos = sb_old;
 		m_StackPos->next = 0;
 	}
 
-	InternalEditorStackBookMark *sb_new =
-			(InternalEditorStackBookMark *)malloc(sizeof(InternalEditorStackBookMark));
+	InternalEditorSessionBookmark *sb_new =
+			(InternalEditorSessionBookmark *)malloc(sizeof(InternalEditorSessionBookmark));
 
 	if (sb_new) {
 		if (m_StackPos)
@@ -6233,9 +6233,9 @@ int Editor::AddStackBookmark(bool blNewPos)
 	return FALSE;
 }
 
-InternalEditorStackBookMark *Editor::PointerToFirstStackBookmark(int *piCount)
+InternalEditorSessionBookmark *Editor::PointerToFirstSessionBookmark(int *piCount)
 {
-	InternalEditorStackBookMark *sb_temp = m_StackPos;
+	InternalEditorSessionBookmark *sb_temp = m_StackPos;
 	int iCount = 0;
 
 	if (sb_temp) {
@@ -6249,9 +6249,9 @@ InternalEditorStackBookMark *Editor::PointerToFirstStackBookmark(int *piCount)
 	return sb_temp;
 }
 
-InternalEditorStackBookMark *Editor::PointerToLastStackBookmark(int *piCount)
+InternalEditorSessionBookmark *Editor::PointerToLastSessionBookmark(int *piCount)
 {
-	InternalEditorStackBookMark *sb_temp = m_StackPos;
+	InternalEditorSessionBookmark *sb_temp = m_StackPos;
 	int iCount = 0;
 
 	if (sb_temp) {
@@ -6266,9 +6266,9 @@ InternalEditorStackBookMark *Editor::PointerToLastStackBookmark(int *piCount)
 	return sb_temp;
 }
 
-InternalEditorStackBookMark *Editor::PointerToStackBookmark(int iIdx)    // Returns null_ptr if failed!
+InternalEditorSessionBookmark *Editor::PointerToSessionBookmark(int iIdx)    // Returns null_ptr if failed!
 {
-	InternalEditorStackBookMark *sb_temp = m_StackPos;
+	InternalEditorSessionBookmark *sb_temp = m_StackPos;
 
 	if (iIdx != -1 && sb_temp)    // -1 == current
 	{
@@ -6282,7 +6282,7 @@ InternalEditorStackBookMark *Editor::PointerToStackBookmark(int iIdx)    // Retu
 	return sb_temp;
 }
 
-int Editor::BackStackBookmark()
+int Editor::BackSessionBookmark()
 {
 	if (m_StackPos) {
 		if (m_NewStackPos)    // If we had to save current position ...
@@ -6292,16 +6292,16 @@ int Editor::BackStackBookmark()
 			// save current position as new bookmark
 			if (!m_StackPos->next
 					&& ((int)m_StackPos->Line != m_NumLine || (int)m_StackPos->Cursor != m_CurLine->GetCurPos()))
-				AddStackBookmark(false);
+				AddSessionBookmark(false);
 		}
 
-		return PrevStackBookmark();
+		return PrevSessionBookmark();
 	}
 
 	return FALSE;
 }
 
-int Editor::PrevStackBookmark()
+int Editor::PrevSessionBookmark()
 {
 	if (m_StackPos) {
 		if (m_StackPos->prev)    // If not first bookmark - go
@@ -6309,13 +6309,13 @@ int Editor::PrevStackBookmark()
 			m_StackPos = m_StackPos->prev;
 		}
 
-		return RestoreStackBookmark();
+		return RestoreSessionBookmark();
 	}
 
 	return FALSE;
 }
 
-int Editor::NextStackBookmark()
+int Editor::NextSessionBookmark()
 {
 	if (m_StackPos) {
 		if (m_StackPos->next)    // If not last bookmark - go
@@ -6323,57 +6323,57 @@ int Editor::NextStackBookmark()
 			m_StackPos = m_StackPos->next;
 		}
 
-		return RestoreStackBookmark();
+		return RestoreSessionBookmark();
 	}
 
 	return FALSE;
 }
 
-int Editor::LastStackBookmark()
+int Editor::LastSessionBookmark()
 {
 	if (m_StackPos) {
-		m_StackPos = PointerToLastStackBookmark();
-		return RestoreStackBookmark();
+		m_StackPos = PointerToLastSessionBookmark();
+		return RestoreSessionBookmark();
 	}
 
 	return FALSE;
 }
 
-int Editor::GotoStackBookmark(int iIdx)
+int Editor::GotoSessionBookmark(int iIdx)
 {
 	if (m_StackPos) {
-		InternalEditorStackBookMark *sb_temp = PointerToStackBookmark(iIdx);
+		InternalEditorSessionBookmark *sb_temp = PointerToSessionBookmark(iIdx);
 		if (sb_temp) {
 			m_StackPos = sb_temp;
-			return RestoreStackBookmark();
+			return RestoreSessionBookmark();
 		}
 	}
 
 	return FALSE;
 }
 
-int Editor::PushStackBookMark()
+int Editor::PushSessionBookmark()
 {
-	m_StackPos = PointerToLastStackBookmark();
-	return AddStackBookmark(false);
+	m_StackPos = PointerToLastSessionBookmark();
+	return AddSessionBookmark(false);
 }
 
-int Editor::PopStackBookMark()
+int Editor::PopSessionBookmark()
 {
-	return (LastStackBookmark() && DeleteStackBookmark(m_StackPos));
+	return (LastSessionBookmark() && DeleteSessionBookmark(m_StackPos));
 }
 
-int Editor::CurrentStackBookmarkIdx()
+int Editor::CurrentSessionBookmarkIdx()
 {
 	int iIdx;
-	if (PointerToFirstStackBookmark(&iIdx))
+	if (PointerToFirstSessionBookmark(&iIdx))
 		return iIdx;
 	return -1;
 }
 
-int Editor::GetStackBookmark(int iIdx, EditorBookMarks *Param)
+int Editor::GetSessionBookmark(int iIdx, EditorBookmarks *Param)
 {
-	InternalEditorStackBookMark *sb_temp = PointerToStackBookmark(iIdx);
+	InternalEditorSessionBookmark *sb_temp = PointerToSessionBookmark(iIdx);
 
 	if (sb_temp && Param) {
 		if (Param->Line)
@@ -6391,13 +6391,13 @@ int Editor::GetStackBookmark(int iIdx, EditorBookMarks *Param)
 	return FALSE;
 }
 
-int Editor::GetStackBookmarks(EditorBookMarks *Param)
+int Editor::GetSessionBookmarks(EditorBookmarks *Param)
 {
 	int iCount = 0;
 
 	if (m_StackPos) {
-		InternalEditorStackBookMark *sb_temp = PointerToFirstStackBookmark(&iCount);
-		PointerToLastStackBookmark(&iCount);
+		InternalEditorSessionBookmark *sb_temp = PointerToFirstSessionBookmark(&iCount);
+		PointerToLastSessionBookmark(&iCount);
 
 		if (Param) {
 			if (Param->Line || Param->Cursor || Param->LeftPos || Param->ScreenLine) {

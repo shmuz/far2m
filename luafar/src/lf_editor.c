@@ -415,7 +415,7 @@ static int editor_ExpandTabs(lua_State *L)
 static int PushBookmarks(lua_State *L, int EditorId, int count, int command)
 {
 	if (count > 0) {
-		struct EditorBookMarks ebm;
+		struct EditorBookmarks ebm;
 		ebm.Line = (long*)lua_newuserdata(L, 4 * count * sizeof(long));
 		ebm.Cursor     = ebm.Line + count;
 		ebm.ScreenLine = ebm.Cursor + count;
@@ -454,21 +454,21 @@ static int editor_GetBookmarks(lua_State *L)
 static int editor_GetSessionBookmarks(lua_State *L)
 {
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	int count = PSInfo.EditorControlV2(EditorId, ECTL_GETSTACKBOOKMARKS, NULL);
-	return PushBookmarks(L, EditorId, count, ECTL_GETSTACKBOOKMARKS);
+	int count = PSInfo.EditorControlV2(EditorId, ECTL_GETSESSIONBOOKMARKS, NULL);
+	return PushBookmarks(L, EditorId, count, ECTL_GETSESSIONBOOKMARKS);
 }
 
 static int editor_AddSessionBookmark(lua_State *L)
 {
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_ADDSTACKBOOKMARK, NULL));
+	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_ADDSESSIONBOOKMARK, NULL));
 	return 1;
 }
 
 static int editor_ClearSessionBookmarks(lua_State *L)
 {
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	lua_pushinteger(L, PSInfo.EditorControlV2(EditorId, ECTL_CLEARSTACKBOOKMARKS, NULL));
+	lua_pushinteger(L, PSInfo.EditorControlV2(EditorId, ECTL_CLEARSESSIONBOOKMARKS, NULL));
 	return 1;
 }
 
@@ -476,21 +476,21 @@ static int editor_DeleteSessionBookmark(lua_State *L)
 {
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
 	intptr_t num = luaL_optinteger(L, 2, 0) - 1;
-	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_DELETESTACKBOOKMARK, (void*)num));
+	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_DELETESESSIONBOOKMARK, (void*)num));
 	return 1;
 }
 
 static int editor_NextSessionBookmark(lua_State *L)
 {
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_NEXTSTACKBOOKMARK, NULL));
+	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_NEXTSESSIONBOOKMARK, NULL));
 	return 1;
 }
 
 static int editor_PrevSessionBookmark(lua_State *L)
 {
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_PREVSTACKBOOKMARK, NULL));
+	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_PREVSESSIONBOOKMARK, NULL));
 	return 1;
 }
 

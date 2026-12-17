@@ -2314,7 +2314,7 @@ int FileEditor::EditorControl(int Command, void *Param)
 		}
 		case ECTL_GETBOOKMARKS: {
 			if (!soFlags.Check(FFILEEDIT_OPENFAILED) && Param) {
-				EditorBookMarks *ebm = reinterpret_cast<EditorBookMarks *>(Param);
+				EditorBookmarks *ebm = reinterpret_cast<EditorBookmarks *>(Param);
 				for (size_t i = 0; i < POSCACHE_BOOKMARK_COUNT; i++) {
 					if (ebm->Line) {
 						ebm->Line[i] = static_cast<long>(m_editor->m_SavePos.Line[i]);
@@ -2334,23 +2334,23 @@ int FileEditor::EditorControl(int Command, void *Param)
 
 			return FALSE;
 		}
-		case ECTL_ADDSTACKBOOKMARK: {
-			return m_editor->AddStackBookmark(true);
+		case ECTL_ADDSESSIONBOOKMARK: {
+			return m_editor->AddSessionBookmark(true);
 		}
-		case ECTL_PREVSTACKBOOKMARK: {
-			return m_editor->PrevStackBookmark();
+		case ECTL_PREVSESSIONBOOKMARK: {
+			return m_editor->PrevSessionBookmark();
 		}
-		case ECTL_NEXTSTACKBOOKMARK: {
-			return m_editor->NextStackBookmark();
+		case ECTL_NEXTSESSIONBOOKMARK: {
+			return m_editor->NextSessionBookmark();
 		}
-		case ECTL_CLEARSTACKBOOKMARKS: {
-			return m_editor->ClearStackBookmarks();
+		case ECTL_CLEARSESSIONBOOKMARKS: {
+			return m_editor->ClearSessionBookmarks();
 		}
-		case ECTL_DELETESTACKBOOKMARK: {
-			return m_editor->DeleteStackBookmark(m_editor->PointerToStackBookmark((int)(INT_PTR)Param));
+		case ECTL_DELETESESSIONBOOKMARK: {
+			return m_editor->DeleteSessionBookmark(m_editor->PointerToSessionBookmark((int)(INT_PTR)Param));
 		}
-		case ECTL_GETSTACKBOOKMARKS: {
-			return m_editor->GetStackBookmarks((EditorBookMarks *)Param);
+		case ECTL_GETSESSIONBOOKMARKS: {
+			return m_editor->GetSessionBookmarks((EditorBookmarks *)Param);
 		}
 		case ECTL_GETTITLE: {
 			FARString title;
