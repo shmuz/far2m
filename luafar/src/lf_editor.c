@@ -515,7 +515,7 @@ static int editor_GetTitle(lua_State *L)
 			return 1;
 		}
 	}
-	lua_pushstring(L, "");
+	lua_pushnil(L);
 	return 1;
 }
 
@@ -567,75 +567,95 @@ static int editor_Select(lua_State *L)
 	return 1;
 }
 
+static void restore_editor_position(int EditorId, const struct EditorInfo *EI)
+{
+	// restore current position, since FastGetString() changed it
+	struct EditorSetPosition esp = {};
+	esp.CurLine       = EI->CurLine;
+	esp.CurPos        = EI->CurPos;
+	esp.CurTabPos     = EI->CurTabPos;
+	esp.TopScreenLine = EI->TopScreenLine;
+	esp.LeftPos       = EI->LeftPos;
+	esp.Overtype      = EI->Overtype;
+	PSInfo.EditorControlV2(EditorId, ECTL_SETPOSITION, &esp);
+}
+
 // This function is that long because FAR API does not supply needed
 // information directly.
 static int editor_GetSelection(lua_State *L)
 {
-	int BlockStartPos, h, from, to;
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
 	struct EditorInfo EI = { sizeof(EI) };
 	struct EditorGetString egs = {};
-	struct EditorSetPosition esp = {};
-	PSInfo.EditorControlV2(EditorId, ECTL_GETINFO, &EI);
 
-	if (EI.BlockType == BTYPE_NONE || !FastGetString(EditorId, EI.BlockStartLine, &egs))
+	if (!PSInfo.EditorControlV2(EditorId, ECTL_GETINFO, &EI) || EI.BlockType == BTYPE_NONE)
 		return lua_pushnil(L), 1;
+
+	if (!FastGetString(EditorId, EI.BlockStartLine, &egs))
+	{
+		restore_editor_position(EditorId, &EI);
+		return lua_pushnil(L), 1;
+	}
 
 	lua_createtable(L, 0, 5);
 	PutIntToTable(L, "BlockType", EI.BlockType);
-	PutIntToTable(L, "StartLine", EI.BlockStartLine+1);
-	BlockStartPos = egs.SelStart;
-	PutIntToTable(L, "StartPos", BlockStartPos+1);
-	// binary search for a non-block line
-	h = 100; // arbitrary small number
-	from = EI.BlockStartLine;
+	PutIntToTable(L, "StartLine", EI.BlockStartLine + 1);
+	PutIntToTable(L, "StartPos", egs.SelStart + 1);
 
-	for(to = from+h; to < EI.TotalLines; to = from + (h*=2))
+	// Invariant: `from` is selected (`end_pos` holds its SelEnd);
+	// `to` is the exclusive upper bound (unselected or EI.TotalLines).
+	int from = EI.BlockStartLine;
+	int to = EI.TotalLines;
+	int end_pos = egs.SelEnd;
+
+	// exponential search for a non-block line
+	for (int h = 100; h < to - from; h *= 2)
 	{
-		if (!FastGetString(EditorId, to, &egs))
+		int probe = from + h;
+		if (!FastGetString(EditorId, probe, &egs))
+		{
+			restore_editor_position(EditorId, &EI);
 			return lua_pushnil(L), 1;
-
-		if (egs.SelStart < 0)
-			break;
-	}
-
-	if (to >= EI.TotalLines)
-		to = EI.TotalLines - 1;
-
-	// binary search for the last block line
-	while(from != to)
-	{
-		int curr = (from + to + 1) / 2;
-
-		if (!FastGetString(EditorId, curr, &egs))
-			return lua_pushnil(L), 1;
+		}
 
 		if (egs.SelStart < 0)
 		{
-			if (curr == to)
-				break;
+			to = probe;
+			break;
+		}
 
+		from = probe;
+		end_pos = egs.SelEnd;
+
+		if (h > (to - from) / 2)
+			break;
+	}
+
+	// binary search for the last block line in [from, to)
+	while (from + 1 < to)
+	{
+		int curr = from + (to - from) / 2;
+
+		if (!FastGetString(EditorId, curr, &egs))
+		{
+			restore_editor_position(EditorId, &EI);
+			return lua_pushnil(L), 1;
+		}
+
+		if (egs.SelStart < 0)
+		{
 			to = curr;      // curr was not selected
 		}
 		else
 		{
 			from = curr;    // curr was selected
+			end_pos = egs.SelEnd;
 		}
 	}
 
-	if (!FastGetString(EditorId, from, &egs))
-		return lua_pushnil(L), 1;
-
-	PutIntToTable(L, "EndLine", from+1);
-	PutIntToTable(L, "EndPos", egs.SelEnd);
-	// restore current position, since FastGetString() changed it
-	esp.CurLine       = EI.CurLine;
-	esp.CurPos        = EI.CurPos;
-	esp.CurTabPos     = EI.CurTabPos;
-	esp.TopScreenLine = EI.TopScreenLine;
-	esp.LeftPos       = EI.LeftPos;
-	esp.Overtype      = EI.Overtype;
-	PSInfo.EditorControlV2(EditorId, ECTL_SETPOSITION, &esp);
+	PutIntToTable(L, "EndLine", from + 1);
+	PutIntToTable(L, "EndPos", end_pos);
+	restore_editor_position(EditorId, &EI);
 	return 1;
 }
 
@@ -711,15 +731,14 @@ static int editor_DelColor(lua_State *L)
 
 static int editor_GetColor(lua_State *L)
 {
-	struct EditorTrueColor etc;
+	struct EditorTrueColor etc = {};
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	memset(&etc, 0, sizeof(etc));
 	etc.Base.StringNumber = luaL_optinteger(L, 2, 0) - 1;
 	etc.Base.ColorItem    = luaL_checkinteger(L, 3);
 	if (PSInfo.EditorControlV2(EditorId, ECTL_GETTRUECOLOR, &etc))
 	{
 		DWORD Flags = 0;
-		lua_createtable(L, 0, 5);
+		lua_createtable(L, 0, 3);
 		PutNumToTable(L, "StartPos", etc.Base.StartPos+1);
 		PutNumToTable(L, "EndPos", etc.Base.EndPos+1);
 
