@@ -98,9 +98,9 @@ jobs:
           print(clean[-4000:])
           ' "$RUNNER_TEMP/far2m_tty.log"
 
-  macos15-intel:
+  macos-arm64:
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository != 'shmuz/far2m') }}
-    runs-on: macos-15-intel
+    runs-on: macos-latest
 
     steps:
       - name: Checkout source
