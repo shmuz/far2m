@@ -415,7 +415,7 @@ static int editor_ExpandTabs(lua_State *L)
 static int PushBookmarks(lua_State *L, int command)
 {
 	struct EditorInfo ei = { sizeof(ei) };
-	struct EditorBookmarks ebm = {};
+	struct EditorBookmarks ebm = { sizeof(ebm) };
 
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
 

@@ -6094,20 +6094,20 @@ int Editor::EditorControl(int Command, void *Param)
 	return FALSE;
 }
 
-int Editor::SetBookmark(DWORD Pos)
+bool Editor::SetBookmark(DWORD Pos)
 {
 	if (Pos < POSCACHE_BOOKMARK_COUNT) {
 		m_SavePos.Line[Pos] = m_NumLine;
 		m_SavePos.Cursor[Pos] = m_CurLine->GetCurPos();
 		m_SavePos.LeftPos[Pos] = m_CurLine->GetLeftPos();
 		m_SavePos.ScreenLine[Pos] = CalcDistance(m_TopScreen, m_CurLine, -1);
-		return TRUE;
+		return true;
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::GotoBookmark(DWORD Pos)
+bool Editor::GotoBookmark(DWORD Pos)
 {
 	if (Pos < POSCACHE_BOOKMARK_COUNT) {
 		if (m_SavePos.Line[Pos] != POS_NONE) {
@@ -6125,13 +6125,13 @@ int Editor::GotoBookmark(DWORD Pos)
 			Show();
 		}
 
-		return TRUE;
+		return true;
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::ClearSessionBookmarks()
+bool Editor::ClearSessionBookmarks()
 {
 	m_NewStackPos = false;
 
@@ -6153,10 +6153,10 @@ int Editor::ClearSessionBookmarks()
 		}
 	}
 
-	return TRUE;
+	return true;
 }
 
-int Editor::DeleteSessionBookmark(InternalEditorSessionBookmark *sb_delete)
+bool Editor::DeleteSessionBookmark(InternalEditorSessionBookmark *sb_delete)
 {
 	m_NewStackPos = false;
 
@@ -6171,13 +6171,13 @@ int Editor::DeleteSessionBookmark(InternalEditorSessionBookmark *sb_delete)
 			m_StackPos = (sb_delete->next) ? sb_delete->next : sb_delete->prev;
 
 		free(sb_delete);
-		return TRUE;
+		return true;
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::RestoreSessionBookmark()
+bool Editor::RestoreSessionBookmark()
 {
 	m_NewStackPos = false;
 
@@ -6194,13 +6194,13 @@ int Editor::RestoreSessionBookmark()
 			UnmarkBlock();
 
 		Show();
-		return TRUE;
+		return true;
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::AddSessionBookmark(bool blNewPos)
+bool Editor::AddSessionBookmark(bool blNewPos)
 {
 	InternalEditorSessionBookmark *sb_old = m_StackPos;
 
@@ -6227,13 +6227,13 @@ int Editor::AddSessionBookmark(bool blNewPos)
 		m_StackPos->LeftPos = m_CurLine->GetLeftPos();
 		m_StackPos->ScreenLine = CalcDistance(m_TopScreen, m_CurLine, -1);
 		m_NewStackPos = blNewPos;    // We had to save current position, if we will go to previous bookmark (by default)
-		return TRUE;
+		return true;
 	}
 
-	return FALSE;
+	return false;
 }
 
-InternalEditorSessionBookmark *Editor::PointerToFirstSessionBookmark(int *piCount)
+InternalEditorSessionBookmark *Editor::PointerToFirstSessionBookmark(int *piCount) const
 {
 	InternalEditorSessionBookmark *sb_temp = m_StackPos;
 	int iCount = 0;
@@ -6249,7 +6249,7 @@ InternalEditorSessionBookmark *Editor::PointerToFirstSessionBookmark(int *piCoun
 	return sb_temp;
 }
 
-InternalEditorSessionBookmark *Editor::PointerToLastSessionBookmark(int *piCount)
+InternalEditorSessionBookmark *Editor::PointerToLastSessionBookmark(int *piCount) const
 {
 	InternalEditorSessionBookmark *sb_temp = m_StackPos;
 	int iCount = 0;
@@ -6266,23 +6266,23 @@ InternalEditorSessionBookmark *Editor::PointerToLastSessionBookmark(int *piCount
 	return sb_temp;
 }
 
-InternalEditorSessionBookmark *Editor::PointerToSessionBookmark(int iIdx)    // Returns null_ptr if failed!
+InternalEditorSessionBookmark *Editor::PointerToSessionBookmark(int Idx) const  // Returns null_ptr if failed!
 {
 	InternalEditorSessionBookmark *sb_temp = m_StackPos;
 
-	if (iIdx != -1 && sb_temp)    // -1 == current
+	if (Idx != -1 && sb_temp)    // -1 == current
 	{
 		while (sb_temp->prev)
 			sb_temp = sb_temp->prev;
 
-		for (int i = 0; i != iIdx && sb_temp; i++)
+		for (int i = 0; i != Idx && sb_temp; i++)
 			sb_temp = sb_temp->next;
 	}
 
 	return sb_temp;
 }
 
-int Editor::BackSessionBookmark()
+bool Editor::BackSessionBookmark()
 {
 	if (m_StackPos) {
 		if (m_NewStackPos)    // If we had to save current position ...
@@ -6298,10 +6298,10 @@ int Editor::BackSessionBookmark()
 		return PrevSessionBookmark();
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::PrevSessionBookmark()
+bool Editor::PrevSessionBookmark()
 {
 	if (m_StackPos) {
 		if (m_StackPos->prev)    // If not first bookmark - go
@@ -6312,10 +6312,10 @@ int Editor::PrevSessionBookmark()
 		return RestoreSessionBookmark();
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::NextSessionBookmark()
+bool Editor::NextSessionBookmark()
 {
 	if (m_StackPos) {
 		if (m_StackPos->next)    // If not last bookmark - go
@@ -6326,54 +6326,54 @@ int Editor::NextSessionBookmark()
 		return RestoreSessionBookmark();
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::LastSessionBookmark()
+bool Editor::LastSessionBookmark()
 {
 	if (m_StackPos) {
 		m_StackPos = PointerToLastSessionBookmark();
 		return RestoreSessionBookmark();
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::GotoSessionBookmark(int iIdx)
+bool Editor::GotoSessionBookmark(int Idx)
 {
 	if (m_StackPos) {
-		InternalEditorSessionBookmark *sb_temp = PointerToSessionBookmark(iIdx);
+		InternalEditorSessionBookmark *sb_temp = PointerToSessionBookmark(Idx);
 		if (sb_temp) {
 			m_StackPos = sb_temp;
 			return RestoreSessionBookmark();
 		}
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::PushSessionBookmark()
+bool Editor::PushSessionBookmark()
 {
 	m_StackPos = PointerToLastSessionBookmark();
 	return AddSessionBookmark(false);
 }
 
-int Editor::PopSessionBookmark()
+bool Editor::PopSessionBookmark()
 {
 	return (LastSessionBookmark() && DeleteSessionBookmark(m_StackPos));
 }
 
-int Editor::CurrentSessionBookmarkIdx()
+int Editor::CurrentSessionBookmarkIdx() const
 {
-	int iIdx;
-	if (PointerToFirstSessionBookmark(&iIdx))
-		return iIdx;
+	int Idx;
+	if (PointerToFirstSessionBookmark(&Idx))
+		return Idx;
 	return -1;
 }
 
-int Editor::GetSessionBookmark(int iIdx, EditorBookmarks *Param)
+bool Editor::GetSessionBookmark(int Idx, EditorBookmarks *Param) const
 {
-	InternalEditorSessionBookmark *sb_temp = PointerToSessionBookmark(iIdx);
+	InternalEditorSessionBookmark *sb_temp = PointerToSessionBookmark(Idx);
 
 	if (sb_temp && Param) {
 		if (Param->Line)
@@ -6385,13 +6385,13 @@ int Editor::GetSessionBookmark(int iIdx, EditorBookmarks *Param)
 		if (Param->ScreenLine)
 			Param->ScreenLine[0] = sb_temp->ScreenLine;
 
-		return TRUE;
+		return true;
 	}
 
-	return FALSE;
+	return false;
 }
 
-int Editor::GetSessionBookmarks(EditorBookmarks *Param)
+int Editor::GetSessionBookmarks(EditorBookmarks *Param) const
 {
 	int iCount = 0;
 

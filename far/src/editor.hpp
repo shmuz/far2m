@@ -294,26 +294,26 @@ private:
 	Edit *GetStringByNumber(int DestLine);
 	static void EditorShowMsg(const wchar_t *Title, const wchar_t *Msg, const wchar_t *Name, int Percent);
 
-	int SetBookmark(DWORD Pos);
-	int GotoBookmark(DWORD Pos);
+	bool SetBookmark(DWORD Pos);
+	bool GotoBookmark(DWORD Pos);
 
-	int ClearSessionBookmarks();
-	int DeleteSessionBookmark(InternalEditorSessionBookmark *sb_delete);
-	int RestoreSessionBookmark();
-	int AddSessionBookmark(bool blNewPos);
-	InternalEditorSessionBookmark *PointerToFirstSessionBookmark(int *piCount = nullptr);
-	InternalEditorSessionBookmark *PointerToLastSessionBookmark(int *piCount = nullptr);
-	InternalEditorSessionBookmark *PointerToSessionBookmark(int iIdx);
-	int BackSessionBookmark();
-	int PrevSessionBookmark();
-	int NextSessionBookmark();
-	int LastSessionBookmark();
-	int GotoSessionBookmark(int iIdx);
-	int PushSessionBookmark();
-	int PopSessionBookmark();
-	int CurrentSessionBookmarkIdx();
-	int GetSessionBookmark(int iIdx, EditorBookmarks *Param);
-	int GetSessionBookmarks(EditorBookmarks *Param);
+	bool ClearSessionBookmarks();
+	bool DeleteSessionBookmark(InternalEditorSessionBookmark *sb_delete);
+	bool RestoreSessionBookmark();
+	bool AddSessionBookmark(bool blNewPos);
+	InternalEditorSessionBookmark *PointerToFirstSessionBookmark(int *piCount = nullptr) const;
+	InternalEditorSessionBookmark *PointerToLastSessionBookmark(int *piCount = nullptr) const;
+	InternalEditorSessionBookmark *PointerToSessionBookmark(int Idx) const;
+	bool BackSessionBookmark();
+	bool PrevSessionBookmark();
+	bool NextSessionBookmark();
+	bool LastSessionBookmark();
+	bool GotoSessionBookmark(int Idx);
+	bool PushSessionBookmark();
+	bool PopSessionBookmark();
+	int  CurrentSessionBookmarkIdx() const;
+	bool GetSessionBookmark(int Idx, EditorBookmarks *Param) const;
+	int  GetSessionBookmarks(EditorBookmarks *Param) const;
 
 	int BlockStart2NumLine(int *Pos);
 	int BlockEnd2NumLine(int *Pos);
