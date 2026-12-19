@@ -5820,26 +5820,27 @@ int Editor::EditorControl(int Command, void *Param)
 		case ECTL_ADDCOLOR: {
 			if (Param) {
 				const EditorColor *col = (EditorColor *)Param;
-				ColorItem newcol{0};
-
-				newcol.StartPos = col->StartPos;
-				newcol.EndPos = col->EndPos;
-				newcol.Color = col->Color & 0x0000FFFF;
-				newcol.Flags = col->Color & 0xFFFF0000;
 				Edit *CurPtr = GetStringByNumber(col->StringNumber);
 
 				if (!CurPtr)
 					return FALSE;
 
 				if (!col->Color)
-					return (CurPtr->DeleteColor(newcol.StartPos));
+					return CurPtr->DeleteColor(col->StartPos, 0);
+
+				ColorItem newcol{};
+				newcol.StartPos = col->StartPos;
+				newcol.EndPos = col->EndPos;
+				newcol.Color = col->Color & 0x0000FFFF;
+				newcol.Flags = col->Color & 0xFFFF0000;
+				newcol.Priority = 0; // match Far 3 Colorer (base syntax layer)
 
 				if (Command == ECTL_ADDTRUECOLOR) {
 					const EditorTrueColor *tcol = (EditorTrueColor *)Param;
 					FarTrueColorToAttributes(newcol.Color, tcol->TrueColor);
 				}
 				CurPtr->AddColor(&newcol);
-				if (col->Color & ECF_AUTODELETE)
+				if (newcol.Flags & ECF_AUTODELETE)
 					m_AutoDeletedColors.insert(CurPtr);
 				return TRUE;
 			}
@@ -5868,6 +5869,78 @@ int Editor::EditorControl(int Command, void *Param)
 					EditorTrueColor *tcol = (EditorTrueColor *)Param;
 					FarTrueColorFromAttributes(tcol->TrueColor, curcol.Color);
 				}
+				return TRUE;
+			}
+
+			break;
+		}
+
+		case ECTL_ADDCOLOR_V2: {
+			if (Param) {
+				const EditorColorV2 *col = (const EditorColorV2 *)Param;
+				if (col->StructSize < sizeof(*col))
+					return FALSE;
+
+				Edit *CurPtr = GetStringByNumber(col->StringNumber);
+				if (!CurPtr)
+					return FALSE;
+
+				ColorItem newcol{};
+				newcol.StartPos = col->StartPos;
+				newcol.EndPos   = col->EndPos;
+				newcol.Color    = col->Color & 0x0000FFFF;
+				newcol.Flags    = col->Flags;
+				newcol.Priority = col->Priority;
+				newcol.Owner    = col->Owner;
+
+				FarTrueColorToAttributes(newcol.Color, col->TrueColor);
+				CurPtr->AddColor(&newcol);
+				if (newcol.Flags & ECF_AUTODELETE)
+					m_AutoDeletedColors.insert(CurPtr);
+				return TRUE;
+			}
+
+			break;
+		}
+
+		case ECTL_DELCOLOR: {
+			if (Param) {
+				const EditorDeleteColor *edc = (const EditorDeleteColor *)Param;
+				if (edc->StructSize < sizeof(*edc))
+					return FALSE;
+
+				Edit *CurPtr = GetStringByNumber(edc->StringNumber);
+				if (!CurPtr)
+					return FALSE;
+
+				return CurPtr->DeleteColor(edc->StartPos, edc->Owner) ? TRUE : FALSE;
+			}
+
+			break;
+		}
+
+		case ECTL_GETCOLOR_V2: {
+			if (Param) {
+				EditorColorV2 *col = (EditorColorV2 *)Param;
+				if (col->StructSize < sizeof(*col))
+					return FALSE;
+
+				Edit *CurPtr = GetStringByNumber(col->StringNumber);
+				if (!CurPtr)
+					return FALSE;
+
+				ColorItem curcol;
+				if (!CurPtr->GetColor(curcol, col->ColorItem))
+					return FALSE;
+
+				col->StartPos = curcol.StartPos;
+				col->EndPos   = curcol.EndPos;
+				col->Flags    = curcol.Flags;
+				col->Priority = curcol.Priority;
+				col->Owner    = curcol.Owner;
+				col->Color    = curcol.Color & 0xFFFF;
+				col->TrueColor = {};
+				FarTrueColorFromAttributes(col->TrueColor, curcol.Color);
 				return TRUE;
 			}
 

@@ -2421,24 +2421,31 @@ void Edit::AddColor(const ColorItem *col)
 {
 	if (!m_ColorList)
 		m_ColorList.reset(new std::vector<ColorItem>);
-	m_ColorList->emplace_back(*col);
+
+	if (m_ColorList->empty() || m_ColorList->back().Priority <= col->Priority) {
+		m_ColorList->emplace_back(*col);
+		return;
+	}
+
+	auto it = std::upper_bound(m_ColorList->begin(), m_ColorList->end(), *col);
+	m_ColorList->insert(it, *col);
 }
 
-size_t Edit::DeleteColor(int ColorPos)
+size_t Edit::DeleteColor(int ColorPos, uint32_t Owner)
 {
 	if (!m_ColorList || m_ColorList->empty())
 		return 0;
 
-	size_t Dest, Src;
+	size_t Dest = 0;
 	auto &ColorList = *m_ColorList;
-
-	for (Src = Dest = 0; Src < ColorList.size(); ++Src)
-		if (ColorPos != -1 && ColorList[Src].StartPos != ColorPos) {
-			if (Dest != Src)
-				ColorList[Dest] = ColorList[Src];
-
+	for (const auto &Item : ColorList) {
+		const bool match = (Item.Owner == Owner) && (ColorPos == -1 || Item.StartPos == ColorPos);
+		if (!match) {
+			if (&ColorList[Dest] != &Item)
+				ColorList[Dest] = Item;
 			++Dest;
 		}
+	}
 
 	const size_t DelCount = ColorList.size() - Dest;
 	if (Dest == 0)

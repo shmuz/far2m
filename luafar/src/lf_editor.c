@@ -692,74 +692,71 @@ static int editor_TurnOffMarkingBlock(lua_State *L)
 
 static int editor_AddColor(lua_State *L)
 {
-	const uint32_t MASK_COLOR = 0x0000FFFF;
+	struct EditorColorV2 ec = { sizeof(ec) };
+	int Color = 0, isTrueColor = 0;
 
-	struct EditorTrueColor etc = {};
-	int isTrueColor = 0;
+	int EditorId    = luaL_optinteger(L, 1, CURRENT_EDITOR);
+	ec.StringNumber = luaL_optinteger(L, 2, 0) - 1;
+	ec.StartPos     = luaL_checkinteger(L, 3) - 1;
+	ec.EndPos       = luaL_checkinteger(L, 4) - 1;
+	ec.Flags        = (unsigned int)OptFlags(L, 5, 0);
 
-	int EditorId          = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	etc.Base.StringNumber = luaL_optinteger(L, 2, 0) - 1;
-	etc.Base.StartPos     = luaL_checkinteger(L, 3) - 1;
-	etc.Base.EndPos       = luaL_checkinteger(L, 4) - 1;
-	int Flags             = (int) OptFlags(L, 5, 0);
+	GetFarColor(L, 6, &ec.TrueColor, &Color, &isTrueColor);
+	ec.Color        = (uint32_t)Color;
+	ec.Priority     = (unsigned int)luaL_optnumber(L, 7, EDITOR_COLOR_NORMAL_PRIORITY);
+	ec.Owner        = (uint32_t)luaL_optnumber(L, 8, GetPluginData(L)->PluginId);
 
-	GetFarColor(L, 6, &etc.TrueColor, &etc.Base.Color, &isTrueColor);
-
-	etc.Base.Color |= (Flags & ~MASK_COLOR);
-
-	if (etc.Base.Color == 0) // prevent color deletion
-		etc.Base.Color = 0x0F;
-
-	if (isTrueColor)
-		lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_ADDTRUECOLOR, &etc));
-	else
-		lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_ADDCOLOR, &etc.Base));
-
+	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_ADDCOLOR_V2, &ec) != 0);
 	return 1;
 }
 
 static int editor_DelColor(lua_State *L)
 {
-	struct EditorColor ec = {};
-	int EditorId    = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	ec.StringNumber = luaL_optinteger(L, 2, 0) - 1;
-	ec.StartPos     = luaL_optinteger(L, 3, 0) - 1;
-	ec.Color = 0; // this causes color deletion according to far2 API
-	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_ADDCOLOR, &ec)); // ECTL_ADDCOLOR (sic)
+	struct EditorDeleteColor edc = { sizeof(edc) };
+	int EditorId     = luaL_optinteger(L, 1, CURRENT_EDITOR);
+	edc.StringNumber = luaL_optinteger(L, 2, 0) - 1;
+	edc.StartPos     = luaL_optinteger(L, 3, 0) - 1;
+	edc.Owner        = (uint32_t)luaL_optnumber(L, 4, GetPluginData(L)->PluginId);
+
+	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_DELCOLOR, &edc) != 0);
 	return 1;
 }
 
 static int editor_GetColor(lua_State *L)
 {
-	struct EditorTrueColor etc = {};
-	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	etc.Base.StringNumber = luaL_optinteger(L, 2, 0) - 1;
-	etc.Base.ColorItem    = luaL_checkinteger(L, 3);
-	if (PSInfo.EditorControlV2(EditorId, ECTL_GETTRUECOLOR, &etc))
+	struct EditorColorV2 ec = { sizeof(ec) };
+	int EditorId    = luaL_optinteger(L, 1, CURRENT_EDITOR);
+	ec.StringNumber = luaL_optinteger(L, 2, 0) - 1;
+	ec.ColorItem    = luaL_checkinteger(L, 3);
+
+	if (PSInfo.EditorControlV2(EditorId, ECTL_GETCOLOR_V2, &ec))
 	{
 		FAR3COLORFLAGS Flags = 0;
-		lua_createtable(L, 0, 3);
-		PutIntToTable(L, "StartPos", etc.Base.StartPos + 1);
-		PutIntToTable(L, "EndPos", etc.Base.EndPos + 1);
+		lua_createtable(L, 0, 6);
+		PutIntToTable(L, "StartPos", ec.StartPos + 1);
+		PutIntToTable(L, "EndPos",   ec.EndPos + 1);
+		PutNumToTable(L, "Priority", (double)ec.Priority);
+		PutNumToTable(L, "Flags",    (double)ec.Flags);
+		PutNumToTable(L, "Owner",    (double)ec.Owner);
 
 		lua_createtable(L, 0, 3); // Color
 
-		if (etc.TrueColor.Fore.Flags & 0x1)
-			PutFgToTable(L, RGBFromFarTrueColor(&etc.TrueColor.Fore));
+		if (ec.TrueColor.Fore.Flags & 0x1)
+			PutFgToTable(L, RGBFromFarTrueColor(&ec.TrueColor.Fore));
 		else {
-			PutFgToTable(L, etc.Base.Color & 0x0F);
+			PutFgToTable(L, ec.Color & 0x0F);
 			Flags |= FCF_FG_INDEX;
 		}
 
-		if (etc.TrueColor.Back.Flags & 0x1)
-			PutBgToTable(L, RGBFromFarTrueColor(&etc.TrueColor.Back));
+		if (ec.TrueColor.Back.Flags & 0x1)
+			PutBgToTable(L, RGBFromFarTrueColor(&ec.TrueColor.Back));
 		else {
-			PutBgToTable(L, (etc.Base.Color & 0xF0) >> 4);
+			PutBgToTable(L, (ec.Color & 0xF0) >> 4);
 			Flags |= FCF_BG_INDEX;
 		}
 
-		if (etc.Base.Color & COMMON_LVB_UNDERSCORE) Flags |= FCF_FG_U_DATA0;
-		if (etc.Base.Color & COMMON_LVB_STRIKEOUT)  Flags |= FCF_FG_STRIKEOUT;
+		if (ec.Color & COMMON_LVB_UNDERSCORE) Flags |= FCF_FG_U_DATA0;
+		if (ec.Color & COMMON_LVB_STRIKEOUT)  Flags |= FCF_FG_STRIKEOUT;
 
 		PutNumToTable(L, "Flags", Flags);
 		lua_setfield(L, -2, "Color");

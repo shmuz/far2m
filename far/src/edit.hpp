@@ -69,10 +69,14 @@ enum FLAGS_CLASS_EDITLINE
 
 struct ColorItem
 {
+	DWORD64 Color;
 	int StartPos;
 	int EndPos;
-	DWORD64 Color;
 	unsigned int Flags;
+	unsigned int Priority;
+	uint32_t Owner;
+
+	bool operator<(const ColorItem &rhs) const { return Priority < rhs.Priority; }
 };
 
 enum SetCPFlags
@@ -288,7 +292,7 @@ public:
 	void InsertTab();
 
 	void AddColor(const ColorItem *col);
-	size_t DeleteColor(int ColorPos);
+	size_t DeleteColor(int ColorPos, uint32_t Owner);
 	bool GetColor(ColorItem &col_item, int Index) const;
 	void AutoDeleteColors();
 

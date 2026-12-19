@@ -1638,6 +1638,9 @@ enum EDITOR_CONTROL_COMMANDS
 	ECTL_SETSAVEDSTATE,
 	ECTL_GETVIRTUALFILENAME,
 	ECTL_REPARSE,
+	ECTL_ADDCOLOR_V2,
+	ECTL_GETCOLOR_V2,
+	ECTL_DELCOLOR,
 };
 
 enum EDITOR_SETPARAMETER_TYPES
@@ -1833,6 +1836,28 @@ struct EditorTrueColor
 {
 	struct EditorColor Base;
 	struct FarTrueColorForeAndBack TrueColor;
+};
+
+struct EditorColorV2
+{
+	size_t StructSize;
+	int StringNumber;
+	int ColorItem;
+	int StartPos;
+	int EndPos;
+	unsigned int Flags;
+	unsigned int Priority;
+	uint32_t Owner;
+	uint32_t Color;
+	struct FarTrueColorForeAndBack TrueColor;
+};
+
+struct EditorDeleteColor
+{
+	size_t StructSize;
+	int StringNumber;
+	int StartPos;
+	uint32_t Owner;
 };
 
 struct EditorSaveFile
