@@ -33,12 +33,11 @@ void FillEditorSetPosition(lua_State *L, struct EditorSetPosition *esp)
 static int push_editor_filename(lua_State *L, int Id)
 {
 	int size = PSInfo.EditorControlV2(Id, ECTL_GETFILENAME, NULL);
-	if (!size) return 0;
+	if (size <= 0) return 0;
 
 	wchar_t* fname = (wchar_t*)lua_newuserdata(L, size * sizeof(wchar_t));
-	size = PSInfo.EditorControlV2(Id, ECTL_GETFILENAME, fname);
 
-	if (size)
+	if (size == PSInfo.EditorControlV2(Id, ECTL_GETFILENAME, fname))
 	{
 		push_utf8_string(L, fname, -1);
 		lua_remove(L, -2);
@@ -129,16 +128,17 @@ static BOOL FastGetString(int EditorId, int string_num, struct EditorGetString *
 //              1 = returns: table LineInfo;        changes current position: yes
 //              2 = returns: StringText,StringEOL;  changes current position: yes
 //              3 = returns: StringText,StringEOL;  changes current position: no
+//              4 = returns: SelStart,SelEnd,StringLength; changes cur. position: no
 //
 //   return:    either table LineInfo or StringText,StringEOL - depending on `mode` argument.
 //
 static int _EditorGetString(lua_State *L, int is_wide)
 {
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	intptr_t line_num = luaL_optinteger(L, 2, 0) - 1;
-	intptr_t mode = luaL_optinteger(L, 3, 0);
+	int line_num = luaL_optinteger(L, 2, 0) - 1;
+	int mode     = luaL_optinteger(L, 3, 0);
 	BOOL res = 0;
-	struct EditorGetString egs;
+	struct EditorGetString egs = {};
 
 	if (mode == 0 || mode == 3 || mode == 4)
 	{
@@ -415,7 +415,7 @@ static int editor_ExpandTabs(lua_State *L)
 static int PushBookmarks(lua_State *L, int command)
 {
 	struct EditorInfo ei = { sizeof(ei) };
-	struct EditorBookmarks ebm = { sizeof(ebm) };
+	struct EditorBookmarks ebm = {};
 
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
 
@@ -504,8 +504,8 @@ static int editor_SetTitle(lua_State *L)
 static int editor_GetTitle(lua_State *L)
 {
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	size_t size = PSInfo.EditorControlV2(EditorId, ECTL_GETTITLE, NULL);
-	if (size)
+	int size = PSInfo.EditorControlV2(EditorId, ECTL_GETTITLE, NULL);
+	if (size > 0)
 	{
 		wchar_t *buf = (wchar_t*) lua_newuserdata(L, size * sizeof(wchar_t));
 		if (size == PSInfo.EditorControlV2(EditorId, ECTL_GETTITLE, buf))
@@ -720,10 +720,11 @@ static int editor_AddColor(lua_State *L)
 
 static int editor_DelColor(lua_State *L)
 {
-	struct EditorColor ec = { 0 }; // set ec.Color = 0
-	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
+	struct EditorColor ec = {};
+	int EditorId    = luaL_optinteger(L, 1, CURRENT_EDITOR);
 	ec.StringNumber = luaL_optinteger(L, 2, 0) - 1;
 	ec.StartPos     = luaL_optinteger(L, 3, 0) - 1;
+	ec.Color = 0; // this causes color deletion according to far2 API
 	lua_pushboolean(L, PSInfo.EditorControlV2(EditorId, ECTL_ADDCOLOR, &ec)); // ECTL_ADDCOLOR (sic)
 	return 1;
 }
@@ -771,7 +772,7 @@ static int editor_GetColor(lua_State *L)
 
 static int editor_SaveFile(lua_State *L)
 {
-	struct EditorSaveFile esf;
+	struct EditorSaveFile esf = {};
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
 	esf.FileName = opt_utf8_string(L, 2, L"");
 	esf.FileEOL = opt_utf8_string(L, 3, NULL);
@@ -788,7 +789,7 @@ static int editor_SaveFile(lua_State *L)
 static int editor_ReadInput(lua_State *L)
 {
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
-	INPUT_RECORD ir;
+	INPUT_RECORD ir = {};
 
 	if (PSInfo.EditorControlV2(EditorId, ECTL_READINPUT, &ir))
 		PushInputRecord(L, &ir);
@@ -800,7 +801,7 @@ static int editor_ReadInput(lua_State *L)
 
 static int editor_ProcessInput(lua_State *L)
 {
-	INPUT_RECORD ir;
+	INPUT_RECORD ir = {};
 	int EditorId = luaL_optinteger(L, 1, CURRENT_EDITOR);
 	luaL_checktype(L, 2, LUA_TTABLE);
 	FillInputRecord(L, 2, &ir);
@@ -838,7 +839,7 @@ static int editor_GetVirtualFileName(lua_State *L)
 			return 1;
 		}
 	}
-	lua_pushstring(L, "");
+	lua_pushnil(L);
 	return 1;
 }
 
@@ -868,7 +869,7 @@ static int editor_Editor(lua_State *L)
 	int Y1 = luaL_optinteger(L, 4, 0);
 	int X2 = luaL_optinteger(L, 5, -1);
 	int Y2 = luaL_optinteger(L, 6, -1);
-	int Flags = OptFlags(L,7,0);
+	DWORD Flags = (DWORD)OptFlags(L,7,0);
 	int StartLine = luaL_optinteger(L, 8, -1);
 	int StartChar = luaL_optinteger(L, 9, -1);
 	int CodePage  = luaL_optinteger(L, 10, CP_AUTODETECT);

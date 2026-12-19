@@ -1776,8 +1776,6 @@ struct EditorInfo
 
 struct EditorBookmarks
 {
-	size_t StructSize;
-	size_t Size;
 	size_t Count;
 	long *Line;
 	long *Cursor;
