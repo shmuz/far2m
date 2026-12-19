@@ -1367,11 +1367,25 @@ bool FarEditor::backDefault(const color& col) const
 
 void FarEditor::addFARColor(int lno, int s, int e, const color& col, bool add_style) const
 {
+  static constexpr uint32_t COLORER_OWNER = 0xD2F36B62; // Colorer's SysID
+
+  if (s < 0) {
+    EditorDeleteColor edc { sizeof(edc) };
+    edc.StringNumber = lno;
+    edc.StartPos = -1;
+    edc.Owner = COLORER_OWNER;
+    info->EditorControl(ECTL_DELCOLOR, &edc);
+    return;
+  }
+
+  EditorColorV2 ec { sizeof(ec) };
+  ec.StringNumber = lno;
+  ec.StartPos = s;
+  ec.EndPos = e - 1;
+  ec.Priority = 0;
+  ec.Owner = COLORER_OWNER;
+
   if (TrueMod) {
-    EditorTrueColor ec {};
-    ec.Base.StringNumber = lno;
-    ec.Base.StartPos = s;
-    ec.Base.EndPos = e - 1;
     if (col.fg || col.bk) {
       ec.TrueColor.Fore.R = ((col.fg >> 16) & 0xFF);
       ec.TrueColor.Fore.G = ((col.fg >> 8) & 0xFF);
@@ -1383,47 +1397,43 @@ void FarEditor::addFARColor(int lno, int s, int e, const color& col, bool add_st
       ec.TrueColor.Back.Flags = 1;
 
       if (ec.TrueColor.Fore.R > 0x10)
-        ec.Base.Color |= FOREGROUND_RED;
+        ec.Color |= FOREGROUND_RED;
       if (ec.TrueColor.Fore.G > 0x10)
-        ec.Base.Color |= FOREGROUND_GREEN;
+        ec.Color |= FOREGROUND_GREEN;
       if (ec.TrueColor.Fore.B > 0x10)
-        ec.Base.Color |= FOREGROUND_BLUE;
+        ec.Color |= FOREGROUND_BLUE;
 
       if (ec.TrueColor.Back.R > 0x10)
-        ec.Base.Color |= BACKGROUND_RED;
+        ec.Color |= BACKGROUND_RED;
       if (ec.TrueColor.Back.G > 0x10)
-        ec.Base.Color |= BACKGROUND_GREEN;
+        ec.Color |= BACKGROUND_GREEN;
       if (ec.TrueColor.Back.B > 0x10)
-        ec.Base.Color |= BACKGROUND_BLUE;
+        ec.Color |= BACKGROUND_BLUE;
 
       if (ec.TrueColor.Fore.R > 0x80 || ec.TrueColor.Fore.G > 0x80 || ec.TrueColor.Fore.B > 0x80) {
-        ec.Base.Color = FOREGROUND_INTENSITY;
+        ec.Color = FOREGROUND_INTENSITY;
       }
-      if (ec.Base.Color == 0 || ec.TrueColor.Back.R > 0x80 || ec.TrueColor.Back.G > 0x80 ||
+      if (ec.Color == 0 || ec.TrueColor.Back.R > 0x80 || ec.TrueColor.Back.G > 0x80 ||
           ec.TrueColor.Back.B > 0x80)
       {
-        ec.Base.Color = BACKGROUND_INTENSITY;
+        ec.Color = BACKGROUND_INTENSITY;
       }
       if (add_style) {
         if (col.style & StyledRegion::RD_UNDERLINE) {
-          ec.Base.Color |= COMMON_LVB_UNDERSCORE;
+          ec.Color |= COMMON_LVB_UNDERSCORE;
         }
         if (col.style & StyledRegion::RD_STRIKEOUT) {
-          ec.Base.Color |= COMMON_LVB_STRIKEOUT;
+          ec.Color |= COMMON_LVB_STRIKEOUT;
         }
       }
     }
-
-    info->EditorControl(ECTL_ADDTRUECOLOR, &ec);
   }
   else {
-    EditorColor ec {};
-    ec.StringNumber = lno;
-    ec.StartPos = s;
-    ec.EndPos = e - 1;
-    ec.Color = col.concolor;
-    info->EditorControl(ECTL_ADDCOLOR, &ec);
+    ec.Color = col.concolor & 0x0000FFFF;
+    ec.Flags = col.concolor & 0xFFFF0000;
   }
+
+  info->EditorControl(ECTL_ADDCOLOR_V2, &ec);
 }
 
 const wchar_t* FarEditor::GetMsg(int msg) const

@@ -144,22 +144,25 @@ void Editor::updateWords() {
 #endif
 }
 
+static constexpr uint32_t EDITORCOMP_OWNER = 0x11ADD930;
+
 void Editor::doHighlight(int row, int col, int size) {
-    EditorColor ec = {0};
+    EditorColorV2 ec = {sizeof(ec)};
     ec.StringNumber = row;
     ec.StartPos = col;
     ec.EndPos = col + size - 1;
     ec.Color = 0x2F;
-    info.EditorControl(ECTL_ADDCOLOR, &ec);
+    ec.Priority = EDITOR_COLOR_NORMAL_PRIORITY;
+    ec.Owner = EDITORCOMP_OWNER;
+    info.EditorControl(ECTL_ADDCOLOR_V2, &ec);
 }
 
 void Editor::undoHighlight(int row, int col, int size) {
-    EditorColor ec = {0};
-    ec.StringNumber = row;
-    ec.StartPos = col;
-    ec.EndPos = col + size - 1;
-    ec.Color = 0;
-    info.EditorControl(ECTL_ADDCOLOR, &ec);
+    EditorDeleteColor edc = {sizeof(edc)};
+    edc.StringNumber = row;
+    edc.StartPos = col;
+    edc.Owner = EDITORCOMP_OWNER;
+    info.EditorControl(ECTL_DELCOLOR, &edc);
 }
 
 void Editor::putSuggestion() {
