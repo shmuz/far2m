@@ -2510,8 +2510,7 @@ void Edit::ApplyColor()
 
 		// Корректировка относительно табов (отключается, если присутствует флаг ECF_TAB1)
 		DWORD64 Attr = CurItem.Color;
-		int CorrectPos = (Attr & ECF_TAB1) ? 0 : 1;
-		Attr &= ~ECF_TAB1;
+		int CorrectPos = (CurItem.Flags & ECF_TAB1) ? 0 : 1;
 
 		// Получаем конечную позицию
 		int EndPos = CurItem.EndPos;
