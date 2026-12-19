@@ -228,7 +228,7 @@ DWORD Edit::SetCodePage(UINT codepage)
 	return Ret;
 }
 
-UINT Edit::GetCodePage()
+UINT Edit::GetCodePage() const
 {
 	return m_codepage;
 }
@@ -278,14 +278,14 @@ void Edit::SetCursorType(bool Visible, DWORD Size)
 	::SetCursorType(Visible, Size);
 }
 
-void Edit::GetCursorType(bool &Visible, DWORD &Size)
+void Edit::GetCursorType(bool &Visible, DWORD &Size) const
 {
 	Visible = soFlags.Check(FEDITLINE_CURSORVISIBLE);
 	Size = static_cast<DWORD>(GetCursorSizeVal());
 }
 
 //   Вычисление нового положения курсора в строке с учётом m_Mask.
-int Edit::GetNextCursorPos(int Position, int Where)
+int Edit::GetNextCursorPos(int Position, int Where) const
 {
 	int Result = Position;
 
@@ -1741,7 +1741,7 @@ void Edit::SetEOL(const wchar_t *EOL)
 	}
 }
 
-const wchar_t *Edit::GetEOL()
+const wchar_t *Edit::GetEOL() const
 {
 	return EOL_TYPE_CHARS[m_EndType];
 }
@@ -1861,7 +1861,7 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 	Changed();
 }
 
-void Edit::GetBinaryString(const wchar_t **Str, const wchar_t **EOL, int &Length)
+void Edit::GetBinaryString(const wchar_t **Str, const wchar_t **EOL, int &Length) const
 {
 	*Str = m_Str;
 
@@ -1871,7 +1871,7 @@ void Edit::GetBinaryString(const wchar_t **Str, const wchar_t **EOL, int &Length
 	Length = StrSize();    //???
 }
 
-bool Edit::GetSelString(wchar_t *Str, int MaxSize)
+bool Edit::GetSelString(wchar_t *Str, int MaxSize) const
 {
 	if (!Str || MaxSize <= 0)
 		return false;
@@ -1895,7 +1895,7 @@ bool Edit::GetSelString(wchar_t *Str, int MaxSize)
 	return true;
 }
 
-bool Edit::GetSelString(FARString &Str)
+bool Edit::GetSelString(FARString &Str) const
 {
 	if (m_SelStart == -1 || (m_SelEnd != -1 && m_SelEnd <= m_SelStart) || m_SelStart >= StrSize()) {
 		Str.Clear();
@@ -2002,7 +2002,7 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 	}
 }
 
-int Edit::GetLength()
+int Edit::GetLength() const
 {
 	return StrSize();
 }
@@ -2160,7 +2160,7 @@ void Edit::ExpandTabs()
 		Changed();
 }
 
-int Edit::GetCellCurPos()
+int Edit::GetCellCurPos() const
 {
 	return RealPosToCell(m_CurPos);
 }
@@ -2175,12 +2175,12 @@ void Edit::SetCellCurPos(int NewPos)
 	m_CurPos = CellPosToReal(NewPos);
 }
 
-int Edit::RealPosToCell(int Pos)
+int Edit::RealPosToCell(int Pos) const
 {
 	return RealPosToCell(0, 0, Pos, nullptr);
 }
 
-int Edit::RealPosToCell(int PrevLength, int PrevPos, int Pos, int *CorrectPos)
+int Edit::RealPosToCell(int PrevLength, int PrevPos, int Pos, int *CorrectPos) const
 {
 	// Корректировка табов
 	if (CorrectPos)
@@ -2240,7 +2240,7 @@ int Edit::RealPosToCell(int PrevLength, int PrevPos, int Pos, int *CorrectPos)
 	return TabPos;
 }
 
-int Edit::CellPosToReal(int Pos)
+int Edit::CellPosToReal(int Pos) const
 {
 	if (Pos < 0)
 		return 0;
@@ -2354,7 +2354,7 @@ void Edit::AddSelect(int Start, int End)
 	SanitizeSelectionRange();
 }
 
-void Edit::GetSelection(int &Start, int &End)
+void Edit::GetSelection(int &Start, int &End) const
 {
 	Start = m_SelStart;
 	End = m_SelEnd;
@@ -2365,7 +2365,7 @@ void Edit::GetSelection(int &Start, int &End)
 	Start = Min(Start, StrSize());
 }
 
-void Edit::GetRealSelection(int &Start, int &End)
+void Edit::GetRealSelection(int &Start, int &End) const
 {
 	Start = m_SelStart;
 	End = m_SelEnd;
@@ -2449,13 +2449,13 @@ size_t Edit::DeleteColor(int ColorPos)
 	return DelCount;
 }
 
-bool Edit::GetColor(ColorItem *col, int Item)
+bool Edit::GetColor(ColorItem &col_item, int Index) const
 {
-	if (!col || !m_ColorList || Item < 0 || Item >= (int)m_ColorList->size())
-		return false;
-
-	*col = (*m_ColorList)[Item];
-	return true;
+	if (m_ColorList && Index >= 0 && Index < (int)m_ColorList->size()) {
+		col_item = (*m_ColorList)[Index];
+		return true;
+	}
+	return false;
 }
 
 void Edit::ApplyColor()
@@ -2791,11 +2791,11 @@ void EditControl::PopulateCompletionMenu(VMenu &ComplMenu, const FARString &strF
 
 void EditControl::RemoveSelectedCompletionMenuItem(VMenu &ComplMenu)
 {
-	int m_CurPos = ComplMenu.GetSelectPos();
-	if (m_CurPos >= 0 && !pCustomCompletionList && pHistory) {
-		FARString strName = ComplMenu.GetItemPtr(m_CurPos)->strName;
+	int CurPos = ComplMenu.GetSelectPos();
+	if (CurPos >= 0 && !pCustomCompletionList && pHistory) {
+		FARString strName = ComplMenu.GetItemPtr(CurPos)->strName;
 		if (pHistory->DeleteMatching(strName)) {
-			ComplMenu.DeleteItem(m_CurPos, 1);
+			ComplMenu.DeleteItem(CurPos, 1);
 			ComplMenu.FastShow();
 		}
 	}
@@ -2816,15 +2816,15 @@ void EditControl::AutoCompleteProcMenu(int &Result, bool Manual, bool DelBlock, 
 
 		if (!DelBlock && Opt.AutoComplete.AppendCompletion
 				&& (!soFlags.Check(FEDITLINE_PERSISTENTBLOCKS) || Opt.AutoComplete.ShowList)) {
-			int m_SelStart = GetLength();
+			int SelStart = GetLength();
 
 			// magic
-			if (m_SelStart >= 2 && IsSlash(m_Str[m_SelStart - 1]) && m_Str[m_SelStart - 2] == L'"'
-					&& ComplMenu.GetItemPtr(0)->strName.GetLength() > static_cast<size_t>(m_SelStart - 2)
-					&& IsSlash(ComplMenu.GetItemPtr(0)->strName.At(m_SelStart - 2))) {
-				m_Str.ReplaceChar(m_SelStart - 2, m_Str[m_SelStart - 1]);
+			if (SelStart >= 2 && IsSlash(m_Str[SelStart - 1]) && m_Str[SelStart - 2] == L'"'
+					&& ComplMenu.GetItemPtr(0)->strName.GetLength() > static_cast<size_t>(SelStart - 2)
+					&& IsSlash(ComplMenu.GetItemPtr(0)->strName.At(SelStart - 2))) {
+				m_Str.ReplaceChar(SelStart - 2, m_Str[SelStart - 1]);
 				m_Str.Truncate(StrSize() - 1);
-				m_SelStart--;
+				SelStart--;
 				if (m_CurPos > 0)
 					m_CurPos--;
 			}
@@ -2852,11 +2852,11 @@ void EditControl::AutoCompleteProcMenu(int &Result, bool Manual, bool DelBlock, 
 				INPUT_RECORD ir;
 				ComplMenu.ReadInput(&ir);
 				if (!Opt.AutoComplete.ModalList) {
-					int m_CurPos = ComplMenu.GetSelectPos();
-					if (m_CurPos >= 0 && PrevPos != m_CurPos) {
-						PrevPos = m_CurPos;
-						if (m_CurPos)
-							SetString(ComplMenu.GetItemPtr(m_CurPos)->strName);
+					int CurPos = ComplMenu.GetSelectPos();
+					if (CurPos >= 0 && PrevPos != CurPos) {
+						PrevPos = CurPos;
+						if (CurPos)
+							SetString(ComplMenu.GetItemPtr(CurPos)->strName);
 						else
 							SetString(strTemp.CPtr(), strTemp.GetLength());
 						Show();
@@ -2886,24 +2886,24 @@ void EditControl::AutoCompleteProcMenu(int &Result, bool Manual, bool DelBlock, 
 											&& StrCmpI(strTemp, ComplMenu.GetItemPtr(0)->strName))) {
 								if (MenuKey != KEY_BS && MenuKey != KEY_DEL && MenuKey != KEY_NUMDEL
 										&& Opt.AutoComplete.AppendCompletion) {
-									int m_SelStart = GetLength();
+									int SelStart = GetLength();
 
 									// magic
-									if (m_SelStart >= 2 && IsSlash(m_Str[m_SelStart - 1]) && m_Str[m_SelStart - 2] == L'"'
-											&& ComplMenu.GetItemPtr(0)->strName.GetLength() > static_cast<size_t>(m_SelStart - 2)
-											&& IsSlash(ComplMenu.GetItemPtr(0)->strName.At(m_SelStart - 2))) {
-										m_Str.ReplaceChar(m_SelStart - 2, m_Str[m_SelStart - 1]);
+									if (SelStart >= 2 && IsSlash(m_Str[SelStart - 1]) && m_Str[SelStart - 2] == L'"'
+											&& ComplMenu.GetItemPtr(0)->strName.GetLength() > static_cast<size_t>(SelStart - 2)
+											&& IsSlash(ComplMenu.GetItemPtr(0)->strName.At(SelStart - 2))) {
+										m_Str.ReplaceChar(SelStart - 2, m_Str[SelStart - 1]);
 										m_Str.Truncate(StrSize() - 1);
-										m_SelStart--;
+										SelStart--;
 										if (m_CurPos > 0)
 											m_CurPos--;
 									}
 
 									DisableCallback DC(soFlags);
-									InsertString(ComplMenu.GetItemPtr(0)->strName.SubStr(m_SelStart));
+									InsertString(ComplMenu.GetItemPtr(0)->strName.SubStr(SelStart));
 									if (X2 - X1 > GetLength())
 										SetLeftPos(0);
-									Select(m_SelStart, GetLength());
+									Select(SelStart, GetLength());
 								}
 								ComplMenu.AddItem(&EmptyItem, 0);
 								SetMenuPos(ComplMenu);

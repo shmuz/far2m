@@ -158,7 +158,7 @@ private:
 	int RecurseProcessKey(FarKey Key);
 	void DeleteBlock();
 	void ApplyColor();
-	int GetNextCursorPos(int Position, int Where);
+	int GetNextCursorPos(int Position, int Where) const;
 	void RefreshStrByMask(bool InitMode = false);
 	bool KeyMatchedMask(int Key) const;
 	static bool CharInMask(wchar_t Char, wchar_t Mask);
@@ -170,7 +170,7 @@ private:
 	static bool CheckCharMask(wchar_t Chr);
 	bool ProcessInsPath(FarKey Key, int PrevSelStart = -1, int PrevSelEnd = 0);
 
-	int RealPosToCell(int PrevLength, int PrevPos, int Pos, int *CorrectPos);
+	int RealPosToCell(int PrevLength, int PrevPos, int Pos, int *CorrectPos) const;
 	void SanitizeSelectionRange();
 	const wchar_t *GetWordDiv() const;
 	bool IsWordDivX(int Pos) const;
@@ -193,7 +193,7 @@ public:
 
 public:
 	DWORD SetCodePage(UINT codepage);	// BUGBUG
-	UINT GetCodePage();					// BUGBUG
+	UINT GetCodePage() const;					// BUGBUG
 	int StrSize() const { return m_Str.GetLength(); }
 
 	virtual void FastShow();
@@ -205,17 +205,17 @@ public:
 	void SetObjectColor(uint64_t Color, uint64_t SelColor = 0xf,
 			uint64_t ColorUnChanged = FarColorToReal(COL_DIALOGEDITUNCHANGED));
 	// + Функция получения текущих Color,SelColor
-	long GetObjectColor() { return MAKELONG(GetTextColor(), GetSelColor()); }
+	long GetObjectColor() const { return MAKELONG(GetTextColor(), GetSelColor()); }
 	uint64_t GetObjectColorUnChanged() const;
 
 	void SetTabSize(int NewSize) { m_TabSize = static_cast<int16_t>(NewSize); }
-	int GetTabSize() { return m_TabSize; }
+	int GetTabSize() const { return m_TabSize; }
 
 	void SetDelRemovesBlocks(int Mode) { soFlags.Change(FEDITLINE_DELREMOVESBLOCKS, Mode); }
-	int GetDelRemovesBlocks() { return soFlags.Check(FEDITLINE_DELREMOVESBLOCKS); }
+	int GetDelRemovesBlocks() const { return soFlags.Check(FEDITLINE_DELREMOVESBLOCKS); }
 
 	void SetPersistentBlocks(int Mode) { soFlags.Change(FEDITLINE_PERSISTENTBLOCKS, Mode); }
-	int GetPersistentBlocks() { return soFlags.Check(FEDITLINE_PERSISTENTBLOCKS); }
+	int GetPersistentBlocks() const { return soFlags.Check(FEDITLINE_PERSISTENTBLOCKS); }
 
 	void SetShowWhiteSpace(int Mode) { soFlags.Change(FEDITLINE_SHOWWHITESPACE, Mode); }
 
@@ -227,15 +227,15 @@ public:
 
 	void SetBinaryString(const wchar_t *Str, int Length);
 
-	void GetBinaryString(const wchar_t **Str, const wchar_t **EOL, int &Length);
+	void GetBinaryString(const wchar_t **Str, const wchar_t **EOL, int &Length) const;
 
 	void SetEOL(const wchar_t *EOL);
-	const wchar_t *GetEOL();
+	const wchar_t *GetEOL() const;
 
-	bool GetSelString(wchar_t *Str, int MaxSize);
-	bool GetSelString(FARString &strStr);
+	bool GetSelString(wchar_t *Str, int MaxSize) const;
+	bool GetSelString(FARString &strStr) const;
 
-	int GetLength();
+	int GetLength() const;
 
 	void InsertString(const wchar_t *Str);
 	void InsertBinaryString(const wchar_t *Str, int Length);
@@ -244,16 +244,16 @@ public:
 			int Reverse, RegExp *RE, int& SearchLength);
 
 	void SetClearFlag(bool Add) { soFlags.Change(FEDITLINE_CLEARFLAG, Add); }
-	bool GetClearFlag() { return soFlags.Check(FEDITLINE_CLEARFLAG); }
+	bool GetClearFlag() const { return soFlags.Check(FEDITLINE_CLEARFLAG); }
 	void SetCurPos(int NewPos)
 	{
 		m_CurPos = NewPos;
 		SetPrevCurPos(NewPos);
 	}
-	int GetCurPos() { return m_CurPos; }
-	int GetCellCurPos();
+	int GetCurPos() const { return m_CurPos; }
+	int GetCellCurPos() const;
 	void SetCellCurPos(int NewPos);
-	int GetLeftPos() { return (m_LeftPos); }
+	int GetLeftPos() const { return (m_LeftPos); }
 	void SetLeftPos(int NewPos) { m_LeftPos = NewPos; }
 	void SetPasswordMode(bool Mode) { soFlags.Change(FEDITLINE_PASSWORDMODE, Mode); }
 	void SetMaxLength(int Length)
@@ -269,18 +269,18 @@ public:
 	const wchar_t *GetInputMask() const { return m_Extra ? m_Extra->Mask.CPtr() : L""; }
 
 	void SetOvertypeMode(bool Mode) { soFlags.Change(FEDITLINE_OVERTYPE, Mode); }
-	bool GetOvertypeMode() { return soFlags.Check(FEDITLINE_OVERTYPE); }
+	bool GetOvertypeMode() const { return soFlags.Check(FEDITLINE_OVERTYPE); }
 
 	void SetConvertTabs(int Mode) { m_TabExpandMode = static_cast<uint8_t>(Mode); }
 	int GetConvertTabs() const { return m_TabExpandMode; }
 
-	int RealPosToCell(int Pos);
-	int CellPosToReal(int Pos);
+	int RealPosToCell(int Pos) const;
+	int CellPosToReal(int Pos) const;
 	void Select(int Start, int End);
 	void AddSelect(int Start, int End);
-	void GetSelection(int &Start, int &End);
-	bool IsSelection() { return m_SelStart != -1 || m_SelEnd != 0; }
-	void GetRealSelection(int &Start, int &End);
+	void GetSelection(int &Start, int &End) const;
+	bool IsSelection() const { return m_SelStart != -1 || m_SelEnd != 0; }
+	void GetRealSelection(int &Start, int &End) const;
 	void SetEditBeyondEnd(bool Mode) { soFlags.Change(FEDITLINE_EDITBEYONDEND, Mode); }
 	void SetEditorMode(bool Mode) { soFlags.Change(FEDITLINE_EDITORMODE, Mode); }
 	void ExpandTabs();
@@ -289,18 +289,18 @@ public:
 
 	void AddColor(const ColorItem *col);
 	size_t DeleteColor(int ColorPos);
-	bool GetColor(ColorItem *col, int Item);
+	bool GetColor(ColorItem &col_item, int Index) const;
 	void AutoDeleteColors();
 
 	void Xlat(bool All = false);
 
 	void SetDialogParent(DWORD Sets);
 	void SetCursorType(bool Visible, DWORD Size);
-	void GetCursorType(bool &Visible, DWORD &Size);
+	void GetCursorType(bool &Visible, DWORD &Size) const;
 	void SetCursorVisibleFlag(bool Visible) { soFlags.Change(FEDITLINE_CURSORVISIBLE, Visible); }
-	bool GetReadOnly() { return soFlags.Check(FEDITLINE_READONLY); }
+	bool GetReadOnly() const { return soFlags.Check(FEDITLINE_READONLY); }
 	void SetReadOnly(bool NewReadOnly) { soFlags.Change(FEDITLINE_READONLY, NewReadOnly); }
-	int GetDropDownBox() { return soFlags.Check(FEDITLINE_DROPDOWNBOX); }
+	int GetDropDownBox() const { return soFlags.Check(FEDITLINE_DROPDOWNBOX); }
 	void SetDropDownBox(int NewDropDownBox) { soFlags.Change(FEDITLINE_DROPDOWNBOX, NewDropDownBox); }
 	void SetWordDiv(const FARString &WordDiv) { m_strWordDiv = &WordDiv; }
 	virtual void Changed(bool DelBlock = false);

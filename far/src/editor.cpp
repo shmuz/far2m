@@ -5858,7 +5858,7 @@ int Editor::EditorControl(int Command, void *Param)
 
 				ColorItem curcol;
 
-				if (!CurPtr->GetColor(&curcol, col->ColorItem))
+				if (!CurPtr->GetColor(curcol, col->ColorItem))
 					return FALSE;
 
 				col->StartPos = curcol.StartPos;
