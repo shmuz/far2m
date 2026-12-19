@@ -531,34 +531,44 @@ uint64_t GetFarColor(lua_State *L, int pos, struct FarTrueColorForeAndBack *full
 		lua_pop(L, 1);
 
 		FAR3COLORFLAGS Flags = CheckFlagsFromTable(L, pos, "Flags");
-		if (Flags & FCF_INDEXMASK)
+		uint64_t ret = 0;
+
+		if (Flags & FCF_FG_INDEX)
 		{
-			*basecolor = (FgColor & 0x0F) | ((BgColor & 0x0F) << 4);
+			*basecolor |= (int)(FgColor & 0x0F);
 		}
-		else if (FgColor || BgColor)
+		else
 		{
 			*isTrueColor = 1;
 			struct FarTrueColor *Fore = &fullcolor->Fore;
-			struct FarTrueColor *Back = &fullcolor->Back;
-
 			FarTrueColorFromRGB(Fore, FgColor, 1);
-			FarTrueColorFromRGB(Back, BgColor, 1);
-
-			*basecolor |= (FOREGROUND_TRUECOLOR | BACKGROUND_TRUECOLOR);
-
-			if (Fore->R > 0x10)  *basecolor |= FOREGROUND_RED;
-			if (Fore->G > 0x10)  *basecolor |= FOREGROUND_GREEN;
-			if (Fore->B > 0x10)  *basecolor |= FOREGROUND_BLUE;
-
-			if (Back->R > 0x10)  *basecolor |= BACKGROUND_RED;
-			if (Back->G > 0x10)  *basecolor |= BACKGROUND_GREEN;
-			if (Back->B > 0x10)  *basecolor |= BACKGROUND_BLUE;
-
-			if (Flags & FCF_FG_UNDERLINE_MASK)  *basecolor |= COMMON_LVB_UNDERSCORE;
-			if (Flags & FCF_FG_STRIKEOUT)       *basecolor |= COMMON_LVB_STRIKEOUT;
-
-			return (BgColor << 40) | (FgColor << 16) | (*basecolor & 0xFFFF);
+			*basecolor |= FOREGROUND_TRUECOLOR;
+			if (Fore->R > 0x10) *basecolor |= FOREGROUND_RED;
+			if (Fore->G > 0x10) *basecolor |= FOREGROUND_GREEN;
+			if (Fore->B > 0x10) *basecolor |= FOREGROUND_BLUE;
+			ret |= (FgColor & 0xFFFFFF) << 16;
 		}
+
+		if (Flags & FCF_BG_INDEX)
+		{
+			*basecolor |= (int)((BgColor & 0x0F) << 4);
+		}
+		else
+		{
+			*isTrueColor = 1;
+			struct FarTrueColor *Back = &fullcolor->Back;
+			FarTrueColorFromRGB(Back, BgColor, 1);
+			*basecolor |= BACKGROUND_TRUECOLOR;
+			if (Back->R > 0x10) *basecolor |= BACKGROUND_RED;
+			if (Back->G > 0x10) *basecolor |= BACKGROUND_GREEN;
+			if (Back->B > 0x10) *basecolor |= BACKGROUND_BLUE;
+			ret |= (BgColor & 0xFFFFFF) << 40;
+		}
+
+		if (Flags & FCF_FG_UNDERLINE_MASK) *basecolor |= COMMON_LVB_UNDERSCORE;
+		if (Flags & FCF_FG_STRIKEOUT)      *basecolor |= COMMON_LVB_STRIKEOUT;
+
+		return ret | (*basecolor & 0xFFFF);
 	}
 	else if (lua_isnumber(L, pos))
 	{

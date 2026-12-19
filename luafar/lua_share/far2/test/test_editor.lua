@@ -364,6 +364,34 @@ local function test_multiple_instances()
       asrt.isnil(editor.GetColor(ID, 1, 0))    -- coloritem 0 was deleted
     end
 
+    -- AddColor / GetColor round-trip (truecolor, mixed, style flags)
+    local color_cases = {
+      -- truecolor + underline + strikeout
+      { ForegroundColor = 0x112233, BackgroundColor = 0x445566,
+        Flags = F.FCF_FG_U_DATA0 + F.FCF_FG_STRIKEOUT },
+      -- truecolor black-on-black
+      { ForegroundColor = 0x000000, BackgroundColor = 0x000000, Flags = 0 },
+      -- mixed: indexed FG + truecolor BG
+      { ForegroundColor = 0x0E, BackgroundColor = 0x102030, Flags = F.FCF_FG_INDEX },
+      -- mixed: truecolor FG + indexed BG
+      { ForegroundColor = 0x102030, BackgroundColor = 0x04, Flags = F.FCF_BG_INDEX },
+      -- indexed + style flags
+      { ForegroundColor = 0x0A, BackgroundColor = 0x01,
+        Flags = F.FCF_FG_INDEX + F.FCF_BG_INDEX + F.FCF_FG_U_DATA0 },
+    }
+    for _, want in ipairs(color_cases) do
+      asrt.istrue(editor.AddColor(ids[1], 1, 2, 5, F.ECF_TAB1, want))
+      local clr = asrt.table(editor.GetColor(ids[1], 1, 0))
+      asrt.eq(clr.StartPos, 2)
+      asrt.eq(clr.EndPos, 5)
+      local got = asrt.table(clr.Color)
+      asrt.eq(got.ForegroundColor, want.ForegroundColor)
+      asrt.eq(got.BackgroundColor, want.BackgroundColor)
+      asrt.eq(got.Flags, want.Flags)
+      asrt.istrue(editor.DelColor(ids[1], 1))
+      asrt.isnil(editor.GetColor(ids[1], 1, 0))
+    end
+
     -- editor.Select
     local selstart, selwidth = 2, 3
     for k=1,N do asrt.istrue(editor.Select(ids[k], "BTYPE_STREAM", 1, selstart + k, selwidth, 1)) end

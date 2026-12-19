@@ -736,12 +736,12 @@ static int editor_GetColor(lua_State *L)
 	etc.Base.ColorItem    = luaL_checkinteger(L, 3);
 	if (PSInfo.EditorControlV2(EditorId, ECTL_GETTRUECOLOR, &etc))
 	{
-		DWORD Flags = 0;
+		FAR3COLORFLAGS Flags = 0;
 		lua_createtable(L, 0, 3);
-		PutNumToTable(L, "StartPos", etc.Base.StartPos+1);
-		PutNumToTable(L, "EndPos", etc.Base.EndPos+1);
+		PutIntToTable(L, "StartPos", etc.Base.StartPos + 1);
+		PutIntToTable(L, "EndPos", etc.Base.EndPos + 1);
 
-		lua_newtable(L); // Color
+		lua_createtable(L, 0, 3); // Color
 
 		if (etc.TrueColor.Fore.Flags & 0x1)
 			PutFgToTable(L, RGBFromFarTrueColor(&etc.TrueColor.Fore));
@@ -757,11 +757,10 @@ static int editor_GetColor(lua_State *L)
 			Flags |= FCF_BG_INDEX;
 		}
 
-		if (etc.Base.Color & COMMON_LVB_UNDERSCORE) Flags |= FCF_FG_UNDERLINE_MASK;
+		if (etc.Base.Color & COMMON_LVB_UNDERSCORE) Flags |= FCF_FG_U_DATA0;
 		if (etc.Base.Color & COMMON_LVB_STRIKEOUT)  Flags |= FCF_FG_STRIKEOUT;
 
 		PutNumToTable(L, "Flags", Flags);
-
 		lua_setfield(L, -2, "Color");
 	}
 	else
