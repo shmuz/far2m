@@ -5824,7 +5824,7 @@ int Editor::EditorControl(int Command, void *Param)
 
 				newcol.StartPos = col->StartPos;
 				newcol.EndPos = col->EndPos;
-				newcol.Color = col->Color;
+				newcol.Color = col->Color & 0x0000FFFF;
 				newcol.Flags = col->Color & 0xFFFF0000;
 				Edit *CurPtr = GetStringByNumber(col->StringNumber);
 
