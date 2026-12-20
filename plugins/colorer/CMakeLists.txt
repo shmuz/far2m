@@ -9,7 +9,7 @@ colorer_extract_version()
 message(STATUS "Build Colorer: ${COLORER_VERSION}")
 
 set(SOURCES
-    src/pcolorer2/GlobalInfo.cpp
+    ../_common/GlobalInfo.c
     src/pcolorer2/ChooseTypeMenu.h
     src/pcolorer2/FarEditor.h
     src/pcolorer2/FarEditorSet.h

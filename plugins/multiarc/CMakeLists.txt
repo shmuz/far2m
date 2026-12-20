@@ -2,7 +2,7 @@
 project(multiarc)
 
 set(SOURCES
-    src/GlobalInfo.cpp
+    ../_common/GlobalInfo.c
     src/MultiArc.cpp
     src/ArcPlg.cpp
     src/arccfg.cpp

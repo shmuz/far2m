@@ -2,7 +2,7 @@
 project(incsrch)
 
 set(SOURCES
-GlobalInfo.cpp
+../_common/GlobalInfo.c
 clip.c
 control.c
 incsrch.c

@@ -2,7 +2,7 @@
 project(filecase)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/FileCase.cpp
 )
 
@@ -12,7 +12,7 @@ target_link_libraries(filecase utils far2m)
 
 target_compile_definitions(filecase PRIVATE -DWINPORT_DIRECT -DUNICODE -DFAR_DONT_USE_INTERNALS)
 
-target_include_directories(filecase PRIVATE .)
+target_include_directories(filecase PRIVATE src)
 target_include_directories(filecase PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 target_include_directories(filecase PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 

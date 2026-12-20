@@ -2,7 +2,7 @@
 project(editcase)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/EditCase.cpp
 )
 
@@ -12,7 +12,7 @@ target_link_libraries(editcase utils far2m)
 
 target_compile_definitions(editcase PRIVATE -DWINPORT_DIRECT -DUNICODE -DFAR_DONT_USE_INTERNALS)
 
-target_include_directories(editcase PRIVATE .)
+target_include_directories(editcase PRIVATE src)
 target_include_directories(editcase PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 target_include_directories(editcase PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 

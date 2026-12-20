@@ -2,7 +2,7 @@
 project(python)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/python.cpp
 "${INSTALL_DIR}/Plugins/python/plug/far2l/far2lcffi.h"
 )
@@ -30,7 +30,7 @@ target_compile_definitions(python PRIVATE
     -DPYTHON_LIBRARY="${Python3_LIBRARIES}"
 )
 
-target_include_directories(python PRIVATE .)
+target_include_directories(python PRIVATE src)
 target_include_directories(python PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 target_include_directories(python PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 target_include_directories(python PRIVATE ${Python3_INCLUDE_DIRS} )

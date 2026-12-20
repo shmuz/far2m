@@ -2,7 +2,7 @@
 project(editorcomp)
 
 set(SOURCES
-    src/GlobalInfo.cpp
+    ../_common/GlobalInfo.c
     src/editorcomp.cpp src/editorcomp.h
     src/Editor.cpp src/Editor.h
     src/Editors.cpp src/Editors.h
@@ -15,7 +15,7 @@ target_link_libraries(editorcomp utils far2m)
 
 target_compile_definitions(editorcomp PRIVATE -D_UNICODE -DUNICODE -D__unix__)
 
-target_include_directories(editorcomp PRIVATE .)
+target_include_directories(editorcomp PRIVATE src)
 target_include_directories(editorcomp PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 target_include_directories(editorcomp PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 

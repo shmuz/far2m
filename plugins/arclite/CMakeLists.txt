@@ -2,7 +2,7 @@
 project(arclite)
 
 set(SOURCES
-    src/GlobalInfo.cpp
+    ../_common/GlobalInfo.cpp
     src/archive.cpp
 	src/attr.cpp
 	src/cmdline.cpp
@@ -42,6 +42,7 @@ target_include_directories(arclite PRIVATE
     ${CMAKE_SOURCE_DIR}/utils/include
     ${CMAKE_SOURCE_DIR}/far/far2sdk
     ${CMAKE_SOURCE_DIR}/far/src/base
+    src
 )
 
 target_precompile_headers(arclite PRIVATE src/headers.hpp)

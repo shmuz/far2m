@@ -6,7 +6,7 @@ get_directory_property(INSTALL_DIR DIRECTORY ${PROJECT_SOURCE_DIR} DEFINITION IN
 message(STATUS "${PROJECT_NAME} PROJECT_SOURCE_DIR ${PROJECT_SOURCE_DIR} ${CMAKE_SYSTEM_NAME}")
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/netcfgplugin.cpp
 src/netif/netif.cpp
 src/netif/netifs.cpp

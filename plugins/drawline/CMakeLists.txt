@@ -2,7 +2,7 @@
 project(drawline)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/DrawLine.cpp
 )
 
@@ -12,7 +12,7 @@ target_link_libraries(drawline utils far2m)
 
 target_compile_definitions(drawline PRIVATE -DWINPORT_DIRECT -DUNICODE -DFAR_DONT_USE_INTERNALS)
 
-target_include_directories(drawline PRIVATE .)
+target_include_directories(drawline PRIVATE src)
 target_include_directories(drawline PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 target_include_directories(drawline PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 

@@ -1,7 +1,7 @@
 project(inside)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/inside.cpp
 src/Globals.cpp
 src/Commands.cpp

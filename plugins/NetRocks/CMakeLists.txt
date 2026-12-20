@@ -1,7 +1,7 @@
 project(NetRocks)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/Erroring.cpp
 src/Globals.cpp
 src/SitesConfig.cpp

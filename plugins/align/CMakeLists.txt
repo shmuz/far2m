@@ -2,7 +2,7 @@
 project(align)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/Align.cpp
 )
 
@@ -12,7 +12,7 @@ target_link_libraries(align utils far2m)
 
 target_compile_definitions(align PRIVATE -DWINPORT_DIRECT -DUNICODE -DFAR_DONT_USE_INTERNALS)
 
-target_include_directories(align PRIVATE .)
+target_include_directories(align PRIVATE src)
 target_include_directories(align PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 target_include_directories(align PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 

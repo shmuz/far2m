@@ -1,7 +1,7 @@
 project(OpenWith)
 
 set(SOURCES
-    src/GlobalInfo.cpp
+    ../_common/GlobalInfo.c
     src/OpenWith.cpp
     src/AppProvider.cpp
 )
@@ -41,7 +41,7 @@ endif()
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE -DFAR_DONT_USE_INTERNALS)
 
-target_include_directories(${PROJECT_NAME} PRIVATE .)
+target_include_directories(${PROJECT_NAME} PRIVATE src)
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/utils/include)

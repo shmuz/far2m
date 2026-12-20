@@ -1,7 +1,6 @@
 #include "headers.hpp"
 
 #include "msg.hpp"
-#include "version.hpp"
 #include "guids.hpp"
 #include "utils.hpp"
 #include "sysutils.hpp"

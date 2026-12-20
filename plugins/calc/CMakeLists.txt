@@ -1,7 +1,7 @@
 project(calc)
 
 set(SOURCES
-    src/plugcalc/GlobalInfo.cpp
+    ../_common/GlobalInfo.c
     src/plugcalc/api.cpp
     src/plugcalc/api.h
     src/plugcalc/api-far2.cpp
@@ -43,6 +43,7 @@ target_link_libraries(${PROJECT_NAME} utils far2m)
 target_compile_definitions(${PROJECT_NAME} PUBLIC TTMATH_NOASM UNICODE _UNICODE)
 
 target_include_directories(${PROJECT_NAME} PRIVATE src/shared)
+target_include_directories(${PROJECT_NAME} PRIVATE src/plugcalc)
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 

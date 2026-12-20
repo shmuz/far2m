@@ -2,7 +2,7 @@
 project(SimpleIndent)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/SimpleIndent.cpp
 )
 
@@ -12,7 +12,7 @@ target_link_libraries(SimpleIndent utils far2m)
 
 target_compile_definitions(SimpleIndent PRIVATE -DWINPORT_DIRECT -DUNICODE -DFAR_DONT_USE_INTERNALS)
 
-target_include_directories(SimpleIndent PRIVATE .)
+target_include_directories(SimpleIndent PRIVATE src)
 target_include_directories(SimpleIndent PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 target_include_directories(SimpleIndent PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 

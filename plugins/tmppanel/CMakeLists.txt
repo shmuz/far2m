@@ -2,7 +2,7 @@
 project(tmppanel)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/TmpCfg.cpp
 src/TmpClass.cpp
 src/TmpMix.cpp
@@ -15,7 +15,7 @@ target_link_libraries(tmppanel utils far2m)
 
 target_compile_definitions(tmppanel PRIVATE -DWINPORT_DIRECT -DUNICODE -DFAR_DONT_USE_INTERNALS)
 
-target_include_directories(tmppanel PRIVATE .)
+target_include_directories(tmppanel PRIVATE src)
 target_include_directories(tmppanel PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 target_include_directories(tmppanel PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 

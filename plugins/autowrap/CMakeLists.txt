@@ -2,7 +2,7 @@
 project(autowrap)
 
 set(SOURCES
-src/GlobalInfo.cpp
+../_common/GlobalInfo.c
 src/AutoWrap.cpp
 )
 
@@ -12,7 +12,7 @@ target_link_libraries(autowrap utils far2m)
 
 target_compile_definitions(autowrap PRIVATE -DWINPORT_DIRECT -DUNICODE -DFAR_DONT_USE_INTERNALS)
 
-target_include_directories(autowrap PRIVATE .)
+target_include_directories(autowrap PRIVATE src)
 target_include_directories(autowrap PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
 target_include_directories(autowrap PRIVATE ${CMAKE_SOURCE_DIR}/WinPort)
 

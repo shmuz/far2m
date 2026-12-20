@@ -6,7 +6,7 @@ set(FARLUATOOL "${TOOLS}/lua")
 include_directories(${LIBLUA_INCLUDE_DIRS})
 
 set(SOURCES
-  src/GlobalInfo.c
+  ../_common/GlobalInfo.c
   ${CMAKE_SOURCE_DIR}/luafar/src/luaplug.c
 )
 
@@ -30,6 +30,7 @@ target_compile_definitions(${PROJECT_NAME}
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/far/far2sdk)
+target_include_directories(${PROJECT_NAME} PRIVATE src)
 
 set(INSTALL_DIR "${INSTALL_DIR}/Plugins/luafar/${PROJECT_NAME}")
 
