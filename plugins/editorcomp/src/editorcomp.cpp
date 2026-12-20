@@ -1,6 +1,7 @@
 #include "editorcomp.h"
 #include "Editor.h"
 #include "Editors.h"
+#include "GlobalInfo.h"
 
 #define RELEVANT_MODIFIERS (RIGHT_ALT_PRESSED | LEFT_ALT_PRESSED | RIGHT_CTRL_PRESSED | LEFT_CTRL_PRESSED | SHIFT_PRESSED)
 
@@ -24,7 +25,7 @@ SHAREDSYMBOL void WINAPI SetStartupInfoW(const struct PluginStartupInfo *Info) {
 SHAREDSYMBOL void WINAPI GetPluginInfoW(struct PluginInfo *Info) {
     memset(Info, 0, sizeof(*Info));
     Info->StructSize = sizeof(*Info);
-	Info->SysID = 0x11ADD930;
+	Info->SysID = PLUGIN_SYSID;
     Info->Flags = PF_EDITOR | PF_DISABLEPANELS;
 
     Info->PluginConfigStringsNumber = 1;

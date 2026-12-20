@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 #include "incsrch.h"
+#include "GlobalInfo.h"
 
 static const TCHAR sDirIncSearch[] =
 #if defined(WINPORT_DIRECT)
@@ -171,7 +172,7 @@ void __plugin WINAPI EXP_NAME(GetPluginInfo)(struct PluginInfo *Info)
 
 	sPtr = GetMsg(MIncSearch);
 	Info->StructSize = sizeof(*Info);
-	Info->SysID = 0x84C0C745;
+	Info->SysID = PLUGIN_SYSID;
 	Info->Flags =
 #ifdef VIEWVER_SUPPORT
 			PF_VIEWER |

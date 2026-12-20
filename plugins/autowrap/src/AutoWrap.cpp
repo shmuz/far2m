@@ -2,6 +2,7 @@
 #include <fardlgbuilder.hpp>
 #include "WrapLng.hpp"
 #include "AutoWrap.hpp"
+#include "GlobalInfo.h"
 
 #include "WrapMix.icpp"
 
@@ -214,7 +215,7 @@ SHAREDSYMBOL int WINAPI EXP_NAME(ProcessEditorInput)(const INPUT_RECORD *Rec)
 SHAREDSYMBOL void WINAPI EXP_NAME(GetPluginInfo)(struct PluginInfo *Info)
 {
 	Info->StructSize = sizeof(*Info);
-	Info->SysID = 0xDEEC52C3;
+	Info->SysID = PLUGIN_SYSID;
 	Info->Flags = PF_EDITOR | PF_DISABLEPANELS;
 	Info->DiskMenuStringsNumber = 0;
 	static const TCHAR *PluginMenuStrings[1];

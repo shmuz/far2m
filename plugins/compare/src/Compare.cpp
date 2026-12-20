@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <utils.h>
 #include <KeyFileHelper.h>
+#include "GlobalInfo.h"
 
 #ifndef UNICODE
 #define _cFileName     cFileName
@@ -1029,7 +1030,7 @@ SHAREDSYMBOL void WINAPI EXP_NAME(GetPluginInfo)(struct PluginInfo *Info)
 	static const TCHAR *PluginMenuStrings[1];
 
 	Info->StructSize = (int)sizeof(*Info);
-	Info->SysID = 0x4F6BDE22;
+	Info->SysID = PLUGIN_SYSID;
 	Info->Flags = 0;
 	Info->DiskMenuStrings = NULL;
 	PluginMenuStrings[0] = GetMsg(MCompare);

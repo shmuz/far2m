@@ -3,7 +3,7 @@
 
 #define PLUGIN_MIN_FAR_VERSION  MAKEFARVERSION2(2,12,0,0)
 #define PLUGIN_VERSION          MAKEFARVERSION2(2,2,0,0)
-#define PLUGIN_SYSID            0X52D8EECB
+#define PLUGIN_SYSID            0x52D8EECB
 #define PLUGIN_TITLE            L"Simple Indent"
 #define PLUGIN_DESCRIPTION      L"Simple Indent plugin for FAR editor"
 #define PLUGIN_AUTHOR           L"Vladimir Panteleev, Alex Yaroslavsky, FAR People"

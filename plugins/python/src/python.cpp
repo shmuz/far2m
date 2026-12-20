@@ -17,6 +17,7 @@
 #include <farplug-wide.h>
 #include <farcolor.h>
 #include <farkeys.h>
+#include "GlobalInfo.h"
 
 static struct PluginStartupInfo Info;
 static FARSTANDARDFUNCTIONS FSF;
@@ -416,7 +417,7 @@ XPORT(void, GetPluginInfo)(struct PluginInfo *Info)
 {
     PYTHON_LOG("\n");
     Info->StructSize = sizeof(*Info);
-    Info->SysID = 0x7E9585C2;
+    Info->SysID = PLUGIN_SYSID;
     Info->Flags = PF_DISABLEPANELS;
     Info->DiskMenuStringsNumber = 0;
     Info->PluginMenuStringsNumber = 0;

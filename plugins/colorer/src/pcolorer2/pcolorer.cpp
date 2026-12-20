@@ -2,6 +2,7 @@
 #include <utils.h>
 #include "CerrLogger.h"
 #include "FarEditorSet.h"
+#include "GlobalInfo.h"
 
 FarEditorSet* editorSet = nullptr;
 PluginStartupInfo Info;
@@ -68,7 +69,7 @@ SHAREDSYMBOL void WINAPI GetPluginInfoW(struct PluginInfo* nInfo)
 {
   static wchar_t* PluginMenuStrings;
   memset(nInfo, 0, sizeof(*nInfo));
-	nInfo->SysID = 0xD2F36B62;
+  nInfo->SysID = PLUGIN_SYSID;
   nInfo->Flags = PF_EDITOR | PF_DISABLEPANELS;
   nInfo->StructSize = sizeof(*nInfo);
   nInfo->PluginConfigStringsNumber = 1;

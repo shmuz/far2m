@@ -15,6 +15,7 @@
 
 #include <KeyFileHelper.h>
 #include <utils.h>
+#include "GlobalInfo.h"
 
 
 static const wchar_t *PluginMenuStrings, *PluginConfigStrings;
@@ -172,7 +173,7 @@ public:
 	{
 		struct PluginInfo *pInfo = (struct PluginInfo *)pinfo;
 		pInfo->StructSize = sizeof(*pInfo);
-		pInfo->SysID = 0x894EAABB;
+		pInfo->SysID = PLUGIN_SYSID;
 		pInfo->Flags = PF_EDITOR | PF_VIEWER;
 		pInfo->DiskMenuStringsNumber = 0;
 

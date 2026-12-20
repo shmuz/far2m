@@ -21,7 +21,7 @@
 	Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 #include "plugin_123.hpp"
-#include "version.hpp"
+#include "GlobalInfo.h"
 
 #ifdef FAR3
 // {52d8eecb-acae-42de-9b2f-f1e909948272}
@@ -42,7 +42,7 @@ SHAREDSYMBOL void WINAPI WIDE_SUFFIX(SetStartupInfo)(const struct PluginStartupI
 SHAREDSYMBOL void WINAPI WIDE_SUFFIX(GetPluginInfo)(struct PluginInfo *Info)
 {
 	Info->StructSize = sizeof(*Info);
-	Info->SysID = 0X52D8EECB;
+	Info->SysID = PLUGIN_SYSID;
 	Info->Flags = PF_DISABLEPANELS;
 	Info->PluginMenuStringsNumber = 0;
 }

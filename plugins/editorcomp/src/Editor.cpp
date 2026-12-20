@@ -1,6 +1,7 @@
 #include <utils.h>
 #include <farplug-wide.h>
 #include "Editor.h"
+#include "GlobalInfo.h"
 
 Editor::Editor(int id, PluginStartupInfo &info, FarStandardFunctions &fsf, Settings *settings)
         : id(id), info(info), fsf(fsf), settings(settings) {
@@ -144,8 +145,6 @@ void Editor::updateWords() {
 #endif
 }
 
-static constexpr uint32_t EDITORCOMP_OWNER = 0x11ADD930;
-
 void Editor::doHighlight(int row, int col, int size) {
     EditorColorV2 ec = {sizeof(ec)};
     ec.StringNumber = row;
@@ -153,7 +152,7 @@ void Editor::doHighlight(int row, int col, int size) {
     ec.EndPos = col + size - 1;
     ec.Color = 0x2F;
     ec.Priority = EDITOR_COLOR_NORMAL_PRIORITY;
-    ec.Owner = EDITORCOMP_OWNER;
+    ec.Owner = PLUGIN_SYSID;
     info.EditorControl(ECTL_ADDCOLOR_V2, &ec);
 }
 
@@ -161,7 +160,7 @@ void Editor::undoHighlight(int row, int col, int size) {
     EditorDeleteColor edc = {sizeof(edc)};
     edc.StringNumber = row;
     edc.StartPos = col;
-    edc.Owner = EDITORCOMP_OWNER;
+    edc.Owner = PLUGIN_SYSID;
     info.EditorControl(ECTL_DELCOLOR, &edc);
 }
 

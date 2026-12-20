@@ -11,6 +11,7 @@
 #include "options.hpp"
 #include "cmdline.hpp"
 #include "sfx.hpp"
+#include "GlobalInfo.h"
 
 INT_PTR g_plugin_id = 0;
 
@@ -1601,7 +1602,7 @@ SHAREDSYMBOL void WINAPI GetPluginInfoW(PluginInfo *info)
 	config_menu[0] = Far::msg_ptr(MSG_PLUGIN_NAME);
 
 	info->StructSize = sizeof(PluginInfo);
-	info->SysID = 0x65642111;
+	info->SysID = PLUGIN_SYSID;
 
 	info->PluginMenuStrings = plugin_menu;
 	info->PluginMenuStringsNumber = ARRAYSIZE(plugin_menu);

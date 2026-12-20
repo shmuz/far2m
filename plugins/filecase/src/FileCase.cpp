@@ -2,6 +2,7 @@
 #include <farplug-wide.h>
 #include "FileLng.hpp"
 #include "FileCase.hpp"
+#include "GlobalInfo.h"
 
 #include <utils.h>
 #include <KeyFileHelper.h>
@@ -44,7 +45,7 @@ SHAREDSYMBOL void WINAPI EXP_NAME(GetPluginInfo)(struct PluginInfo *Info)
 {
 	Info->StructSize = sizeof(*Info);
 	static TCHAR *PluginMenuStrings[1];
-	Info->SysID = 0xADAC3050;
+	Info->SysID = PLUGIN_SYSID;
 	PluginMenuStrings[0] = (TCHAR *)GetMsg(MFileCase);
 	Info->PluginMenuStrings = PluginMenuStrings;
 	Info->PluginMenuStringsNumber = ARRAYSIZE(PluginMenuStrings);

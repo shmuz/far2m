@@ -1,3 +1,4 @@
+#include "GlobalInfo.h"
 #include "OpenWith.hpp"
 #include "AppProvider.hpp"
 #include "common.hpp"
@@ -843,7 +844,7 @@ SHAREDSYMBOL void WINAPI SetStartupInfoW(const PluginStartupInfo *Info)
 SHAREDSYMBOL void WINAPI GetPluginInfoW(PluginInfo *Info)
 {
 	Info->StructSize = sizeof(struct PluginInfo);
-	Info->SysID = 0x93CDEF19;
+	Info->SysID = PLUGIN_SYSID;
 	Info->Flags = 0;
 	static const wchar_t *s_menu_strings[1];
 	s_menu_strings[0] = GetMsg(openwith::MsgID::PluginTitle);

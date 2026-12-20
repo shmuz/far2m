@@ -1,4 +1,5 @@
 #include "FarEditor.h"
+#include "GlobalInfo.h"
 #include <vector>
 
 const UnicodeString DShowCross("show-cross");
@@ -1367,13 +1368,11 @@ bool FarEditor::backDefault(const color& col) const
 
 void FarEditor::addFARColor(int lno, int s, int e, const color& col, bool add_style) const
 {
-  static constexpr uint32_t COLORER_OWNER = 0xD2F36B62; // Colorer's SysID
-
   if (s < 0) {
     EditorDeleteColor edc { sizeof(edc) };
     edc.StringNumber = lno;
     edc.StartPos = -1;
-    edc.Owner = COLORER_OWNER;
+    edc.Owner = PLUGIN_SYSID;
     info->EditorControl(ECTL_DELCOLOR, &edc);
     return;
   }
@@ -1383,7 +1382,7 @@ void FarEditor::addFARColor(int lno, int s, int e, const color& col, bool add_st
   ec.StartPos = s;
   ec.EndPos = e - 1;
   ec.Priority = 0;
-  ec.Owner = COLORER_OWNER;
+  ec.Owner = PLUGIN_SYSID;
 
   if (TrueMod) {
     if (col.fg || col.bk) {

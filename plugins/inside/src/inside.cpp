@@ -8,6 +8,7 @@
 # include "Storage.h"
 #include <sudo.h>
 #include <utils.h>
+#include "GlobalInfo.h"
 
 SHAREDSYMBOL void PluginModuleOpen(const char *path)
 {
@@ -259,7 +260,7 @@ SHAREDSYMBOL void WINAPI _export GetPluginInfo(struct PluginInfo *Info)
 {
 	Info->StructSize = sizeof(*Info);
 
-	Info->SysID = 0xFF5449D0;
+	Info->SysID = PLUGIN_SYSID;
 	Info->Flags = PF_FULLCMDLINE;
 	static const char *PluginCfgStrings[1];
 	PluginCfgStrings[0] = (char*)G.GetMsg(MTitle);

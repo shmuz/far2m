@@ -1,3 +1,4 @@
+#include "GlobalInfo.h"
 #include <utils.h>
 #include "Globals.h"
 #include "PluginImpl.h"
@@ -223,7 +224,7 @@ SHAREDSYMBOL void WINAPI _export GetPluginInfoW(struct PluginInfo *Info)
 	static std::wstring s_command_prefixes = CombineAllProtocolPrefixes();
 
 	Info->StructSize = sizeof(*Info);
-	Info->SysID = 0xAE8CE351;
+	Info->SysID = PLUGIN_SYSID;
 	Info->Flags = PF_FULLCMDLINE;
 	Info->PluginConfigStrings = s_cfg_strings;
 	Info->PluginConfigStringsNumber = (CountOfAllBackgroundTasks() != 0) ? ARRAYSIZE(s_cfg_strings) : 1;

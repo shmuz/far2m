@@ -2,6 +2,7 @@
 #include "AlignLng.hpp"
 #include "Align.hpp"
 #include "AlignMix.icpp"
+#include "GlobalInfo.h"
 
 #include <utils.h>
 #include <KeyFileHelper.h>
@@ -351,7 +352,7 @@ int JustifyString(int RightMargin, struct EditorSetString &ess)
 SHAREDSYMBOL void WINAPI EXP_NAME(GetPluginInfo)(struct PluginInfo *Info)
 {
 	Info->StructSize = sizeof(*Info);
-	Info->SysID = 0xB076F0B0;
+	Info->SysID = PLUGIN_SYSID;
 	Info->Flags = PF_EDITOR | PF_DISABLEPANELS;
 	Info->DiskMenuStringsNumber = 0;
 	static const TCHAR *PluginMenuStrings[1];
