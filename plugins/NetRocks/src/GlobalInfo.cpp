@@ -3,7 +3,7 @@
 SHAREDSYMBOL void WINAPI GetGlobalInfoW(struct GlobalInfo *aInfo)
 {
   aInfo->StructSize    = sizeof(*aInfo);
-  aInfo->MinFarVersion = MAKEFARVERSION2(2,9,0,0);
+  aInfo->MinFarVersion = MAKEFARVERSION2(2,12,0,0);
   aInfo->Version       = MAKEFARVERSION2(1,0,0,0);
   aInfo->SysID         = 0xAE8CE351;
   aInfo->Title         = L"NetRocks";
