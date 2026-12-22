@@ -108,11 +108,6 @@ static TVar Convert2TVar(const FarMacroValue &val)
 		case FMVT_DOUBLE:  return TVar(val.Double);
 		case FMVT_STRING:  return TVar(val.String);
 		case FMVT_POINTER: return TVar((int64_t)(intptr_t)val.Pointer);
-		case FMVT_TABLE: {
-			TVar tv(val.Integer);
-			tv.SetType(TVarType::vtTable);
-			return tv;
-		}
 		default: return TVar();
 	}
 }
@@ -145,7 +140,6 @@ public:
 	void PushValue(const TVar& Var);
 	void SetField(const FarMacroValue &Key, const FarMacroValue &Value, int Pos = -3);
 	int  StackGetTop();
-	TVar GetTable(int pos, const TVar &Key);
 
 	void absFunc();
 	void ascFunc();
@@ -278,16 +272,6 @@ int FarMacroApi::StackGetTop()
 	FarMacroValue val(FMVT_STACKGETTOP); //[IN,OUT]
 	SendValue(val);
 	return val.Integer;
-}
-
-TVar FarMacroApi::GetTable(int pos, const TVar &Key)
-{
-	pos = pos > 0 ? pos : StackGetTop() + 1 + pos;
-	FarMacroValue Res(FMVT_GETTABLE, pos);
-	PushValue(Key);
-	SendValue(Res);
-	StackPop(1);
-	return Convert2TVar(Res);
 }
 
 std::vector<TVar> FarMacroApi::parseParams(size_t Count)

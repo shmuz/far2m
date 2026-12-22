@@ -119,7 +119,6 @@ const wchar_t *TVar::toString()
 			far_wcsncpy(s, ::toString(dnum),ARRAYSIZE(s));
 			break;
 		case vtInteger:
-		case vtTable:
 			far_wcsncpy(s, ::toString(inum),ARRAYSIZE(s));
 			break;
 		case vtString:
@@ -193,7 +192,6 @@ int64_t TVar::asInteger() const
 	switch (vType)
 	{
 	case vtInteger:
-	case vtTable:
 	case vtUnknown:
 		return inum;
 
@@ -216,7 +214,6 @@ double TVar::asDouble() const
 	switch (vType)
 	{
 	case vtInteger:
-	case vtTable:
 	case vtUnknown:
 		return inum;
 

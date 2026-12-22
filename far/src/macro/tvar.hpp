@@ -46,7 +46,6 @@ enum TVarType
 	vtInteger = 0,
 	vtString  = 1,
 	vtDouble  = 2,
-	vtTable   = 3,
 };
 
 class TVar
@@ -78,7 +77,6 @@ class TVar
 		bool isInteger() const { return vType == vtInteger; }
 		bool isDouble()  const { return vType == vtDouble;  }
 		bool isNumber()  const { return vType == vtInteger || vType == vtDouble; }
-		bool isTable()   const { return vType == vtTable; }
 		bool isUnknown() const { return vType == vtUnknown;  }
 		bool isNumericZero() const;
 
