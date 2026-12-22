@@ -1527,15 +1527,29 @@ void FarMacroApi::waitkeyFunc()
 // n=min(n1,n2)
 void FarMacroApi::minFunc()
 {
-	auto Params = parseParams(2);
-	return PushValue(std::min(Params[0], Params[1]));
+	const auto Params = parseParams(2);
+
+	PushValue(std::min(Params[0], Params[1], [](TVar const& a, TVar const& b)
+	{
+		if (a.isDouble() || b.isDouble())
+			return a.asDouble() < b.asDouble();
+
+		return a.asInteger() < b.asInteger();
+	}));
 }
 
 // n=max(n1,n2)
 void FarMacroApi::maxFunc()
 {
-	auto Params = parseParams(2);
-	return PushValue(std::max(Params[0], Params[1]));
+	const auto Params = parseParams(2);
+
+	PushValue(std::min(Params[0], Params[1], [](TVar const& a, TVar const& b)
+	{
+		if (a.isDouble() || b.isDouble())
+			return a.asDouble() > b.asDouble();
+
+		return a.asInteger() > b.asInteger();
+	}));
 }
 
 // n=mod(n1,n2)
@@ -1576,7 +1590,7 @@ void FarMacroApi::dateFunc()
 {
 	auto Params = parseParams(1);
 
-	if (Params[0].isInteger() && !Params[0].asInteger())
+	if (Params[0].isNumericZero())
 		Params[0] = L"";
 
 	FARString strTStr;
@@ -1633,9 +1647,8 @@ void FarMacroApi::promptFunc()
 void FarMacroApi::msgBoxFunc()
 {
 	auto Params = parseParams(3);
-	auto ValT = Params[0], ValB = Params[1];
-	const wchar_t *title = (!ValT.isInteger() || ValT.i()) ? NullToEmpty(ValT.toString()) : L"";
-	const wchar_t *text  = (!ValB.isInteger() || ValB.i()) ? NullToEmpty(ValB.toString()) : L"";
+	const wchar_t *title = !Params[0].isNumericZero() ? Params[0].toString() : L"";
+	const wchar_t *text  = !Params[1].isNumericZero() ? Params[1].toString() : L"";
 
 	auto Flags = (DWORD)Params[2].getInteger();
 	Flags &= ~(FMSG_KEEPBACKGROUND | FMSG_ERRORTYPE);
@@ -2761,7 +2774,7 @@ void FarMacroApi::clipFunc()
 	int cmdType = Params[0].getInt32();
 
 	// принудительно второй параметр ставим AS string
-	if (cmdType != 5 && Val.isInteger() && !Val.i())
+	if (cmdType != 5 && Val.isNumericZero())
 	{
 		Val=L"";
 		Val.toString();
@@ -2967,7 +2980,7 @@ void FarMacroApi::panelsetposFunc()
 	auto Params = parseParams(2);
 	auto& Val = Params[1];
 	int typePanel = Params[0].getInt32();
-	const wchar_t *fileName = NullToEmpty(Val.s());
+	const wchar_t *fileName = Val.s();
 
 	Panel *SelPanel = SelectPanel(typePanel);
 	int64_t Ret=0;
@@ -3356,9 +3369,9 @@ void FarMacroApi::editorsettitleFunc()
 	FileEditor *CurEditor = GetActiveEditor(&Memo);
 	if (CurEditor)
 	{
-		if (Title.isInteger() && !Title.i())
+		if (Title.isNumericZero())
 		{
-			Title=L"";
+			Title = L"";
 			Title.toString();
 		}
 		Ret=CurEditor->EditorControl(ECTL_SETTITLE,(void*)Title.s());

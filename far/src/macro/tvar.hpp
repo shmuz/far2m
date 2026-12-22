@@ -40,9 +40,6 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // If not, I don't know who wrote it.
 //---------------------------------------------------------------
 
-#include <WinCompat.h>
-#include "locale.hpp"
-
 enum TVarType
 {
 	vtUnknown = -1,
@@ -52,46 +49,28 @@ enum TVarType
 	vtTable   = 3,
 };
 
-typedef int (*TVarFuncCmp)(TVarType vt,const void *, const void *);
-
 class TVar
 {
 	private:
-		TVarType vType;
-		int64_t inum;
-		double  dnum;
-		wchar_t *str;
-
-	private:
-		static int CompAB(const TVar& a, const TVar& b, TVarFuncCmp fcmp);
+		TVarType vType = vtUnknown;
+		union
+		{
+			int64_t inum = 0;
+			double dnum;
+			void* ptr;
+		};
+		std::wstring str;
 
 	public:
-		TVar();
+		TVar() {}
 		TVar(int64_t);
 		TVar(const wchar_t*);
 		TVar(int);
 		TVar(double);
 		TVar(const TVar&);
-		~TVar();
+		~TVar() {}
 
 	public:
-		TVar& operator=(const TVar&);
-		TVar& operator=(const int&);
-		TVar& operator=(const int64_t&);
-		TVar& operator=(const double&);
-
-		TVar operator+();
-		TVar operator-();
-		TVar operator!();
-		TVar operator~();
-
-		friend int operator==(const TVar&, const TVar&);
-		friend int operator!=(const TVar&, const TVar&);
-		friend int operator<(const TVar&, const TVar&);
-		friend int operator<=(const TVar&, const TVar&);
-		friend int operator>(const TVar&, const TVar&);
-		friend int operator>=(const TVar&, const TVar&);
-
 		TVarType type() const { return vType; }
 		void SetType(TVarType newType) { vType = newType; }
 
@@ -101,6 +80,7 @@ class TVar
 		bool isNumber()  const { return vType == vtInteger || vType == vtDouble; }
 		bool isTable()   const { return vType == vtTable; }
 		bool isUnknown() const { return vType == vtUnknown;  }
+		bool isNumericZero() const;
 
 		double d()         const;
 		int64_t i()        const;

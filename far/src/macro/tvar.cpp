@@ -39,200 +39,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "headers.hpp"
 
-
 #include "tvar.hpp"
-#include "config.hpp"
-
-enum TypeString
-{
-	tsStr,
-	tsInt,
-	tsFloat,
-};
-
-static TypeString checkTypeString(const wchar_t *TestStr)
-{
-	TypeString typeTestStr=tsStr;
-
-	if (TestStr && *TestStr)
-	{
-		const wchar_t *ptrTestStr=TestStr;
-		wchar_t ch, ch2;
-		bool isNum     = true;
-		//bool isDec     = false;
-		bool isBegDec  = false;
-		//bool isHex     = false;
-		bool isBegHex  = false;
-		//bool isOct     = false;
-		bool isBegOct  = false;
-		//bool isE       = false;
-		bool isExp     = false;
-		bool isPoint   = false;
-		bool isSign    = false;
-		bool isExpSign = false;
-
-		if (*ptrTestStr == L'-' || *ptrTestStr == L'+')
-		{
-			isSign=true;
-			ptrTestStr++;
-		}
-
-		if (*ptrTestStr == L'.' && iswdigit(ptrTestStr[1]))
-		{
-			isPoint=true;
-			ptrTestStr++;
-		}
-
-		if (*ptrTestStr >= L'1' && *ptrTestStr <=L'9')
-			isBegDec=true;
-		else if (*ptrTestStr == L'0')
-		{
-			if ((ptrTestStr[1] == L'x' || ptrTestStr[1] == L'X') && iswxdigit(ptrTestStr[2]))
-			{
-				isBegHex=true;
-				ptrTestStr+=2;
-			}
-			else
-			{
-				if (iswdigit(ptrTestStr[1]) || ptrTestStr[1] == L'.')
-					isBegDec=true;
-				else if (!ptrTestStr[1])
-					return tsInt;
-				else
-					isBegOct=true;
-			}
-		}
-
-		while ((ch=*ptrTestStr++) )
-		{
-			switch (ch)
-			{
-				case L'-':
-				case L'+':
-
-					if (ptrTestStr == TestStr+1)
-						isSign=true;
-					else if (isSign)
-					{
-						isNum=false;
-						break;
-					}
-
-					if (isExp)
-					{
-						if (isExpSign)
-						{
-							isNum=false;
-							break;
-						}
-
-						isExpSign=true;
-					}
-
-					break;
-				case L'.':
-
-					if (isPoint)
-					{
-						isNum=false;
-						break;
-					}
-
-					isPoint=true;
-
-					if (!(iswdigit(ptrTestStr[1]) || ptrTestStr[1] == L'e' || ptrTestStr[1] == L'E' || !ptrTestStr[1]))
-					{
-						isNum=false;
-						break;
-					}
-
-					break;
-				case L'e':
-				case L'E':
-					//isHex=true;
-					//isE=true;
-					ch2=*ptrTestStr++;
-
-					if (ch2 == L'-' || ch2 == L'+')  // E+D
-					{
-						if (isBegHex || isExpSign)  // начало hex или уже был знак у порядка?
-						{
-							isNum=false;
-							break;
-						}
-
-						isExpSign=true;
-						wchar_t ch3=*ptrTestStr++;
-
-						if (!iswdigit(ch3))   // за знаком идет число?
-						{
-							isNum=false;
-							break;
-						}
-						else
-						{
-							isExp=true;
-						}
-					}
-					else if (!iswdigit(ch2))   // ED
-					{
-						if (isBegDec)
-						{
-							isNum=false;
-							break;
-						}
-
-						ptrTestStr--;
-					}
-					else
-					{
-						isExp=true;
-						ptrTestStr--;
-					}
-
-					break;
-				case L'a': case L'A': case L'b': case L'B': case L'c': case L'C': case L'd': case L'D': case L'f': case L'F':
-
-					if (isBegDec || isExp)
-					{
-						isNum=false;
-						break;
-					}
-
-					//isHex=true;
-					break;
-				case L'0': case L'1': case L'2': case L'3': case L'4': case L'5': case L'6': case L'7':
-					//isOct=true;
-				case L'8': case L'9':
-
-					if (isBegOct && (ch == L'8' || ch == L'9'))
-					{
-						isNum=false;
-						break;
-					}
-
-					//isDec=true;
-					break;
-				default:
-					isNum=false;
-			}
-
-			if (!isNum)
-				break;
-		}
-
-		if (isNum)
-		{
-			if (isBegDec && (isExp || isPoint))
-				typeTestStr=tsFloat;
-
-			if ((isBegDec || isBegHex || isBegOct) && !(isExp || isPoint))
-				typeTestStr=tsInt;
-		}
-	}
-
-	return typeTestStr;
-}
 
 static const wchar_t *toString(int64_t num)
 {
@@ -248,137 +55,47 @@ static const wchar_t *toString(double num)
 	return str;
 }
 
-static wchar_t *dubstr(const wchar_t *s)
-{
-	wchar_t *newStr=nullptr;
-
-	if (s)
-	{
-		newStr = new(std::nothrow) wchar_t[StrLength(s)+1];
-
-		if (newStr)
-			wcscpy(newStr, s);
-	}
-
-	return newStr;
-}
-
-TVar::~TVar()
-{
-	if (str)
-		delete [] str;
-}
-
-TVar::TVar() :
-	vType(vtUnknown),
-	inum(0),
-	dnum(0.0),
-	str(nullptr)
-{
-}
-
 TVar::TVar(int64_t v) :
 	vType(vtInteger),
-	inum(v),
-	dnum(0.0),
-	str(nullptr)
+	inum(v)
 {
 }
 
 TVar::TVar(int v) :
 	vType(vtInteger),
-	inum((int64_t)v),
-	dnum(0.0),
-	str(nullptr)
+	inum((int64_t)v)
 {
 }
 
 TVar::TVar(double v) :
 	vType(vtDouble),
-	inum(0),
-	dnum(v),
-	str(nullptr)
+	dnum(v)
 {
 }
 
 TVar::TVar(const wchar_t *v) :
 	vType(vtString),
 	inum(0),
-	dnum(0.0),
-	str(dubstr(v))
+	str(v ? v : L"")
 {
 }
 
 TVar::TVar(const TVar& v) :
 	vType(v.vType),
 	inum(v.inum),
-	dnum(v.dnum),
-	str(dubstr(v.str))
+	str(v.str)
 {
-}
-
-TVar& TVar::operator=(const TVar& v)
-{
-	if (this != &v)
-	{
-		vType = v.vType;
-		inum = v.inum;
-		dnum = v.dnum;
-
-		if (str)
-			delete [] str;
-
-		str=dubstr(v.str);
-	}
-
-	return *this;
-}
-
-TVar& TVar::operator=(const int& v)
-{
-	vType = vtInteger;
-	inum = static_cast<int64_t>(v);
-	dnum = 0.0;
-	if (str)
-		delete [] str;
-	str = nullptr;
-
-	return *this;
-}
-
-TVar& TVar::operator=(const int64_t& v)
-{
-	vType = vtInteger;
-	inum = v;
-	dnum = 0.0;
-	if (str)
-		delete [] str;
-	str = nullptr;
-
-	return *this;
-}
-
-TVar& TVar::operator=(const double& v)
-{
-	vType = vtDouble;
-	inum = static_cast<int64_t>(0);
-	dnum = v;
-	if (str)
-		delete [] str;
-	str = nullptr;
-
-	return *this;
 }
 
 int64_t TVar::i() const
 {
-	return isInteger() ? inum : (isDouble() ? (int64_t)dnum : (str ? _wtoi64(str) : 0));
+	return isInteger() ? inum : isDouble() ? (int64_t)dnum : _wtoi64(str.c_str());
 }
 
 double TVar::d() const
 {
 	wchar_t *endptr;
-	return isDouble() ? dnum : (isInteger() ? (double)inum : (str ? wcstod(str,&endptr) : 0));
+	return isDouble() ? dnum : isInteger() ? (double)inum : wcstod(str.c_str(), &endptr);
 }
 
 const wchar_t *TVar::s() const
@@ -387,7 +104,7 @@ const wchar_t *TVar::s() const
 		return L"";
 
 	if (isString())
-		return  str ? str : L"";
+		return str.c_str();
 
 	return isInteger()? (::toString(inum)) : (::toString(dnum));
 }
@@ -406,23 +123,20 @@ const wchar_t *TVar::toString()
 			far_wcsncpy(s, ::toString(inum),ARRAYSIZE(s));
 			break;
 		case vtString:
-			return str;
+			return str.c_str();
 		case vtUnknown:
 			break;
 	}
 
-	if (str)
-		delete [] str;
-
-	str = dubstr(s);
+	str = s;
 	vType = vtString;
-	return str;
+	return str.c_str();
 }
 
 int64_t TVar::toInteger()
 {
 	if (vType == vtString)
-		inum = str ? _wtoi64(str) : 0;
+		inum = _wtoi64(str.c_str());
 	else if (vType == vtDouble)
 		inum=(int64_t)dnum;
 
@@ -435,7 +149,7 @@ double TVar::toDouble()
 	if (vType == vtString)
 	{
 		wchar_t *endptr;
-		dnum = str ? wcstod(str,&endptr) : 0;
+		dnum = wcstod(str.c_str(), &endptr);
 	}
 	else if (vType == vtInteger)
 		dnum=(double)inum;
@@ -446,26 +160,17 @@ double TVar::toDouble()
 
 int64_t TVar::getInteger() const
 {
-	int64_t ret = inum;
-
 	if (vType == vtString)
-		ret = str ? _wtoi64(str) : 0;
+		return _wtoi64(str.c_str());
 	else if (vType == vtDouble)
-		ret=(int64_t)dnum;
-
-	return ret;
+		return static_cast<int64_t>(dnum);
+	else
+		return inum;
 }
 
 int32_t TVar::getInt32() const
 {
-	int64_t ret = inum;
-
-	if (vType == vtString)
-		ret = str ? _wtoi64(str) : 0;
-	else if (vType == vtDouble)
-		ret=static_cast<int64_t>(dnum);
-
-	return static_cast<int32_t>(ret);
+	return static_cast<int32_t>(getInteger());
 }
 
 double TVar::getDouble() const
@@ -475,249 +180,13 @@ double TVar::getDouble() const
 	if (vType == vtString)
 	{
 		wchar_t *endptr;
-		ret = str ? wcstod(str,&endptr) : 0;
+		ret = wcstod(str.c_str(), &endptr);
 	}
 	else if (vType == vtInteger)
-		ret=(double)inum;
+		ret = (double)inum;
 
 	return ret;
 };
-
-static int _cmp_Ne(TVarType vt,const void *a, const void *b)
-{
-	int r = 1;
-
-	switch (vt)
-	{
-		case vtTable:
-		case vtInteger: r = *(int64_t*)a != *(int64_t*)b?1:0; break;
-		case vtDouble:  r = *(double*)a != *(double*)b?1:0; break;
-		case vtString:  r = StrCmp((const wchar_t*)a, (const wchar_t*)b); break;
-		case vtUnknown: break;
-	}
-
-	return r;
-}
-
-static int _cmp_Eq(TVarType vt,const void *a, const void *b)
-{
-	int r = 0;
-
-	switch (vt)
-	{
-		case vtTable:
-		case vtInteger: r = *(int64_t*)a == *(int64_t*)b?1:0; break;
-		case vtDouble:  r = *(double*)a == *(double*)b?1:0; break;
-		case vtString:  r = !StrCmp((const wchar_t*)a, (const wchar_t*)b); break;
-		case vtUnknown: break;
-	}
-
-	return r;
-}
-
-static int _cmp_Lt(TVarType vt,const void *a, const void *b)
-{
-	int r = 0;
-
-	switch (vt)
-	{
-		case vtTable:
-		case vtInteger: r = *(int64_t*)a < *(int64_t*)b?1:0; break;
-		case vtDouble:  r = *(double*)a < *(double*)b?1:0; break;
-		case vtString:  r = StrCmp((const wchar_t*)a, (const wchar_t*)b) < 0; break;
-		case vtUnknown: break;
-	}
-
-	return r;
-}
-
-static int _cmp_Le(TVarType vt,const void *a, const void *b)
-{
-	int r = 0;
-
-	switch (vt)
-	{
-		case vtTable:
-		case vtInteger: r = *(int64_t*)a <= *(int64_t*)b?1:0; break;
-		case vtDouble:  r = *(double*)a <= *(double*)b?1:0; break;
-		case vtString:  r = StrCmp((const wchar_t*)a, (const wchar_t*)b) <= 0; break;
-		case vtUnknown: break;
-	}
-
-	return r;
-}
-
-static int _cmp_Gt(TVarType vt,const void *a, const void *b)
-{
-	int r = 0;
-
-	switch (vt)
-	{
-		case vtTable:
-		case vtInteger: r = *(int64_t*)a > *(int64_t*)b?1:0; break;
-		case vtDouble:  r = *(double*)a > *(double*)b?1:0; break;
-		case vtString:  r = StrCmp((const wchar_t*)a, (const wchar_t*)b) > 0; break;
-		case vtUnknown: break;
-	}
-
-	return r;
-}
-
-static int _cmp_Ge(TVarType vt,const void *a, const void *b)
-{
-	int r = 0;
-
-	switch (vt)
-	{
-		case vtTable:
-		case vtInteger: r = *(int64_t*)a >= *(int64_t*)b?1:0; break;
-		case vtDouble:  r = *(double*)a >= *(double*)b?1:0; break;
-		case vtString:  r = StrCmp((const wchar_t*)a, (const wchar_t*)b) >= 0; break;
-		case vtUnknown: break;
-	}
-
-	return r;
-}
-
-int TVar::CompAB(const TVar& a, const TVar& b, TVarFuncCmp fcmp)
-{
-	int r = 1;
-	int64_t bi;
-	double bd;
-
-	switch (a.vType)
-	{
-		case vtTable:
-		case vtInteger:
-
-			switch (b.vType)
-			{
-				case vtTable:
-				case vtInteger: r = fcmp(vtInteger,&a.inum,&b.inum); break;
-				case vtDouble:  r = fcmp(vtDouble,&a.inum,&b.dnum); break;
-				case vtString:
-				{
-					switch (checkTypeString(b.s()))
-					{
-						case tsStr:             r = fcmp(vtString,a.s(),b.str); break;
-						case tsInt:   bi=b.i(); r = fcmp(vtInteger,&a.inum,&bi); break;
-						case tsFloat: bd=b.d(); r = fcmp(vtDouble,&a.inum,&bd); break;
-					}
-
-					break;
-				}
-				case vtUnknown: break;
-			}
-
-			break;
-		case vtDouble:
-
-			switch (b.vType)
-			{
-				case vtTable:
-				case vtInteger: r = fcmp(vtInteger,&a.dnum,&b.inum); break;
-				case vtDouble:  r = fcmp(vtDouble,&a.dnum,&b.dnum);  break;
-				case vtString:
-				{
-					switch (checkTypeString(b.str))
-					{
-						case tsStr:             r = fcmp(vtString,a.s(),b.str); break;
-						case tsInt:
-						case tsFloat: bd=b.d(); r = fcmp(vtDouble,&a.inum,&bd); break;
-					}
-
-					break;
-				}
-				case vtUnknown: break;
-			}
-
-			break;
-		case vtString:
-		{
-			r = fcmp(vtString,a.s(),b.s());
-			break;
-		}
-		case vtUnknown: break;
-	}
-
-	return r;
-};
-
-int operator!=(const TVar& a, const TVar& b)
-{
-	return TVar::CompAB(a,b,(TVarFuncCmp)_cmp_Ne);
-}
-
-int operator==(const TVar& a, const TVar& b)
-{
-	return TVar::CompAB(a,b,(TVarFuncCmp)_cmp_Eq);
-}
-
-int operator<(const TVar& a, const TVar& b)
-{
-	return TVar::CompAB(a,b,(TVarFuncCmp)_cmp_Lt);
-}
-
-int operator<=(const TVar& a, const TVar& b)
-{
-	return TVar::CompAB(a,b,(TVarFuncCmp)_cmp_Le);
-}
-
-int operator>(const TVar& a, const TVar& b)
-{
-	return TVar::CompAB(a,b,(TVarFuncCmp)_cmp_Gt);
-}
-
-int operator>=(const TVar& a, const TVar& b)
-{
-	return TVar::CompAB(a,b,(TVarFuncCmp)_cmp_Ge);
-}
-
-TVar TVar::operator+()
-{
-	return *this;
-}
-
-TVar TVar::operator-()
-{
-	switch (vType)
-	{
-		case vtInteger:
-			return TVar(-inum);
-		case vtDouble:
-			return TVar(-dnum);
-		default:
-			return *this;
-	}
-}
-
-TVar TVar::operator!()
-{
-	switch (vType)
-	{
-		case vtInteger:
-			return TVar((int64_t)!inum);
-		case vtDouble:
-			return TVar((double)!dnum);
-		case vtString:
-		default:
-			return *this;
-	}
-}
-
-TVar TVar::operator~()
-{
-	switch (vType)
-	{
-		case vtInteger:
-			return TVar(~inum);
-		case vtDouble:
-			return TVar(~((int64_t)dnum));
-		case vtString:
-		default:
-			return *this;
-	}
-}
 
 int64_t TVar::asInteger() const
 {
@@ -734,7 +203,7 @@ int64_t TVar::asInteger() const
 	case vtString:
 		{
 			long long val;
-			return 1 == swscanf(str, L"%lld", &val) ? val : 0;
+			return 1 == swscanf(str.c_str(), L"%lld", &val) ? val : 0;
 		}
 
 	default:
@@ -757,10 +226,23 @@ double TVar::asDouble() const
 	case vtString:
 		{
 			double val;
-			return 1 == swscanf(str, L"%lf", &val) ? val : 0;
+			return 1 == swscanf(str.c_str(), L"%lf", &val) ? val : 0;
 		}
 
 	default:
 		return 0;
+	}
+}
+
+bool TVar::isNumericZero() const
+{
+	switch (vType)
+	{
+	case vtInteger:
+	case vtDouble:
+		return dnum == 0.0;
+
+	default:
+		return false;
 	}
 }
