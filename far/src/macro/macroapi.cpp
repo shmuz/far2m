@@ -183,7 +183,7 @@ public:
 	void lcaseFunc();
 	void lenFunc();
 	void maxFunc();
-	void menushowFunc();            //implemented in Lua (partially)
+	void menushowFunc();
 	void minFunc();
 	void modFunc();
 	void msgBoxFunc();
@@ -1053,6 +1053,7 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 		case MCODE_F_LCASE:              return api.lcaseFunc();
 		case MCODE_F_LEN:                return api.lenFunc();
 		case MCODE_F_MAX:                return api.maxFunc();
+		case MCODE_F_MENU_SHOW:          return api.menushowFunc();
 		case MCODE_F_MIN:                return api.minFunc();
 		case MCODE_F_MOD:                return api.modFunc();
 		case MCODE_F_MSGBOX:             return api.msgBoxFunc();
@@ -1646,6 +1647,372 @@ void FarMacroApi::msgBoxFunc()
 	auto Buf = FARString(title) + L"\n" + text;
 	auto Items = reinterpret_cast<const wchar_t* const*>(Buf.CPtr());
 	PushInteger(1 + FarMessageFn(-1, Flags, nullptr, Items, 0, 0));
+}
+
+//S=Menu.Show(Items[,Title[,Flags[,FindOrFilter[,X[,Y]]]]])
+//Flags:
+//0x001 - BoxType
+//0x002 - BoxType
+//0x004 - BoxType
+//0x008 - возвращаемый результат - индекс или строка
+//0x010 - разрешена отметка нескольких пунктов
+//0x020 - отсортировать (без учёта регистра)
+//0x040 - убирать дублирующиеся пункты
+//0x080 - автоматически назначать хоткеи |= VMENU_AUTOHIGHLIGHT
+//0x100 - FindOrFilter - найти или отфильтровать
+//0x200 - автоматическая нумерация строк
+//0x400 - однократное выполнение цикла меню
+//0x800 -
+void FarMacroApi::menushowFunc()
+{
+	auto Params = parseParams(6);
+	auto& VY = Params[5];
+	auto& VX = Params[4];
+	auto& VFindOrFilter = Params[3];
+	const auto Flags = static_cast<DWORD>(Params[2].asInteger());
+	auto& Title = Params[1];
+
+	if (Title.isUnknown())
+		Title = L"";
+
+	const auto ReplaceCRLF = [](std::wstring& Str)
+	{
+		size_t Pos = 0;
+		while ((Pos = Str.find(L"\r\n", Pos)) != std::wstring::npos)
+		{
+			Str.erase(Pos, 1);
+			++Pos;
+		}
+	};
+
+	std::wstring strTitle = Title.toString();
+	std::wstring strBottom;
+	std::wstring strItems = Params[0].toString();
+	ReplaceCRLF(strItems);
+
+	if (strItems.empty() || strItems.back() != L'\n')
+		strItems += L'\n';
+
+	TVar Result(-1);
+	int BoxType = (Flags & 0x7) ? (Flags & 0x7) - 1 : 3;
+	bool bResultAsIndex = (Flags & 0x08) != 0;
+	bool bMultiSelect = (Flags & 0x010) != 0;
+	bool bSorting = (Flags & 0x20) != 0;
+	bool bPacking = (Flags & 0x40) != 0;
+	bool bAutohighlight = (Flags & 0x80) != 0;
+	bool bSetMenuFilter = (Flags & 0x100) != 0;
+	bool bAutoNumbering = (Flags & 0x200) != 0;
+	bool bExitAfterNavigate = (Flags & 0x400) != 0;
+	int X = -1;
+	int Y = -1;
+	DWORD MenuFlags = VMENU_WRAPMODE;
+
+	int nLeftShift = 0;
+	if (bAutoNumbering)
+	{
+		for (auto numlines = std::count(strItems.begin(), strItems.end(), L'\n'); numlines; numlines /= 10)
+		{
+			nLeftShift++;
+		}
+		nLeftShift += 3;
+	}
+
+	if (!VX.isUnknown())
+		X = static_cast<int>(VX.toInteger());
+
+	if (!VY.isUnknown())
+		Y = static_cast<int>(VY.toInteger());
+
+	if (bAutohighlight)
+		MenuFlags |= VMENU_AUTOHIGHLIGHT;
+
+	ReplaceCRLF(strTitle);
+	if (const auto PosLF = strTitle.find(L'\n'); PosLF != std::wstring::npos)
+	{
+		strBottom = strTitle.substr(PosLF + 1);
+		strTitle.resize(PosLF);
+	}
+
+	struct LocalItem
+	{
+		DWORD Flags = 0;
+		std::wstring Name;
+	};
+
+	std::vector<LocalItem> MenuItems;
+	size_t CurrentPos = 0;
+	for (auto PosLF = strItems.find(L'\n'); PosLF != std::wstring::npos; PosLF = strItems.find(L'\n', CurrentPos))
+	{
+		LocalItem NewItem;
+		const size_t SubstrLen = PosLF - CurrentPos;
+
+		if (SubstrLen > 0)
+		{
+			NewItem.Name = strItems.substr(CurrentPos, SubstrLen);
+
+			const auto CharToFlag = [](wchar_t c) -> DWORD
+			{
+				switch (c)
+				{
+				case L'\x1': return LIF_SEPARATOR;
+				case L'\x2': return LIF_CHECKED;
+				case L'\x3': return LIF_DISABLE;
+				case L'\x4': return LIF_GRAYED;
+				default:     return 0;
+				}
+			};
+
+			const auto NewBegin = std::find_if(NewItem.Name.begin(), NewItem.Name.end(), [&](wchar_t c)
+			{
+				const DWORD Flag = CharToFlag(c);
+				NewItem.Flags |= Flag;
+				return !Flag;
+			});
+			NewItem.Name.erase(NewItem.Name.begin(), NewBegin);
+		}
+
+		MenuItems.emplace_back(std::move(NewItem));
+		CurrentPos = PosLF + 1;
+	}
+
+	if (bSorting)
+	{
+		const auto IsSeparator = [](const LocalItem& Item)
+		{
+			return (Item.Flags & LIF_SEPARATOR) != 0;
+		};
+
+		const auto Less = [](const LocalItem& a, const LocalItem& b)
+		{
+			FARString src1(a.Name.c_str()), src2(b.Name.c_str());
+			FARString strName1, strName2;
+			HiText2Str(strName1, src1);
+			HiText2Str(strName2, src2);
+			return NumStrCmpI(strName1, strName2) < 0;
+		};
+
+		for (auto It = MenuItems.begin(); It != MenuItems.end(); )
+		{
+			It = std::find_if_not(It, MenuItems.end(), IsSeparator);
+			const auto End = std::find_if(It, MenuItems.end(), IsSeparator);
+			std::stable_sort(It, End, Less);
+			It = End;
+		}
+	}
+
+	if (bPacking)
+	{
+		std::unordered_set<std::wstring> Seen;
+		std::vector<LocalItem> Packed;
+		Packed.reserve(MenuItems.size());
+
+		for (auto& Item : MenuItems)
+		{
+			if ((Item.Flags & LIF_SEPARATOR) || Seen.insert(Item.Name).second)
+				Packed.emplace_back(std::move(Item));
+		}
+
+		MenuItems = std::move(Packed);
+	}
+
+	if (bAutoNumbering)
+	{
+		int LineCount = 0;
+		FARString strFormatted;
+
+		for (auto& Item : MenuItems)
+		{
+			if (!(Item.Flags & LIF_SEPARATOR))
+			{
+				LineCount++;
+				strFormatted.Format(L"%*d - %ls", nLeftShift - 3, LineCount, Item.Name.c_str());
+				Item.Name = strFormatted.CPtr();
+			}
+		}
+	}
+
+	VMenu Menu(strTitle.c_str(), nullptr, 0, ScrY - 4, MenuFlags);
+	Menu.SetBottomTitle(strBottom.c_str());
+	Menu.SetPosition(X, Y, 0, 0);
+	Menu.SetBoxType(BoxType);
+
+	for (const auto& Item : MenuItems)
+	{
+		MenuItemEx NewItem;
+		NewItem.Flags = Item.Flags;
+		NewItem.strName = Item.Name.c_str();
+		Menu.AddItem(&NewItem);
+	}
+
+	if (!VFindOrFilter.isUnknown() && !bSetMenuFilter)
+	{
+		if (VFindOrFilter.isInteger() || VFindOrFilter.isDouble())
+		{
+			const int Pos = static_cast<int>(VFindOrFilter.toInteger());
+			if (Pos - 1 >= 0)
+				Menu.SetSelectPos(Pos - 1, 1);
+			else
+				Menu.SetSelectPos(Menu.GetItemCount() + Pos, 1);
+		}
+		else if (VFindOrFilter.isString())
+		{
+			Menu.SetSelectPos(std::max(0, Menu.FindItem(0, VFindOrFilter.toString())), 1);
+		}
+	}
+
+	Menu.Show();
+
+	if (bSetMenuFilter && !VFindOrFilter.isUnknown())
+	{
+		FARString NewStr = VFindOrFilter.toString();
+		Menu.VMProcess(MCODE_F_MENU_FILTERSTR, &NewStr, 1);
+	}
+
+	int SelectedPos = Menu.GetSelectPos();
+	int PrevSelectedPos = SelectedPos;
+	FarKey LastKey = 0;
+
+	while (!Menu.Done())
+	{
+		const FarKey Key = Menu.ReadInput();
+		SelectedPos = Menu.GetSelectPos();
+		LastKey = Key;
+
+		switch (Key)
+		{
+			case KEY_NUMPAD0:
+			case KEY_INS:
+				if (bMultiSelect)
+				{
+					if (const auto* Item = Menu.GetItemPtr(SelectedPos); Item && !(Item->Flags & LIF_SEPARATOR))
+					{
+						Menu.SetCheck(Menu.GetCheck(SelectedPos) ? 0 : 1, SelectedPos);
+						Menu.FastShow();
+					}
+				}
+				break;
+
+			case KEY_CTRLADD:
+			case KEY_CTRLSUBTRACT:
+			case KEY_CTRLMULTIPLY:
+				if (bMultiSelect)
+				{
+					for (int i = 0, Count = Menu.GetItemCount(); i < Count; ++i)
+					{
+						const auto* Item = Menu.GetItemPtr(i);
+						if (!Item || !Item->IsVisible() || (Item->Flags & LIF_SEPARATOR))
+							continue;
+
+						if (Key == KEY_CTRLADD || (Key == KEY_CTRLMULTIPLY && !Menu.GetCheck(i)))
+							Menu.SetCheck(1, i);
+						else
+							Menu.SetCheck(0, i);
+					}
+					Menu.FastShow();
+				}
+				break;
+
+			case KEY_CTRLA:
+			{
+				int ItemCount = Menu.GetShowItemCount();
+				if (ItemCount > ScrY - 4)
+					ItemCount = ScrY - 4;
+				Menu.SetMaxHeight(ItemCount);
+				Menu.Show();
+				break;
+			}
+
+			case KEY_BREAK:
+				Menu.SetExitCode(-1);
+				break;
+
+			default:
+				Menu.ProcessInput();
+				break;
+		}
+
+		SelectedPos = Menu.GetSelectPos();
+		if (bExitAfterNavigate && !Menu.Done() && PrevSelectedPos != SelectedPos)
+		{
+			Menu.SetExitCode(-1);
+			break;
+		}
+
+		PrevSelectedPos = SelectedPos;
+	}
+
+	if (Menu.GetExitCode() >= 0)
+	{
+		const auto GetItemName = [&](int Index) -> const wchar_t*
+		{
+			const auto* Item = Menu.GetItemPtr(Index);
+			if (!Item)
+				return L"";
+
+			const wchar_t* Name = Item->strName.CPtr();
+			if (!(Item->Flags & LIF_SEPARATOR) && nLeftShift > 0 && static_cast<int>(wcslen(Name)) >= nLeftShift)
+				return Name + nLeftShift;
+
+			return Name;
+		};
+
+		SelectedPos = Menu.GetExitCode();
+		if (bMultiSelect)
+		{
+			std::wstring StrResult;
+
+			for (int i = 0, Count = Menu.GetItemCount(); i < Count; ++i)
+			{
+				if (Menu.GetCheck(i))
+				{
+					if (bResultAsIndex)
+						StrResult += std::to_wstring(i + 1);
+					else
+						StrResult += GetItemName(i);
+
+					StrResult += L'\n';
+				}
+			}
+
+			if (!StrResult.empty())
+			{
+				Result = StrResult.c_str();
+			}
+			else if (bResultAsIndex)
+			{
+				Result = std::to_wstring(SelectedPos + 1).c_str();
+			}
+			else
+			{
+				Result = GetItemName(SelectedPos);
+			}
+		}
+		else if (!bResultAsIndex)
+		{
+			Result = GetItemName(SelectedPos);
+		}
+		else
+		{
+			Result = SelectedPos + 1;
+		}
+	}
+	else if (bExitAfterNavigate)
+	{
+		if (LastKey == KEY_ESC || LastKey == KEY_F10 || LastKey == KEY_BREAK)
+			Result = -(SelectedPos + 1);
+		else
+			Result = SelectedPos + 1;
+	}
+	else if (bResultAsIndex)
+	{
+		Result = 0;
+	}
+	else
+	{
+		Result = L"";
+	}
+
+	PushValue(Result);
 }
 
 // V=Panel.Select(panelType,Action[,Mode[,Items]])
