@@ -851,8 +851,8 @@ LONG_PTR WINAPI KeyMacro::AssignMacroDlgProc(HANDLE hDlg, int Msg, int Param1, L
 				return FALSE;
 
 			// Было что-то уже нажато и Enter`ом подтверждаем
-			if (LastKey && (Param2 == KEY_ENTER || Param2 == KEY_NUMENTER))
-				return FALSE;
+			if (Param2 == KEY_ENTER || Param2 == KEY_NUMENTER)
+				return !LastKey;
 
 			KeyIsValid = true;
 		}
@@ -923,6 +923,8 @@ LONG_PTR WINAPI KeyMacro::AssignMacroDlgProc(HANDLE hDlg, int Msg, int Param1, L
 				// здесь - здесь мы нажимали "Нет", ну а на нет и суда нет
 				//  и значит очистим поле ввода.
 				strKeyText.Clear();
+				KMParam->MacroKey = 0;
+				Param2 = 0;
 			}
 		}
 
