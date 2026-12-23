@@ -503,8 +503,10 @@ static uint64_t GetFgBgFromTable(lua_State *L, const char *Names[2])
 	uint64_t ret = 0;
 	for (int i = 0; i < 2; i++) {
 		lua_getfield(L, -1, Names[i]);
-		if (lua_isnumber(L, -1)) {
-			ret = (uint64_t)lua_tonumber(L, -1)  & 0x00FFFFFF;
+		int success = 0;
+		INT64 val = check64(L, -1, &success);
+		if (success) {
+			ret = (uint64_t)val & 0x00FFFFFF;
 			i = 2; //to end the loop
 		}
 		lua_pop(L, 1);
@@ -570,16 +572,31 @@ uint64_t GetFarColor(lua_State *L, int pos, struct FarTrueColorForeAndBack *full
 
 		return ret | (*basecolor & 0xFFFF);
 	}
-	else if (lua_isnumber(L, pos))
-	{
-		*basecolor = lua_tointeger(L, pos) & 0xFF;
-	}
 	else if (lua_isnoneornil(L, pos))
 	{
 		*basecolor = 0x0F;
 	}
 	else
-		return luaL_typerror(L, pos, "table or number");
+	{
+		int success = 0;
+		INT64 val64 = check64(L, pos, &success);
+		if (!success)
+			return luaL_typerror(L, pos, "table, number or bit64");
+
+		uint64_t val = (uint64_t)val64;
+		*basecolor = (int)(val & 0xFFFF);
+		if (val & FOREGROUND_TRUECOLOR)
+		{
+			*isTrueColor = 1;
+			FarTrueColorFromRGB(&fullcolor->Fore, (DWORD)((val >> 16) & 0xFFFFFF), 1);
+		}
+		if (val & BACKGROUND_TRUECOLOR)
+		{
+			*isTrueColor = 1;
+			FarTrueColorFromRGB(&fullcolor->Back, (DWORD)((val >> 40) & 0xFFFFFF), 1);
+		}
+		return val;
+	}
 
 	return *basecolor;
 }
