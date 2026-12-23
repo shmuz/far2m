@@ -56,22 +56,23 @@ class TVar
 		{
 			int64_t inum = 0;
 			double dnum;
-			void* ptr;
 		};
 		std::wstring str;
 
 	public:
-		TVar() {}
+		TVar() = default;
 		TVar(int64_t);
 		TVar(const wchar_t*);
 		TVar(int);
 		TVar(double);
-		TVar(const TVar&);
-		~TVar() {}
+		TVar(const TVar&) = default;
+		TVar(TVar&&) = default;
+		TVar& operator=(const TVar&) = default;
+		TVar& operator=(TVar&&) = default;
+		~TVar() = default;
 
 	public:
 		TVarType type() const { return vType; }
-		void SetType(TVarType newType) { vType = newType; }
 
 		bool isString()  const { return vType == vtString;  }
 		bool isInteger() const { return vType == vtInteger; }
@@ -80,17 +81,17 @@ class TVar
 		bool isUnknown() const { return vType == vtUnknown;  }
 		bool isNumericZero() const;
 
-		double d()         const;
-		int64_t i()        const;
+		double d()         const { return asDouble(); }
+		int64_t i()        const { return asInteger(); }
 		const wchar_t *s() const;
 
 		const wchar_t *toString();
 		double toDouble();
 		int64_t toInteger();
 
-		int64_t getInteger() const;
-		int32_t getInt32() const;
-		double getDouble() const;
+		int64_t getInteger() const { return asInteger(); }
+		int32_t getInt32()   const { return static_cast<int32_t>(asInteger()); }
+		double getDouble()   const { return asDouble(); }
 
 		double asDouble() const;
 		int64_t asInteger() const;

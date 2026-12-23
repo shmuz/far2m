@@ -910,7 +910,6 @@ void KeyMacro::CallFar(int CheckCode, const FarMacroCall* Data)
 		//case MCODE_F_EDITOR_DELLINE:   implemented_in_lua;
 		//case MCODE_F_EDITOR_INSSTR:    implemented_in_lua;
 		//case MCODE_F_EDITOR_SETSTR:    implemented_in_lua;
-		//case MCODE_F_MENU_SHOW:        implemented_in_lua_partially;
 
 		case MCODE_F_USERMENU:
 			return ShowUserMenu(Data->Count, Data->Values);
@@ -1416,7 +1415,7 @@ void FarMacroApi::itowFunc()
 {
 	auto Params = parseParams(2);
 
-	if (Params[0].isInteger() || Params[0].isDouble())
+	if (Params[0].isNumber())
 	{
 		wchar_t value[80];
 		int Radix = static_cast<int>(Params[1].toInteger());
@@ -1469,7 +1468,7 @@ void FarMacroApi::keyFunc()
 	auto Params = parseParams(1);
 	FARString strKeyText;
 
-	if (Params[0].isInteger() || Params[0].isDouble())
+	if (Params[0].isNumber())
 	{
 		if (Params[0].asInteger())
 			KeyToText(static_cast<int>(Params[0].asInteger()), strKeyText);
@@ -1843,7 +1842,7 @@ void FarMacroApi::menushowFunc()
 
 	if (!VFindOrFilter.isUnknown() && !bSetMenuFilter)
 	{
-		if (VFindOrFilter.isInteger() || VFindOrFilter.isDouble())
+		if (VFindOrFilter.isNumber())
 		{
 			const int Pos = static_cast<int>(VFindOrFilter.toInteger());
 			if (Pos - 1 >= 0)
@@ -2398,8 +2397,11 @@ void FarMacroApi::dlggetvalueFunc()
 
 	if (Dlg && CtrlObject->Macro.GetArea() == MACROAREA_DIALOG)
 	{
-		if (Params[0].isUnknown() || ((Params[0].isInteger() || Params[0].isDouble()) && Index < -1))
+		if (Params[0].isUnknown() || (Params[0].isNumber() && Index < -1))
 			Index = Dlg->GetDlgFocusPos();
+
+		if (Params[1].isUnknown() || (Params[1].isNumber() && InfoID < 0))
+			InfoID = 0;
 
 		const DialogItemEx *DlgItem = Dlg->GetAllItem();
 
@@ -2589,17 +2591,16 @@ void FarMacroApi::editorposFunc()
 							esp.TopScreenLine=-1;
 
 						break;
+
 					case 5: // LeftPos
-					{
-						int Delta=Where-1-ei.LeftPos;
-						esp.LeftPos=Where-1;
-
-						if (esp.LeftPos < 0)
-							esp.LeftPos=-1;
-
-						esp.CurPos=ei.CurPos+Delta;
+						if (Where > 0)
+						{
+							esp.LeftPos = Where - 1;
+							esp.CurPos = ei.CurPos + (esp.LeftPos - ei.LeftPos);
+							if (esp.CurPos < 0)
+								esp.CurPos = 0;
+						}
 						break;
-					}
 					case 6: // Overtype
 						esp.Overtype=Where;
 						break;
@@ -3222,7 +3223,7 @@ void FarMacroApi::absFunc()
 		{
 			auto i = Params[0].asInteger();
 			if (i == INT64_MIN)
-				Result = 0;
+				Result = -static_cast<double>(i);
 			else if (i < 0)
 				Result = -i;
 			else

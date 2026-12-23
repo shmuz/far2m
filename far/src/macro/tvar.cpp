@@ -51,7 +51,7 @@ static const wchar_t *toString(int64_t num)
 static const wchar_t *toString(double num)
 {
 	static wchar_t str[256];
-	swprintf(str, ARRAYSIZE(str)-1, L"%.14g", num);
+	swprintf(str, ARRAYSIZE(str), L"%.14g", num);
 	return str;
 }
 
@@ -63,7 +63,7 @@ TVar::TVar(int64_t v) :
 
 TVar::TVar(int v) :
 	vType(vtInteger),
-	inum((int64_t)v)
+	inum(v)
 {
 }
 
@@ -80,64 +80,58 @@ TVar::TVar(const wchar_t *v) :
 {
 }
 
-TVar::TVar(const TVar& v) :
-	vType(v.vType),
-	inum(v.inum),
-	str(v.str)
-{
-}
-
-int64_t TVar::i() const
-{
-	return isInteger() ? inum : isDouble() ? (int64_t)dnum : _wtoi64(str.c_str());
-}
-
-double TVar::d() const
-{
-	wchar_t *endptr;
-	return isDouble() ? dnum : isInteger() ? (double)inum : wcstod(str.c_str(), &endptr);
-}
-
 const wchar_t *TVar::s() const
 {
-	if (isUnknown())
-		return L"";
-
-	if (isString())
-		return str.c_str();
-
-	return isInteger()? (::toString(inum)) : (::toString(dnum));
+	switch (vType)
+	{
+		case vtString:
+			return str.c_str();
+		case vtInteger:
+			return ::toString(inum);
+		case vtDouble:
+			return ::toString(dnum);
+		default:
+			return L"";
+	}
 }
 
 const wchar_t *TVar::toString()
 {
-	wchar_t s[256] = {0};
-
 	switch (vType)
 	{
 		case vtDouble:
-			far_wcsncpy(s, ::toString(dnum),ARRAYSIZE(s));
+			str = ::toString(dnum);
 			break;
 		case vtInteger:
-			far_wcsncpy(s, ::toString(inum),ARRAYSIZE(s));
+			str = ::toString(inum);
 			break;
 		case vtString:
 			return str.c_str();
 		case vtUnknown:
+			str.clear();
 			break;
 	}
 
-	str = s;
 	vType = vtString;
 	return str.c_str();
 }
 
 int64_t TVar::toInteger()
 {
-	if (vType == vtString)
-		inum = _wtoi64(str.c_str());
-	else if (vType == vtDouble)
-		inum=(int64_t)dnum;
+	switch (vType)
+	{
+		case vtInteger:
+			return inum;
+		case vtDouble:
+			inum = static_cast<int64_t>(dnum);
+			break;
+		case vtString:
+			inum = _wtoi64(str.c_str());
+			break;
+		case vtUnknown:
+			inum = 0;
+			break;
+	}
 
 	vType = vtInteger;
 	return inum;
@@ -145,67 +139,37 @@ int64_t TVar::toInteger()
 
 double TVar::toDouble()
 {
-	if (vType == vtString)
+	switch (vType)
 	{
-		wchar_t *endptr;
-		dnum = wcstod(str.c_str(), &endptr);
+		case vtDouble:
+			return dnum;
+		case vtInteger:
+			dnum = static_cast<double>(inum);
+			break;
+		case vtString:
+			dnum = wcstod(str.c_str(), nullptr);
+			break;
+		case vtUnknown:
+			dnum = 0.0;
+			break;
 	}
-	else if (vType == vtInteger)
-		dnum=(double)inum;
 
 	vType = vtDouble;
 	return dnum;
 }
 
-int64_t TVar::getInteger() const
-{
-	if (vType == vtString)
-		return _wtoi64(str.c_str());
-	else if (vType == vtDouble)
-		return static_cast<int64_t>(dnum);
-	else
-		return inum;
-}
-
-int32_t TVar::getInt32() const
-{
-	return static_cast<int32_t>(getInteger());
-}
-
-double TVar::getDouble() const
-{
-	double ret = dnum;
-
-	if (vType == vtString)
-	{
-		wchar_t *endptr;
-		ret = wcstod(str.c_str(), &endptr);
-	}
-	else if (vType == vtInteger)
-		ret = (double)inum;
-
-	return ret;
-};
-
 int64_t TVar::asInteger() const
 {
 	switch (vType)
 	{
-	case vtInteger:
-	case vtUnknown:
-		return inum;
-
-	case vtDouble:
-		return dnum;
-
-	case vtString:
-		{
-			long long val;
-			return 1 == swscanf(str.c_str(), L"%lld", &val) ? val : 0;
-		}
-
-	default:
-		return 0;
+		case vtInteger:
+			return inum;
+		case vtDouble:
+			return static_cast<int64_t>(dnum);
+		case vtString:
+			return _wtoi64(str.c_str());
+		default:
+			return 0;
 	}
 }
 
@@ -213,21 +177,14 @@ double TVar::asDouble() const
 {
 	switch (vType)
 	{
-	case vtInteger:
-	case vtUnknown:
-		return inum;
-
-	case vtDouble:
-		return dnum;
-
-	case vtString:
-		{
-			double val;
-			return 1 == swscanf(str.c_str(), L"%lf", &val) ? val : 0;
-		}
-
-	default:
-		return 0;
+		case vtDouble:
+			return dnum;
+		case vtInteger:
+			return static_cast<double>(inum);
+		case vtString:
+			return wcstod(str.c_str(), nullptr);
+		default:
+			return 0.0;
 	}
 }
 
@@ -235,11 +192,11 @@ bool TVar::isNumericZero() const
 {
 	switch (vType)
 	{
-	case vtInteger:
-	case vtDouble:
-		return dnum == 0.0;
-
-	default:
-		return false;
+		case vtInteger:
+			return inum == 0;
+		case vtDouble:
+			return dnum == 0.0;
+		default:
+			return false;
 	}
 }
