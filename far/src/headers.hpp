@@ -160,6 +160,7 @@ inline const T Round(const T &a, const T &b) { return a/b+(a%b*2>b?1:0); }
 #include <farplug-wide.h>
 #include "farwinapi.hpp"
 #include "cvtname.hpp"
+#include "ScopeGuard.hpp"
 
 //#define WINPORT(N) N
 
@@ -175,16 +176,6 @@ inline const T Round(const T &a, const T &b) { return a/b+(a%b*2>b?1:0); }
 #else
 #define SELF_TEST(code)
 #endif
-
-//------------------------------------------------------------------------------
-#define DETAIL_CONCATENATE_IMPL(s1, s2) s1 ## s2
-#define CONCATENATE(s1, s2) DETAIL_CONCATENATE_IMPL(s1, s2)
-
-#define ANONYMOUS_VARIABLE(str) CONCATENATE(str, __LINE__)
-
-#define SCOPED_ACTION(RAII_type) \
-const RAII_type ANONYMOUS_VARIABLE(scoped_object_)
-//------------------------------------------------------------------------------
 
 #define FARLOG(fmt, ...) FarLog("%s:%d: " fmt, __func__, __LINE__, ##__VA_ARGS__)
 #if defined(__GNUC__) || defined(__clang__)

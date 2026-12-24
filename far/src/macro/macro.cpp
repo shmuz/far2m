@@ -343,8 +343,8 @@ void KeyMacro::RestoreMacroChar() const
 struct GetMacroData
 {
 	FARMACROAREA Area;
-	const wchar_t *Code;
-	const wchar_t *Description;
+	FARString Code;
+	FARString Description;
 	MACROFLAGS_MFLAGS Flags;
 	bool IsKeyboardMacro;
 };
