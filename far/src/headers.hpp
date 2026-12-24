@@ -186,7 +186,12 @@ inline const T Round(const T &a, const T &b) { return a/b+(a%b*2>b?1:0); }
 const RAII_type ANONYMOUS_VARIABLE(scoped_object_)
 //------------------------------------------------------------------------------
 
-int Log(const char* Format, ...);
+#define FARLOG(fmt, ...) FarLog("%s:%d: " fmt, __func__, __LINE__, ##__VA_ARGS__)
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((format(printf, 1, 2)))
+#endif
+int FarLog(const char* Format, ...);
+
 inline bool IsPointer(void *p) {
 	return p != INVALID_HANDLE_VALUE && reinterpret_cast<uintptr_t>(p) >= 0x10000;
 }

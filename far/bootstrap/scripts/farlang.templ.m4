@@ -17819,17 +17819,6 @@ MacroDeleteKey
 "Макроклавіша '%ls' буде видалена."
 "Макраклавіша '%ls' будзе выдалена."
 
-MacroCommonReDefinedKey
-"Общая макроклавиша '%ls' уже определена."
-"Common macro key '%ls' already defined."
-"Klávesa pro běžné makro '%ls' již je definována."
-"Gemeinsames Makro '%ls' bereits definiert."
-""%ls" közös makróbill. foglalt"
-"Skrót '%ls' jest już zdefiniowany."
-"Tecla de macro '%ls' ya ha sido definida."
-"Спільна макроклавіша '%ls' вже визначена."
-"Агульная макраклавіша '%ls' ужо вызначана."
-
 MacroCommonDeleteKey
 "Общая макроклавиша '%ls' будет удалена."
 "Common macro key '%ls' will be removed."
