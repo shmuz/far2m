@@ -1188,8 +1188,7 @@ local function ProcessRecordedMacro (Mode, Key, code, flags, description)
   macro.index = existing and existing.index or #LoadedMacros+1
   LoadedMacros[macro.index] = macro
 
-  for i=1,numkeys do
-    local k = keys[i]
+  for _,k in ipairs(keys) do
     Areas[area][k] = Areas[area][k] or {}
     Areas[area][k].recorded = macro
   end
