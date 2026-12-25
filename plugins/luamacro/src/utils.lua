@@ -307,52 +307,44 @@ local function export_GetContentData (filename, colnames)
   return tOut
 end
 
-local ExpandKey do -- измеренное время исполнения на ключе "CtrlAltShiftF12" = ??? (Lua); 2.3uS (LuaJIT);
-  local t={}
-
-  ExpandKey = function (key)
-    local ctrl,alt,rest
-    key = key:lower()
-    local start = 1
-    for _=1,3 do
-      local from,to,word = string_find(key, "^([lr]?ctrl)", start)
-      if from then ctrl = ctrl or word
+-- измеренное время исполнения на ключе "CtrlAltShiftF12" = ??? (Lua); 2.3uS (LuaJIT);
+local function ExpandKey (key)
+  local ctrl,alt,rest
+  key = key:lower()
+  local start = 1
+  for _=1,3 do
+    local from,to,word = string_find(key, "^([lr]?ctrl)", start)
+    if from then ctrl = ctrl or word
+    else
+      from,to,word = string_find(key, "^([lr]?alt)", start)
+      if from then alt = alt or word
       else
-        from,to,word = string_find(key, "^([lr]?alt)", start)
-        if from then alt = alt or word
-        else
-          from,to,word = string_find(key, "^(shift)", start)
-          if from then rest = rest or word
-          else break
-          end
+        from,to,word = string_find(key, "^(shift)", start)
+        if from then rest = rest or word
+        else break
         end
       end
-      start = to+1
     end
-    rest = (rest or "")..string_sub(key, start)
-    ctrl, alt = ctrl or "", alt or ""
+    start = to+1
+  end
+  rest = (rest or "")..string_sub(key, start)
+  ctrl, alt = ctrl or "", alt or ""
 
-    if ctrl=="ctrl" then
-      if alt=="alt" then
-        t[1] = "lctrllalt"..rest; t[2] = "lctrlralt"..rest
-        t[3] = "rctrllalt"..rest; t[4] = "rctrlralt"..rest
-        return t,4
-      else
-        t[1] = "lctrl"..alt..rest
-        t[2] = "rctrl"..alt..rest
-        return t,2
-      end
+  local t
+  if ctrl=="ctrl" then
+    if alt=="alt" then
+      t = { "lctrllalt"..rest; "lctrlralt"..rest; "rctrllalt"..rest; "rctrlralt"..rest; }
     else
-      if alt=="alt" then
-        t[1] = ctrl.."lalt"..rest
-        t[2] = ctrl.."ralt"..rest
-        return t,2
-      else
-        t[1] = ctrl..alt..rest
-        return t,1
-      end
+      t = { "lctrl"..alt..rest; "rctrl"..alt..rest; }
+    end
+  else
+    if alt=="alt" then
+      t = { ctrl.."lalt"..rest; ctrl.."ralt"..rest; }
+    else
+      t = { ctrl..alt..rest }
     end
   end
+  return t
 end
 
 local function AddRegularMacro (srctable, FileName)
@@ -410,9 +402,7 @@ local function AddRegularMacro (srctable, FileName)
       else
         local keyFound = {} -- prevent multiple inclusions
         for k in macro.key:lower():gmatch("%S+") do
-          local t,n = ExpandKey(k)
-          for i=1,n do
-            local normkey = t[i]
+          for _,normkey in ipairs(ExpandKey(k)) do
             if not keyFound[normkey] then
               arTable[normkey] = arTable[normkey] or {}
               table.insert(arTable[normkey], macro)
@@ -480,9 +470,7 @@ local function AddRecordedMacro (srctable, filename)
   end
 
   local macro = { FileName=filename }
-  local t,n = ExpandKey(key)
-  for i=1,n do
-    local normkey = t[i]
+  for _,normkey in ipairs(ExpandKey(key)) do
     arTable[normkey] = arTable[normkey] or {}
     arTable[normkey].recorded = macro
   end
@@ -629,9 +617,13 @@ local function EnumMacros (strArea, resetEnum)
       EnumState.index = EnumState.index + 1
       local macro = LoadedMacros[EnumState.index]
       if macro then
-        if not macro.disabled and macro.area and macro.area:lower():find(area) then
-          LastMessage = pack(macro.key, macro.description or "")
-          return LastMessage
+        if not macro.disabled and macro.area then
+          for ar in macro.area:lower():gmatch("%S+") do
+            if ar == area then
+              LastMessage = pack(macro.key, macro.description or "")
+              return LastMessage
+            end
+          end
         end
       else
         EnumState.index = 0
@@ -1174,11 +1166,10 @@ local function ProcessRecordedMacro (Mode, Key, code, flags, description)
   local Area = GetTrueAreaName(Mode)
   local area, key = Area:lower(), Key:lower()
 
-  local keys,numkeys = ExpandKey(Key)
+  local keys = ExpandKey(Key)
 
   if code == "" then -- удаление
-    for i=1,numkeys do
-      local k = keys[i]
+    for _,k in ipairs(keys) do
       local m = Areas[area][k] and Areas[area][k].recorded or
                 Areas["common"][k] and Areas["common"][k].recorded
       if m then

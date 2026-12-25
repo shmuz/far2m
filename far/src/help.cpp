@@ -358,12 +358,6 @@ bool Help::ReadHelp(const wchar_t *Mask)
 				continue;
 			}
 
-			if (strKeyName.At(0) == L'~')
-			{
-				MI++;
-				continue;
-			}
-
 			ReplaceStrings(strKeyName,L"~",L"~~",-1);
 			ReplaceStrings(strKeyName,L"#",L"##",-1);
 			ReplaceStrings(strKeyName,L"@",L"@@",-1);
