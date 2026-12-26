@@ -9,7 +9,7 @@ local MacroDirs
 
 local F = far.Flags
 local type = type
-local string_find, string_sub = string.find, string.sub
+local string_find, string_match, string_sub = string.find, string.match, string.sub
 local band, bor = bit64.band, bit64.bor
 local JoinPath = win.JoinPath
 local MacroCallFar = Shared.MacroCallFar
@@ -657,25 +657,25 @@ local function ErrMsgLoad (msg, filename, isMoonScript, mode)
 
   if mode=="run" then
     local fname, line, found
-    fname = msg:match("^error loading module .- from file '([^\n]+)':")
+    fname = string_match(msg, "^error loading module .- from file '([^\n]+)':")
     if fname then
       found = true
-      line = tonumber(msg:match("^.-\n.-:(%d+):"))
+      line = tonumber(string_match(msg, "^.-\n.-:(%d+):"))
     else
-      fname,line = msg:match("^(.-):(%d+):")
+      fname,line = string_match(msg, "^(.-):(%d+):")
       if fname then
         line = tonumber(line)
         if string_sub(fname,1,3) ~= "..." then
           found = true
         else
           fname = string_sub(fname,4)
-          local middle = fname:match("^[^/]*/[^/]+/")
+          local middle = string_match(fname, "^[^/]*/[^/]+/")
           if middle then
-            local from = string_find(filename:lower(), middle:lower(), 1, true)
+            local from = string_find(string.lower(filename), string.lower(middle), 1, true)
             if from then
               fname = string_sub(filename,1,from-1) .. fname
               local attr = win.GetFileAttr(fname)
-              found = attr and not attr:find("d")
+              found = attr and not string_find(attr, "d")
             end
           end
         end
@@ -691,7 +691,7 @@ local function ErrMsgLoad (msg, filename, isMoonScript, mode)
   else
     if 2 == far.Message(msg, title, "OK;Edit", "wl") then
       local pattern = isMoonScript and "%[(%d+)%] >>" or "^[^\n]-:(%d+):"
-      local line = tonumber(msg:match(pattern))
+      local line = tonumber(string_match(msg, pattern))
       editor.Editor(filename,nil,nil,nil,nil,nil,nil,line or 1,nil,65001)
     end
   end
