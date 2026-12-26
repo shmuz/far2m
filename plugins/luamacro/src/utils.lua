@@ -635,19 +635,23 @@ local function EnumMacros (strArea, resetEnum)
 end
 
 local function GetMoonscriptLineNumber (filename, line)
-  local line_tables = require("moonscript.line_tables")
-  local errors = require("moonscript.errors")
-  local cache = {}
-  local table = line_tables["@"..filename]
-  if table then
-    return errors.reverse_line_number(filename, table, line, cache)
+  local line_tables = package.loaded["moonscript.line_tables"]
+  local tbl = line_tables and line_tables["@"..filename]
+  if tbl then
+    local ok, errors = pcall(require, "moonscript.errors")
+    if ok and errors.reverse_line_number then
+      local ok2, mline = pcall(errors.reverse_line_number, filename, tbl, tonumber(line), {})
+      if ok2 and type(mline) == "number" then
+        return mline
+      end
+    end
   end
 end
 
 -- ...nager\unicode_far\CommonProfile\Macros\scripts\test1.lua:9:
 -- attempt to perform arithmetic on a nil value
 
-local function ErrMsgLoad (msg, filename, isMoonScript, mode)
+local function ErrMsgLoad (msg, filename, isMoonScript, mode, stacklevelinfo)
   local title = isMoonScript and mode=="compile" and "MoonScript" or "LuaMacro"
 
   if type(msg)~="string" and type(msg)~="number" then
@@ -656,32 +660,20 @@ local function ErrMsgLoad (msg, filename, isMoonScript, mode)
   end
 
   if mode=="run" then
-    local fname, line, found
-    fname = string_match(msg, "^error loading module .- from file '([^\n]+)':")
+    local fname, line
+    fname = string_match(msg, "^error loading module .- from file '([^\n]+)':") or
+      string_match(msg, "^[^\n]-moonscript[^:\n]-:%d+: ([^\n]+): Failed to parse:")
     if fname then
-      found = true
-      line = tonumber(string_match(msg, "^.-\n.-:(%d+):"))
-    else
-      fname,line = string_match(msg, "^(.-):(%d+):")
-      if fname then
-        line = tonumber(line)
-        if string_sub(fname,1,3) ~= "..." then
-          found = true
-        else
-          fname = string_sub(fname,4)
-          local middle = string_match(fname, "^[^/]*/[^/]+/")
-          if middle then
-            local from = string_find(string.lower(filename), string.lower(middle), 1, true)
-            if from then
-              fname = string_sub(filename,1,from-1) .. fname
-              local attr = win.GetFileAttr(fname)
-              found = attr and not string_find(attr, "d")
-            end
-          end
-        end
+      line = string_match(msg, "^.-\n.-:(%d+):") or string_match(msg, "^.-\n %[(%d+)%] >>")
+      line = line and tonumber(line)
+    elseif stacklevelinfo then
+      fname, line = string_match(stacklevelinfo.source, "^@(.+)"), stacklevelinfo.currentline
+      if fname and line and string_find(fname, "%.[mM][oO][oO][nN]", -5) then
+        line = GetMoonscriptLineNumber(fname, line) or line
       end
     end
-    if found then
+    local attr = fname and win.GetFileAttr(fname)
+    if attr and not string_find(attr, "d") then
       if 2 == ErrMsg(msg, title, "OK;Edit", "wl") then
         editor.Editor(fname,nil,nil,nil,nil,nil,nil,line or 1,nil,65001)
       end
@@ -826,7 +818,22 @@ local function LoadMacros (unload, paths)
       for _,name in ipairs(FuncList2) do env[name]=DummyFunc; end
       setmetatable(env,gmeta)
       setfenv(f, env)
-      local ok, msg = xpcall(function() return f(FullPath, LoadCounter) end, debug.traceback)
+
+      local stacklevelinfo
+      local function errhandler (err)
+        local level = 2
+        while true do
+          local info = debug.getinfo(level, "Sl")
+          if not info or (info.what ~= "C" and info.what ~= "tail") then
+            stacklevelinfo = info
+            break
+          end
+          level = level + 1
+        end
+        return debug.traceback(err, 2)
+      end
+
+      local ok, msg = xpcall(function() return f(FullPath, LoadCounter) end, errhandler)
       if ok then
         for _,name in ipairs(FuncList1) do env[name]=nil; end
         for _,name in ipairs(FuncList2) do env[name]=nil; end
@@ -834,7 +841,7 @@ local function LoadMacros (unload, paths)
         numerrors=numerrors+1
         msg = RewriteMoonTraceback(msg)
         msg = string.gsub(msg,"\n\t","\n   ")
-        ErrMsgLoad(msg,FullPath,isMoonScript,"run")
+        ErrMsgLoad(msg,FullPath,isMoonScript,"run",stacklevelinfo)
       end
     end
 
