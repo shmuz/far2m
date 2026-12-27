@@ -49,7 +49,7 @@ end
 
 local SomeAreaNames = {
   "other", "viewer", "editor", "dialog", "menu", "help", "dialogautocompletion",
-  "grabber", "desktop", "memoedit", "common" -- "common" должен идти последним
+  "grabber", "memoedit", "common" -- "common" должен идти последним
 }
 
 local function GetTrueAreaName(Mode) return TrueAreaNames[Mode] end
@@ -86,8 +86,14 @@ local function FixInitialModules()
   for k in pairs(package.loaded) do initial_modules[k]=true end
 end
 
-local function CheckFileName (mask, name)
+local function CheckFileName (mask, name, name_is_required)
+  if not mask then return true end
+  if not name then return not name_is_required end
   return far.ProcessName("PN_CMPNAMELIST", mask, name, "PN_SKIPPATH")
+end
+
+local function IsMoonScriptFile(fname)
+  return fname and string_find(fname, "%.[mM][oO][oO][nN]", -5) ~= nil
 end
 
 local StringToFlags, FlagsToString do
@@ -151,15 +157,22 @@ local StringToFlags, FlagsToString do
   end
 end
 
-local function ReadIniFile (filename)
+local function OpenFileSkipBom(filename)
   local fp = io.open(filename)
+  if fp and fp:read(3) ~= "\239\187\191" then -- skip UTF-8 BOM
+    fp:seek("set", 0)
+  end
+  return fp
+end
+
+local function ReadIniFile (filename)
+  local fp = OpenFileSkipBom(filename)
   if not fp then return nil end
 
   local currsect = 1
   local t = { [currsect]={} }
   local numline = 0
 
-  if fp:read(3) ~= "\239\187\191" then fp:seek("set",0) end -- skip UTF-8 BOM
   for line in fp:lines() do
     numline = numline + 1
     local sect = line:match("^%s*%[([^%]]+)%]%s*$")
@@ -210,12 +223,13 @@ local function AddId (trg, src)
   end
 end
 
-local function EV_Handler (macros, filename, ...)
+local function EV_Handler (eventname, filename, ...)
   -- Get current priorities.
+  local macros = Events[eventname]
   local indexes,priorities = {},{}
   for i,m in ipairs(macros) do
     indexes[i],priorities[i] = i, -1
-    if (not m.filemask) or (filename and CheckFileName(m.filemask, filename)) then
+    if CheckFileName(m.filemask, filename) then
       if m.condition then
         local pr = m.condition(...)
         if pr then
@@ -239,51 +253,51 @@ local function EV_Handler (macros, filename, ...)
     if priorities[i] < 0 then break end
     local ret = macros[i].action(...)
     if ret then
-      if macros==Events.dialogevent or macros==Events.editorinput or macros==Events.synchroevent then
+      if eventname=="dialogevent" or eventname=="editorinput" or eventname=="synchroevent" then
         return ret
-      elseif macros==Events.consoleinput then
+      elseif eventname=="consoleinput" then
         if ret ~= 0 then return ret end
       end
     else
-      if macros==Events.mayexitfar then return false end
+      if eventname=="mayexitfar" then return false end
     end
   end
-  if macros==Events.mayexitfar then return true end
+  if eventname=="mayexitfar" then return true end
 end
 
 local function export_ProcessEditorEvent (EditorID, Event, Param)
-  return EV_Handler(Events.editorevent, editor.GetFileName(EditorID), EditorID, Event, Param)
+  return EV_Handler("editorevent", editor.GetFileName(EditorID), EditorID, Event, Param)
 end
 
 local function export_ProcessViewerEvent (ViewerID, Event, Param)
-  return EV_Handler(Events.viewerevent, viewer.GetFileName(ViewerID), ViewerID, Event, Param)
+  return EV_Handler("viewerevent", viewer.GetFileName(ViewerID), ViewerID, Event, Param)
 end
 
 local function export_ExitFAR (unload)
-  return EV_Handler(Events.exitfar, nil, not not unload)
+  return EV_Handler("exitfar", nil, not not unload)
 end
 
 local function export_MayExitFAR ()
-  return EV_Handler(Events.mayexitfar)
+  return EV_Handler("mayexitfar")
 end
 
 local function export_ProcessDialogEvent (Event, Param)
-  return EV_Handler(Events.dialogevent, nil, Event, Param)
+  return EV_Handler("dialogevent", nil, Event, Param)
 end
 
 local function export_ProcessEditorInput (Rec)
-  return EV_Handler(Events.editorinput, editor.GetFileName(nil), Rec)
+  return EV_Handler("editorinput", editor.GetFileName(nil), Rec)
 end
 
 local function export_ProcessConsoleInput (Rec)
-  return EV_Handler(Events.consoleinput, nil, Rec)
+  return EV_Handler("consoleinput", nil, Rec)
 end
 
 local function export_ProcessSynchroEvent (Event, Param)
   if Event == F.SE_FOLDERCHANGED then
-    EV_Handler(Events.folderchanged)
+    EV_Handler("folderchanged")
   else
-    return EV_Handler(Events.synchroevent, nil, Event, Param)
+    return EV_Handler("synchroevent", nil, Event, Param)
   end
 end
 
@@ -296,7 +310,7 @@ end
 local function export_GetContentData (filename, colnames)
   local tOut = {}
   for _,m in ipairs(ContentColumns) do
-    if m.filemask==nil or CheckFileName(m.filemask, filename) then
+    if CheckFileName(m.filemask, filename, true) then
       local data = m.GetContentData(filename, colnames)
       if type(data) == "table" then
         for i in ipairs(colnames) do
@@ -364,8 +378,9 @@ local function AddRegularMacro (srctable, FileName)
   key = key or srctable.key
   macro.key = type(key)=="string" and key:find("%S") and key or "none"
 
-  local keyregex, ok = macro.key:match("^/(.+)/$"), nil
+  local keyregex = macro.key:match("^/(.+)/$")
   if keyregex then
+    local ok
     ok, macro.keyregex = pcall(regex.new, "^("..keyregex..")$", "i")
     if not ok then
       ErrMsg("Invalid regex: "..macro.key)
@@ -670,7 +685,7 @@ local function ErrMsgLoad (msg, filename, isMoonScript, mode, stacklevelinfo)
         line = tonumber(string_match(msg, "^[^\n]-\n %[(%d+)%] >>"))
       elseif stacklevelinfo then
         fname, line = string_match(stacklevelinfo.source, "^@(.+)"), stacklevelinfo.currentline
-        if fname and line and string_find(fname, "%.[mM][oO][oO][nN]", -5) then
+        if fname and line and IsMoonScriptFile(fname) then
           line = GetMoonscriptLineNumber(fname, line) or line
         end
       end
@@ -684,7 +699,7 @@ local function ErrMsgLoad (msg, filename, isMoonScript, mode, stacklevelinfo)
       ErrMsg(msg, title, "OK", "wl")
     end
   else
-    if 2 == far.Message(msg, title, "OK;Edit", "wl") then
+    if 2 == ErrMsg(msg, title, "OK;Edit", "wl") then
       local line
       if isMoonScript then
         line = string_match(msg, "%[(%d+)%] >>")
@@ -699,7 +714,7 @@ end
 
 -- Example: 908710AB-E08C-43A0-8B63-09F788E55BAC = 'F5 F8'
 local function AddReplacingKeys(filename)
-  local fp = io.open(filename)
+  local fp = OpenFileSkipBom(filename)
   if fp then
     for ln in fp:lines() do
       local guid,key = ln:match("^%s*([^%s=]+)%s*=%s*(%S.-)%s*$")
@@ -797,17 +812,19 @@ local function LoadMacros_inner (unload, paths)
 
     local moonscript = require "moonscript"
 
-    local FuncList1 = {"Macro",  "Event",  "MenuItem",  "CommandLine",  "PanelModule",  "ContentColumns"}
-    local FuncList2 = {"NoMacro","NoEvent","NoMenuItem","NoCommandLine","NoPanelModule","NoContentColumns"}
+    local FuncList1 = {"Macro", "Event", "MenuItem", "CommandLine", "PanelModule", "ContentColumns"}
+    local FuncList2 = {}
+    for i,name in ipairs(FuncList1) do FuncList2[i] = "No"..name; end
 
     local function LoadRegularFile (FindData, FullPath, macroinit)
       if FindData.FileAttributes:find("d") then return end
-      if macroinit and #FullPath==#macroinit and far.LStricmp(FullPath,macroinit)==0 then
+      if macroinit and FullPath == macroinit then
         return
       end
-      local isMoonScript = string_find(FullPath, "%.[mM][oO][oO][nN]", -5)
-      local f, msg = (isMoonScript and moonscript.loadfile or loadfile)(FullPath)
-      if not f then
+      local ok, func, msg
+      local isMoonScript = IsMoonScriptFile(FullPath)
+      func, msg = (isMoonScript and moonscript.loadfile or loadfile)(FullPath)
+      if not func then
         numerrors=numerrors+1
         msg = ('Error in %s file: %s\n%s'):format(isMoonScript and "MoonScript" or "Lua",
               FullPath, string.gsub(msg, "\n\t", "\n   "))
@@ -824,7 +841,7 @@ local function LoadMacros_inner (unload, paths)
       }
       for _,name in ipairs(FuncList2) do env[name]=DummyFunc; end
       setmetatable(env,gmeta)
-      setfenv(f, env)
+      setfenv(func, env)
 
       local stacklevelinfo
       local function errhandler (err)
@@ -840,7 +857,7 @@ local function LoadMacros_inner (unload, paths)
         return debug.traceback(err, 2)
       end
 
-      local ok, msg = xpcall(function() return f(FullPath, LoadCounter) end, errhandler)
+      ok, msg = xpcall(function() return func(FullPath, LoadCounter) end, errhandler)
       if ok then
         for _,name in ipairs(FuncList1) do env[name]=nil; end
         for _,name in ipairs(FuncList2) do env[name]=nil; end
@@ -867,14 +884,15 @@ local function LoadMacros_inner (unload, paths)
 
     local function LoadRecordedFile (FindData, FullPath)
       if FindData.FileAttributes:find("d") then return end
-      local f, msg = loadfile(FullPath)
-      if not f then
+      local ok, func, msg
+      func, msg = loadfile(FullPath)
+      if not func then
         numerrors=numerrors+1; ErrMsg(msg); return
       end
       local env = setmetatable({ Macro=ReadRecordedMacro }, gmeta)
-      setfenv(f, env)
+      setfenv(func, env)
       tempRecordedMacro = nil
-      local ok, msg = xpcall(f, debug.traceback)
+      ok, msg = xpcall(func, debug.traceback)
       if ok then
         if tempRecordedMacro then
           env.Macro = nil
@@ -975,8 +993,8 @@ local function WriteMacros()
   local dir = JoinPath(MacroDirs.MainPath, "internal")
   if not win.CreateDir(dir, true) then return end
 
-  for areaname,area in pairs(Areas) do
-    for keyname,macroarray in pairs(area) do
+  for _,area in pairs(Areas) do
+    for _,macroarray in pairs(area) do
       local macro = macroarray.recorded
       if macro and macro.needsave then
         WriteOneMacro(dir, macro, macro.key, macro.disabled)
@@ -1060,11 +1078,11 @@ local function GetMacro (argMode, argKey, argUseCommon, argCheckOnly)
 
   local key = argKey:lower()
   do
-    local alt
-    local from,to,ctrl = string_find(key, "^([lr]?ctrl)")
+    local _, to, alt, ctrl
+    _, to, ctrl = string_find(key, "^([lr]?ctrl)")
     if ctrl=="ctrl" then ctrl="lctrl" end
     local start = to and to+1 or 1
-    from,to,alt = string_find(key, "^([lr]?alt)", start)
+    _, to, alt = string_find(key, "^([lr]?alt)", start)
     if alt=="alt" then alt="lalt" end
     start = to and to+1 or start
     key = (ctrl or "") .. (alt or "") .. string_sub(key, start)
@@ -1091,8 +1109,8 @@ local function GetMacro (argMode, argKey, argUseCommon, argCheckOnly)
   local filename = area=="editor" and editor.GetFileName() or area=="viewer" and viewer.GetFileName()
 
   local function ExamineMacro (m, areaname)
-    local check = not (filename and m.filemask) or CheckFileName(m.filemask, filename)
-    if check and MacroCallFar(MCODE_F_CHECKALL, GetAreaCode(area), m.flags, m.callback, m.callbackId) then
+    local check = CheckFileName(m.filemask, filename)
+    if check and MacroCallFar(MCODE_F_CHECKALL, argMode, m.flags, m.callback, m.callbackId) then
       if not Collector[m] then
         local n = #CInfo + 1
         Collector[m] = n
@@ -1189,8 +1207,7 @@ end
 
 local function ProcessRecordedMacro (Mode, Key, code, flags, description)
   local Area = GetTrueAreaName(Mode)
-  local area, key = Area:lower(), Key:lower()
-
+  local area = Area:lower()
   local keys = ExpandKey(Key)
 
   if code == "" then -- удаление
@@ -1236,14 +1253,10 @@ local function AddMacroFromFAR (mode, key, lang, code, flags, description, guid,
 end
 
 local function DelMacro (guid, callbackId) -- MCTL_DELMACRO
-  for _,areatable in pairs(Areas) do
-    for _,macroarray in pairs(areatable) do
-      for _,m in ipairs(macroarray) do
-        if m.guid and m.guid==guid and m.callbackId==callbackId and not m.disabled then
-          m.disabled = true
-          return true
-        end
-      end
+  for _,m in ipairs(LoadedMacros) do
+    if m.guid and m.guid==guid and m.callbackId==callbackId and not m.disabled then
+      m.disabled = true
+      return true
     end
   end
 end
@@ -1256,6 +1269,9 @@ local function RunStartMacro()
     or (mode==F.MACROAREA_VIEWER and Areas.viewer) or Areas.shell
 
   if mtable == nil then return end
+
+  local filename = (mode==F.MACROAREA_EDITOR and editor.GetFileName()) or
+                   (mode==F.MACROAREA_VIEWER and viewer.GetFileName())
 
   for k=1,2 do
     if k==2 then mtable = Areas.common end
@@ -1270,9 +1286,11 @@ local function RunStartMacro()
       for _,m in ipairs(macros) do
         if not m.disabled and m.flags and band(m.flags,mc.MFLAGS_RUNAFTERFARSTART)~=0 and not m.autostartdone then
           m.autostartdone=true
-          if MacroCallFar(MCODE_F_CHECKALL, mode, m.flags) then
-            if not m.condition or m.condition(nil, m.data) then
-              Shared.keymacro.PostNewMacro(m, m.flags, nil, true)
+          if CheckFileName(m.filemask, filename) then
+            if MacroCallFar(MCODE_F_CHECKALL, mode, m.flags) then
+              if not m.condition or m.condition(nil, m.data) then
+                Shared.keymacro.PostNewMacro(m, m.flags, nil, true)
+              end
             end
           end
         end

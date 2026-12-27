@@ -29,7 +29,7 @@ local function FullExpand(text)
   if text == "~" then
     text = HomeDir
   else
-    text = text:gsub("^%~%/", function() return HomeDir.."/" end)
+    if s_sub(text,1,2) == "~/" then text = HomeDir..s_sub(2) end
     text = RegexExpandEnv:gsub(text, function(a,b) return win.GetEnv(a or b) end)
   end
   return text
