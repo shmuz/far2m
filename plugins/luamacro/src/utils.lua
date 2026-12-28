@@ -226,10 +226,11 @@ end
 local function EV_Handler (eventname, filename, ...)
   -- Get current priorities.
   local macros = Events[eventname]
+  local required = eventname=="editorevent" or eventname=="viewerevent" or eventname=="editorinput"
   local indexes,priorities = {},{}
   for i,m in ipairs(macros) do
     indexes[i],priorities[i] = i, -1
-    if CheckFileName(m.filemask, filename) then
+    if CheckFileName(m.filemask, filename, required) then
       if m.condition then
         local pr = m.condition(...)
         if pr then
@@ -1106,10 +1107,12 @@ local function GetMacro (argMode, argKey, argUseCommon, argCheckOnly)
   local Collector, CInfo = {}, {}
 
   -- Filter macros by filemask and flags. Put the "successful" ones in the collector.
-  local filename = area=="editor" and editor.GetFileName() or area=="viewer" and viewer.GetFileName()
+  local filename,required
+  if area=="editor" then filename,required = editor.GetFileName(),true; end
+  if area=="viewer" then filename,required = viewer.GetFileName(),true; end
 
   local function ExamineMacro (m, areaname)
-    local check = CheckFileName(m.filemask, filename)
+    local check = CheckFileName(m.filemask, filename, required)
     if check and MacroCallFar(MCODE_F_CHECKALL, argMode, m.flags, m.callback, m.callbackId) then
       if not Collector[m] then
         local n = #CInfo + 1
@@ -1270,8 +1273,9 @@ local function RunStartMacro()
 
   if mtable == nil then return end
 
-  local filename = (mode==F.MACROAREA_EDITOR and editor.GetFileName()) or
-                   (mode==F.MACROAREA_VIEWER and viewer.GetFileName())
+  local filename,required
+  if mode==F.MACROAREA_EDITOR then filename,required = editor.GetFileName(),true; end
+  if mode==F.MACROAREA_VIEWER then filename,required = viewer.GetFileName(),true; end
 
   for k=1,2 do
     if k==2 then mtable = Areas.common end
@@ -1286,7 +1290,7 @@ local function RunStartMacro()
       for _,m in ipairs(macros) do
         if not m.disabled and m.flags and band(m.flags,mc.MFLAGS_RUNAFTERFARSTART)~=0 and not m.autostartdone then
           m.autostartdone=true
-          if CheckFileName(m.filemask, filename) then
+          if CheckFileName(m.filemask, filename, required) then
             if MacroCallFar(MCODE_F_CHECKALL, mode, m.flags) then
               if not m.condition or m.condition(nil, m.data) then
                 Shared.keymacro.PostNewMacro(m, m.flags, nil, true)
