@@ -16,6 +16,7 @@ local MacroCallFar = Shared.MacroCallFar
 local gmeta = { __index=_G }
 local LastMessage = {}
 local LoadCounter = 0
+local DummyFunc = function() end
 --------------------------------------------------------------------------------
 local TrueAreaNames = {
   [F.MACROAREA_OTHER]                = "Other",
@@ -406,7 +407,7 @@ local function AddRegularMacro (srctable, FileName)
       end
     end
   else
-    macro.action = function() end -- intended use: do all the things in condition()
+    macro.action = DummyFunc -- intended use: do all the things in condition()
   end
 
   local arFound = {} -- prevent multiple inclusions, i.e. area="Editor Editor"
@@ -802,7 +803,6 @@ local function LoadMacros_inner (unload, paths)
 
   if not unload then
     LoadCounter = LoadCounter + 1
-    local DummyFunc = function() end
     local DirMacros = MacroDirs.MainPath
     if not ReadOnlyConfig then
       for _,v in ipairs {"scripts", "modules", "lib32", "lib64"} do
@@ -1061,9 +1061,15 @@ local function GetFromMenu (menuitems, area, key)
     elseif item.BreakKey and item.action == "edit" then
       props.SelectIndex = pos
       local m = menuitems[pos].macro
-      if m.FileName then
-        local startline = m.action and debug.getinfo(m.action,"S").linedefined
-        editor.Editor(m.FileName,nil,nil,nil,nil,nil,nil,startline,nil,65001)
+      local func = m.action ~= DummyFunc and m.action or m.condition
+      local info = debug.getinfo(func, "S")
+      if info and string_sub(info.source,1,1) == "@" then
+        local fname = string_sub(info.source,2)
+        local line = info.linedefined
+        if IsMoonScriptFile(fname) then
+          line = GetMoonscriptLineNumber(fname,line) or 1
+        end
+        editor.Editor(fname,nil,nil,nil,nil,nil,nil,line,nil,65001)
       end
     elseif item.pos then
       return menuitems[item.pos].macro
