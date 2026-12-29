@@ -556,8 +556,20 @@ bool Edit::ProcessInsPath(FarKey Key, int PrevSelStart, int PrevSelEnd)
 	BookmarkData Data;
 
 	if (Key >= KEY_RCTRL0 && Key <= KEY_RCTRL9) {   // шорткаты?
-		if (Bookmarks().Get(Key - KEY_RCTRL0, Data))
-			RetCode = true;
+		if (!soFlags.Check(FEDITLINE_READONLY | FEDITLINE_DROPDOWNBOX)) {
+			Bookmarks b;
+			const int SlotPos = Key - KEY_RCTRL0;
+			const int Count = b.Count(SlotPos);
+
+			if (Count == 1) {
+				RetCode = b.Get(SlotPos, 0, Data, true) && !Data.Folder.IsEmpty();
+			}
+			else if (Count > 1) {
+				const int SubPos = ShowBookmarksPickSubMenu(b, SlotPos);
+				if (SubPos >= 0)
+					RetCode = b.Get(SlotPos, SubPos, Data, true) && !Data.Folder.IsEmpty();
+			}
+		}
 	}
 	else {                                          // Пути/имена?
 		RetCode = _MakePath1(Key, Data.Folder, nullptr, false); // always not escaping path names

@@ -3343,9 +3343,9 @@ Multiple folders can be assigned to the same #0..9# shortcut, forming a
 group (marked with #►#).
 
     To open a bookmarked folder, press #RightCtrl-0..9#. If the shortcut
-contains multiple bookmarks, a submenu is shown to choose one. If
-#RightCtrl-0..9# is pressed in an edit line, it inserts the path of the
-shortcut's first bookmark into the line. Bookmarks are also available from
+contains multiple bookmarks, a submenu is shown to choose one. If #RightCtrl-0..9#
+is pressed in an edit line, it inserts the shortcut's path (or opens a pick menu
+if multiple bookmarks are assigned). Bookmarks are also available from
 the Location menu.
 
     The #Folder bookmarks# item in the ~Commands menu~@CmdMenu@ allows you to

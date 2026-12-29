@@ -33,7 +33,7 @@ class Bookmarks
 	KeyFileHelper _kfh;
 
 	static std::string SectionName(int index, int subIndex = 0);
-	std::vector<BookmarkData> ReadSlot(int index);
+	std::vector<BookmarkData> ReadSlot(int index) const;
 	void WriteEntryNoSave(int index, int subIndex, const BookmarkData &Data);
 	void ClearSlotRawNoSave(int index);
 	void WriteSlotNoSave(int index, const std::vector<BookmarkData> &Items);
@@ -42,19 +42,15 @@ class Bookmarks
 public:
 	Bookmarks();
 
-	int  Count(int index);
+	int  Count(int index) const;
 
-	bool Get(int index, int subIndex, BookmarkData &Data, bool ExpandEnv = false);
-	bool Get(int index, BookmarkData &Data, bool ExpandEnv = true);
-
+	bool Get(int index, int subIndex, BookmarkData &Data, bool ExpandEnv = false) const;
 	bool Set(int index, int subIndex, const BookmarkData &Data);
-	bool Set(int index, const BookmarkData &Data);
 	bool Add(int index, const BookmarkData &Data);
 
 	bool Remove(int index, int subIndex);
 	bool ClearSlot(int index);
 	bool InsertSlot(int index, const BookmarkData &Data);
-	bool Clear(int index);
 
 	bool SwapSlots(int indexA, int indexB);
 	bool SwapItems(int index, int subA, int subB);
@@ -75,6 +71,7 @@ struct SubMenuResult
 
 void ShowBookmarksMenu(int Pos = 0);
 SubMenuResult ShowBookmarksSubMenu(int SlotPos, bool Standalone = true);
+int ShowBookmarksPickSubMenu(Bookmarks &b, int SlotPos);
 FARString MakeBookmarkItemName(const BookmarkData &Item);
 FARString MakeBookmarkSlotName(Bookmarks &b, int SlotPos);
 bool ConfirmClearBookmarkSlot(int Count);

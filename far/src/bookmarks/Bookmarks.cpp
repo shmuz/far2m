@@ -45,7 +45,7 @@ void Bookmarks::ClearSlotRawNoSave(int index)
 	_kfh.RemoveSection(SectionName(index, 0));
 }
 
-std::vector<BookmarkData> Bookmarks::ReadSlot(int index)
+std::vector<BookmarkData> Bookmarks::ReadSlot(int index) const
 {
 	std::vector<BookmarkData> items;
 	if (index < 0)
@@ -99,7 +99,7 @@ void Bookmarks::CompactDynamicSlotsNoSave(int startIndex)
 	}
 }
 
-int Bookmarks::Count(int index)
+int Bookmarks::Count(int index) const
 {
 	if (index < 0)
 		return 0;
@@ -113,7 +113,7 @@ int Bookmarks::Count(int index)
 	return count;
 }
 
-bool Bookmarks::Get(int index, int subIndex, BookmarkData &Data, bool ExpandEnv)
+bool Bookmarks::Get(int index, int subIndex, BookmarkData &Data, bool ExpandEnv) const
 {
 	if (index < 0 || subIndex < 0)
 	{
@@ -144,11 +144,6 @@ bool Bookmarks::Get(int index, int subIndex, BookmarkData &Data, bool ExpandEnv)
 	return !Data.IsEmpty();
 }
 
-bool Bookmarks::Get(int index, BookmarkData &Data, bool ExpandEnv)
-{
-	return Get(index, 0, Data, ExpandEnv);
-}
-
 bool Bookmarks::Set(int index, int subIndex, const BookmarkData &Data)
 {
 	if (index < 0 || subIndex < 0)
@@ -163,11 +158,6 @@ bool Bookmarks::Set(int index, int subIndex, const BookmarkData &Data)
 
 	WriteEntryNoSave(index, subIndex, Data);
 	return _kfh.Save();
-}
-
-bool Bookmarks::Set(int index, const BookmarkData &Data)
-{
-	return Set(index, 0, Data);
 }
 
 bool Bookmarks::Add(int index, const BookmarkData &Data)
@@ -240,10 +230,10 @@ bool Bookmarks::ClearSlot(int index)
 	return _kfh.Save();
 }
 
-bool Bookmarks::Clear(int index)
-{
-	return ClearSlot(index);
-}
+//### bool Bookmarks::Clear(int index)
+//### {
+//### 	return ClearSlot(index);
+//### }
 
 bool Bookmarks::SwapSlots(int indexA, int indexB)
 {

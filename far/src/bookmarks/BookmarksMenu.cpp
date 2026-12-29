@@ -333,6 +333,57 @@ SubMenuResult ShowBookmarksSubMenu(int SlotPos, bool Standalone)
 	}
 }
 
+int ShowBookmarksPickSubMenu(Bookmarks &b, int SlotPos)
+{
+	const int Count = b.Count(SlotPos);
+	if (Count <= 0)
+		return -1;
+
+	FARString Title(Msg::BookmarksTitle);
+	if (SlotPos < 10)
+		Title.AppendFormat(L": %d", SlotPos);
+
+	MenuItemEx ListItem;
+	VMenu SubMenu(Title, nullptr, 0, ScrY - 4);
+	SubMenu.SetFlags(VMENU_WRAPMODE | VMENU_SHOWAMPERSAND);
+	SubMenu.SetHelp(HelpBookmarks);
+	SubMenu.SetPosition(-1, -1, 0, 0);
+	SubMenu.SetId(FolderShortcutsId);
+
+	for (int I = 0; I < Count; ++I)
+	{
+		BookmarkData Data;
+		b.Get(SlotPos, I, Data, false);
+
+		ListItem.Clear();
+		ListItem.strName = MakeBookmarkItemName(Data);
+		ListItem.SetSelect(I == 0);
+		SubMenu.AddItem(&ListItem);
+	}
+
+	SubMenu.Show();
+
+	while (!SubMenu.Done())
+	{
+		FarKey Key = SubMenu.ReadInput();
+		switch (Key)
+		{
+			case KEY_BS:
+			case KEY_LEFT:
+				SubMenu.Hide();
+				return -1;
+
+			default:
+				SubMenu.ProcessInput();
+				break;
+		}
+	}
+
+	const int ExitCode = SubMenu.Modal::GetExitCode();
+	SubMenu.Hide();
+	return ExitCode;
+}
+
 static int ShowBookmarksMenuIteration(int Pos)
 {
 	int ExitCode = -1;
