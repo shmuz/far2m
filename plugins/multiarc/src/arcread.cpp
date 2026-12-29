@@ -342,7 +342,8 @@ void PluginClass::SetInfoLine(size_t Index, int TextID, int DataID)
 void PluginClass::GetOpenPluginInfo(struct OpenPluginInfo *Info)
 {
 	Info->StructSize = sizeof(*Info);
-	Info->Flags = OPIF_USEFILTER | OPIF_USESORTGROUPS | OPIF_USEHIGHLIGHTING | OPIF_ADDDOTS | OPIF_COMPAREFATTIME;
+	Info->Flags = OPIF_USEFILTER | OPIF_USESORTGROUPS | OPIF_USEHIGHLIGHTING | OPIF_ADDDOTS
+			| OPIF_COMPAREFATTIME | OPIF_SHORTCUT;
 	Info->HostFile = ArcName.c_str();
 	Info->CurDir = CurDir;
 

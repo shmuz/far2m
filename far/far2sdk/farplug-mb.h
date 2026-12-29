@@ -1733,6 +1733,7 @@ namespace oldfar
 
 	enum OPENPLUGININFO_FLAGS
 	{
+		OPIF_NONE                    = 0,
 		OPIF_USEFILTER               = 0x00000001,
 		OPIF_USESORTGROUPS           = 0x00000002,
 		OPIF_USEHIGHLIGHTING         = 0x00000004,
@@ -1750,6 +1751,8 @@ namespace oldfar
 		OPIF_USEATTRHIGHLIGHTING     = 0x00008000,
 		OPIF_HL_MARKERS_NOSHOW       = 0x00020000,
 		OPIF_HL_MARKERS_NOALIGN      = 0x00040000,
+
+		OPIF_SHORTCUT                = 0x00100000,
 	};
 
 
