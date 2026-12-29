@@ -5671,6 +5671,17 @@ l:
 "Закладки"
 "Закладкі"
 
+BookmarksDeleteGroup
+"Удалить все закладки в этой группе (%d)?"
+"Delete all bookmarks in this group (%d)?"
+"Smazat všechny záložky v této skupině (%d)?"
+"Alle Lesezeichen in dieser Gruppe löschen (%d)?"
+"Az összes könyvjelző törlése ebben a csoportban (%d)?"
+"Usunąć wszystkie zakładki w tej grupie (%d)?"
+"¿Eliminar todos los marcadores de este grupo (%d)?"
+"Видалити всі закладки в цій групі (%d)?"
+"Выдаліць усе закладкі ў гэтай групе (%d)?"
+
 PluginsTitle
 l:
 "Плагины"

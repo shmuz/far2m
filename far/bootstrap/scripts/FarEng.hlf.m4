@@ -3337,20 +3337,36 @@ selected objects.
 
 @Bookmarks
 $ #Bookmarks#
-    Bookmarks are designed to provide fast access to frequently used
-folders. Press #Ctrl-Shift-0..9#, to create a shortcut to the current folder.
-To change to the folder recorded in the shortcut, press #RightCtrl-0..9#. If
-#RightCtrl-0..9# pressed in edit line, it inserts the shortcut path into the
-line. Bookmarks are also available from Location menu.
+    Bookmarks provide fast access to frequently used folders. Press
+#Ctrl-Shift-0..9# to add the current folder to the corresponding shortcut.
+Multiple folders can be assigned to the same #0..9# shortcut, forming a
+group (marked with #►#).
 
-    The #Show bookmarks# item in the ~Commands menu~@CmdMenu@ may be
-used to view, set, edit and delete bookmarks on different shortcuts.
+    To open a bookmarked folder, press #RightCtrl-0..9#. If the shortcut
+contains multiple bookmarks, a submenu is shown to choose one. If
+#RightCtrl-0..9# is pressed in an edit line, it inserts the path of the
+shortcut's first bookmark into the line. Bookmarks are also available from
+the Location menu.
 
-    You can move selected bookmark to upper/lower position by pressing
-#Shift+Up# and #Shift+Down# keys.
+    The #Folder bookmarks# item in the ~Commands menu~@CmdMenu@ allows you to
+view, add, edit, reorder, and delete bookmarks:
 
-    When you are editing a bookmark (#F4#), you cannot create a bookmark to a
-plugin panel.
+    #Enter#, #Right#     Open the selected bookmark, or open its submenu if
+                     multiple bookmarks are assigned to the slot.
+    #Ins#              Add the current panel folder. On an occupied #0..9#
+                     slot, opens its submenu where pressing #Ins# again
+                     adds the folder to that group.
+    #F4#               Edit the selected bookmark (or open the submenu for
+                     a multi-bookmark slot). Note: you cannot create a
+                     bookmark to a plugin panel while editing (#F4#).
+    #Del#              Delete the selected bookmark, or clear an entire
+                     group from the main menu (with confirmation).
+    #Shift+Up/Down#    Move the selected bookmark or group up or down
+                     (works in both the main menu and submenus).
+    #BackSpace#, #Left#  Return from a submenu to the main bookmarks menu.
+    #Esc#, #F10#         Close the current menu (#Esc# returns to the main
+                     menu when opened from it; #F10# closes all menus).
+
 
 @FiltersMenu
 $ #Filters menu#

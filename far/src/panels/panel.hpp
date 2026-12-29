@@ -331,6 +331,7 @@ public:
 	bool ExecShortcutFolder(const FARString &Folder, const FARString &PluginFile,
 			const FARString &PluginData, uint32_t  PluginId);
 	bool ExecShortcutFolder(int Pos);
+	bool ExecShortcutFolder(int Pos, int SubPos);
 	bool SaveShortcutFolder(int Pos);
 
 	static void EndDrag();

@@ -341,9 +341,8 @@ static void AddBookmarkItems(VMenu &ChDisk, int Pos)
 {
 	Bookmarks b;
 	for (int SCPos = 0, AddedCount = 0;; ++SCPos) {
-		FARString ShortcutPath;
-		BookmarkData Data;
-		if (b.Get(SCPos, Data)) {
+		const int Count = b.Count(SCPos);
+		if (Count > 0) {
 			MenuItemEx ChDiskItem;
 
 			if (!AddedCount++) {
@@ -358,18 +357,14 @@ static void AddBookmarkItems(VMenu &ChDisk, int Pos)
 			ChDiskItem.Clear();
 			ChDiskItem.SetSelect(ChDisk.GetItemCount() == Pos);
 
-			if (!Data.Name.IsEmpty()) {
-				ShortcutPath = Data.Name;
-			}
-			else {
-				if (!Data.PluginFile.IsEmpty()) {
-					ShortcutPath+= Data.PluginFile;
-					ShortcutPath+= L"/";
-				}
-				ShortcutPath+= Data.Folder;
-				if (ShortcutPath.IsEmpty()) {
-					ShortcutPath.Format(L"@[%08X]", Data.PluginId);
-				}
+			FARString ShortcutText = MakeBookmarkSlotName(b, SCPos);
+			TruncPathStr(ShortcutText, Count > 1 ? 62 : 64);
+
+			FARString EscapedText;
+			for (const wchar_t *p = ShortcutText.CPtr(); *p; ++p) {
+				EscapedText += *p;
+				if (*p == L'&')
+					EscapedText += L'&';
 			}
 
 			if (SCPos <= 9)
@@ -377,13 +372,15 @@ static void AddBookmarkItems(VMenu &ChDisk, int Pos)
 			else
 				ChDiskItem.strName = L"   ";
 
-			ChDiskItem.strName+= TruncPathStr(ShortcutPath, 64);
+			ChDiskItem.strName += EscapedText;
+			if (Count > 1)
+				ChDiskItem.strName += L" \x25BA";
 
 			PanelMenuItem item;
 			item.kind = PanelMenuItem::SHORTCUT;
 			item.nItem = SCPos;
 			ChDisk.SetUserData(&item, sizeof(item), ChDisk.AddItem(&ChDiskItem));
-		} else if (SCPos > 10) {
+		} else if (SCPos >= 10) {
 			break;
 		}
 	}
@@ -584,7 +581,12 @@ int Panel::ChangeDiskMenu(int Pos, bool FirstCall)
 							}
 
 							case PanelMenuItem::SHORTCUT: {
-								Bookmarks().Clear(item->nItem);
+								Bookmarks b;
+								const int Count = b.Count(item->nItem);
+								if (Count > 1 && !ConfirmClearBookmarkSlot(Count))
+									break;
+
+								b.ClearSlot(item->nItem);
 								return SelPos;
 							}
 
@@ -1764,31 +1766,46 @@ bool Panel::GetShortcutInfo(ShortcutInfo& Info) const
 
 bool Panel::SaveShortcutFolder(int Pos)
 {
+	ShortcutInfo Info;
+	if (!GetShortcutInfo(Info))
+		return false;
+
 	BookmarkData Data;
+	Data.Folder     = Info.ShortcutFolder;
+	Data.PluginFile = Info.PluginFile;
+	Data.PluginData = Info.PluginData;
+	Data.PluginId   = Info.PluginId;
 
-	if (PanelMode == PLUGIN_PANEL) {
-		PHPTR hPlugin = GetPluginHandle();
-		PanelHandle *ph = hPlugin;
-		Data.PluginId = ph->pPlugin->GetSysID();
-		OpenPluginInfo Info;
-		CtrlObject->Plugins.GetOpenPluginInfo(hPlugin, &Info);
-		Data.PluginFile = Info.HostFile;
-		Data.Folder = Info.CurDir;
-		Data.PluginData = Info.ShortcutData;
-	} else {
-		Data.Folder = strCurDir;
-	}
-
-	if (Bookmarks().Set(Pos, Data))
-		return true;
-
-	return true;
+	return Bookmarks().Add(Pos, Data);
 }
 
 bool Panel::ExecShortcutFolder(int Pos)
 {
+	Bookmarks b;
+	const int Count = b.Count(Pos);
+	if (Count <= 0)
+		return false;
+
+	if (Count == 1)
+		return ExecShortcutFolder(Pos, 0);
+
+	const SubMenuResult Res = ShowBookmarksSubMenu(Pos, true);
+	if (Res.Action == SubMenuAction::Execute)
+		return ExecShortcutFolder(Pos, Res.SubPos);
+
+	if (Res.Action == SubMenuAction::BackToParent)
+	{
+		ShowBookmarksMenu(Pos);
+		return true;
+	}
+
+	return false;
+}
+
+bool Panel::ExecShortcutFolder(int Pos, int SubPos)
+{
 	BookmarkData Data;
-	return Bookmarks().Get(Pos, Data)
+	return Bookmarks().Get(Pos, SubPos, Data, true)
 		&& ExecShortcutFolder(Data.Folder, Data.PluginFile, Data.PluginData, Data.PluginId);
 }
 
@@ -1867,10 +1884,12 @@ bool Panel::ExecShortcutFolder(const FARString &aFolder, const FARString &aPlugi
 		return true;
 	}
 
-	if (CheckShortcutFolder(strPluginFile, true) != 1)
+	FARString strFolder = aFolder;
+
+	if (CheckShortcutFolder(strFolder, true) != 1)
 		return true;
 
-	if (!SrcPanel->SetCurDir(aFolder, true))
+	if (!SrcPanel->SetCurDir(strFolder, true))
 		return false;
 
 	if (CheckFullScreen != SrcPanel->IsFullScreen())
