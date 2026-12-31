@@ -319,7 +319,8 @@ void FileList::ReadFileNames(int KeepSelection, int IgnoreVisible, int DrawMessa
 
 					if (DrawMessage) {
 						ReadFileNamesMsg(strReadMsg);
-					} else {
+					}
+					else {
 						TruncStr(strReadMsg, TitleLength - 2);
 						int MsgLength = (int)strReadMsg.GetLength();
 						GotoXY(X1 + 1 + (TitleLength - MsgLength - 1) / 2, Y1);
@@ -635,7 +636,8 @@ void FileList::UpdatePlugin(int KeepSelection, int IgnoreVisible)
 	if (KeepSelection || PrevSelFileCount > 0) {
 		OldData = ListData;
 		OldFileCount = FileCount;
-	} else {
+	}
+	else {
 		DeleteListData(ListData, FileCount);
 	}
 
@@ -762,7 +764,8 @@ void FileList::ReadDiz(PluginPanelItem *ItemList, int ItemLength, DWORD dwFlags)
 
 	if (PanelMode == NORMAL_PANEL) {
 		Diz.Read(strCurDir);
-	} else {
+	}
+	else {
 		PluginPanelItem *PanelData = nullptr;
 		int PluginFileCount = 0;
 		OpenPluginInfo Info;
@@ -777,7 +780,8 @@ void FileList::ReadDiz(PluginPanelItem *ItemList, int ItemLength, DWORD dwFlags)
 			+ Обработка флага RDF_NO_UPDATE */
 		if (!ItemList && !(dwFlags & RDF_NO_UPDATE)) {
 			GetCode = CtrlObject->Plugins.GetFindData(hPlugin, &PanelData, &PluginFileCount, OPM_NONE);
-		} else {
+		}
+		else {
 			PanelData = ItemList;
 			PluginFileCount = ItemLength;
 		}

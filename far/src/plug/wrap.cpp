@@ -170,7 +170,8 @@ static DWORD OldKeyToKey(DWORD dOldKey)
 		dOldKey = (dOldKey ^ 0x100) | EXTENDED_KEY_BASE;
 	} else if (dOldKey & 0x200) {
 		dOldKey = (dOldKey ^ 0x200) | INTERNAL_KEY_BASE;
-	} else {
+	}
+	else {
 		DWORD CleanKey = dOldKey & ~KEY_CTRLMASK;
 
 		if (CleanKey > 0x80 && CleanKey < 0x100) {
@@ -191,7 +192,8 @@ static DWORD KeyToOldKey(DWORD dKey)
 		dKey = (dKey - EXTENDED_KEY_BASE) | 0x100;
 	} else if (IS_KEY_INTERNAL(dKey)) {
 		dKey = (dKey - INTERNAL_KEY_BASE) | 0x200;
-	} else {
+	}
+	else {
 		DWORD CleanKey = dKey & ~KEY_CTRLMASK;
 
 		if (CleanKey > 0x80 && CleanKey < 0x10000) {
@@ -691,7 +693,8 @@ BOOL AddEndSlashA(char *Path, char TypeSlash)
 		if (!Length) {
 			*end = c;
 			end[1] = 0;
-		} else {
+		}
+		else {
 			end--;
 
 			if (!IsSlashA(*end)) {
@@ -1002,7 +1005,8 @@ int WINAPI FarMessageFnA(INT_PTR PluginNumber, DWORD Flags, const char *HelpTopi
 	if (Flags & oldfar::FMSG_ALLINONE) {
 		fprintf(stderr, "FMSG_ALLINONE\n");
 		p = (wchar_t **)AnsiToUnicode((const char *)Items);
-	} else {
+	}
+	else {
 		c = ItemsNumber;
 		p = (wchar_t **)malloc(c * sizeof(wchar_t *));
 
@@ -1069,7 +1073,8 @@ int WINAPI FarMenuFnA(INT_PTR PluginNumber, int X, int Y, int MaxHeight, DWORD F
 			mi[i].Reserved = p[i].Reserved;
 			mi[i].UserData = p[i].UserData;
 		}
-	} else {
+	}
+	else {
 		for (int i = 0; i < ItemsNumber; i++) {
 			mi[i].Flags = 0;
 
@@ -1214,7 +1219,8 @@ void AnsiVBufToUnicode(PCHAR_INFO VBufA, PCHAR_INFO VBuf, size_t Size, bool NoCv
 		for (size_t i = 0; i < Size; i++) {
 			if (NoCvt) {
 				VBuf[i].Char.UnicodeChar = VBufA[i].Char.UnicodeChar;
-			} else {
+			}
+			else {
 				WCHAR wc{};
 				AnsiToUnicodeBin(&VBufA[i].Char.AsciiChar, &wc, 1);
 				CI_SET_WCHAR(VBuf[i], wc);
@@ -2770,7 +2776,8 @@ int WINAPI FarControlA(HANDLE hPanel, int Command, void *Param)
 						(LONG_PTR)ColumnWidths);
 				PWZ_to_PZ(ColumnWidths, OldPI->ColumnWidths, sizeof(OldPI->ColumnWidths));
 				*(oldfar::PanelInfo *)Param = *OldPI;
-			} else {
+			}
+			else {
 				memset((oldfar::PanelInfo *)Param, 0, sizeof(oldfar::PanelInfo));
 			}
 
@@ -3011,7 +3018,8 @@ int WINAPI FarGetDirListA(const char *Dir, oldfar::PluginPanelItem **pPanelItem,
 				PWZ_to_PZ(pItems[i].lpwszFileName + PathOffset, (*pPanelItem)[i].FindData.cFileName,
 						ARRAYSIZE((*pPanelItem)[i].FindData.cFileName));
 			}
-		} else {
+		}
+		else {
 			ret = FALSE;
 		}
 
@@ -3049,7 +3057,8 @@ int WINAPI FarGetPluginDirListA(INT_PTR PluginNumber, HANDLE hPlugin, const char
 			for (int i = 0; i < ItemsNumber; i++) {
 				ConvertPanelItemToAnsi(pPanelItemW[i], (*pPanelItem)[i]);
 			}
-		} else {
+		}
+		else {
 			ret = FALSE;
 		}
 
@@ -3260,7 +3269,8 @@ INT_PTR WINAPI FarAdvControlA(INT_PTR ModuleNumber, int Command, void *Param)
 					if (wi.Name) {
 						delete[] wi.Name;
 					}
-				} else {
+				}
+				else {
 					*wiA->TypeName = 0;
 					*wiA->Name = 0;
 				}
@@ -3498,7 +3508,8 @@ int GetEditorCodePageFavA()
 		result = 0;
 	} else if (WINPORT(GetACP)() == CodePage) {
 		result = 1;
-	} else {
+	}
+	else {
 		ConfigReader cfg_reader;
 		const auto &codepages = cfg_reader.EnumKeys();
 		for (const auto &cp : codepages) {
@@ -3541,7 +3552,8 @@ static UINT ConvertCharTableToCodePage(int Command)
 
 	if (Command < 0) {
 		nCP = -(Command + 2);
-	} else {
+	}
+	else {
 		switch (Command) {
 			case 0 /* OEM */:
 				nCP = WINPORT(GetOEMCP)();

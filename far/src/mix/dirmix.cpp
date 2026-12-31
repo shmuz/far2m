@@ -71,7 +71,8 @@ bool FarChDir(const wchar_t *NewDir)
 	if (*NewDir=='/') {
 		strCurDir = NewDir;
 		rc = apiSetCurrentDirectory(strCurDir); // здесь берем корень
-	} else {
+	}
+	else {
 		apiGetCurrentDirectory(strCurDir);
 		ConvertNameToFull(NewDir,strCurDir);
 		rc = apiSetCurrentDirectory(strCurDir);
@@ -320,7 +321,8 @@ FARString DefaultPanelInitialDirectory()
 	const std::string &home = GetMyHome();
 	if (!home.empty()) {
 		out = home;
-	} else {
+	}
+	else {
 		out = g_strFarPath;
 	}
 

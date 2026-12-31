@@ -55,11 +55,13 @@ void FilesSuggestor::Suggest(const std::string &filter, std::vector<Suggestion> 
 			if (dir_path[0] != GOOD_SLASH) {
 				dir_path.insert(0, "./");
 			}
-		} else {
+		}
+		else {
 			dir_path = GOOD_SLASH;
 		}
 
-	} else {
+	}
+	else {
 		name_prefix = filter;
 		dir_path = ".";
 	}
@@ -166,7 +168,8 @@ void *FilesSuggestor::ThreadProc()
 		}
 		sdc_closedir(d);
 
-	} else {
+	}
+	else {
 		fprintf(stderr, "FilesSuggestor: error %d opendir '%s'\n", errno, _dir_path.c_str());
 	}
 
@@ -222,7 +225,8 @@ void MenuFilesSuggestor::Suggest(const wchar_t *filter, VMenu& menu, bool escapi
 
 	if (path_part_len == std::string::npos) {
 		path_part_len = 0;
-	} else {
+	}
+	else {
 		path_part_len++;
 	}
 
@@ -249,7 +253,8 @@ void MenuFilesSuggestor::Suggest(const wchar_t *filter, VMenu& menu, bool escapi
 			str_tmp+= EscapeCmdStr(suggestion.name, "\\\"$*?'<>&|^() ");
 		} else if (last_arg.quot == Environment::QUOT_DOLLAR_SINGLE) {
 			str_tmp+= EscapeLikeInC(suggestion.name);
-		} else {
+		}
+		else {
 			str_tmp+= suggestion.name;
 		}
 //		if (suggestion.dir) {

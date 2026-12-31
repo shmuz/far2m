@@ -310,7 +310,8 @@ static int ShowMessageSynched(DWORD Flags, int Buttons, const wchar_t *Title, co
 				PtrMsgDlg->Y1 = Y2 - Y1 - 2 + (Separator ? 1 : 0);
 				PtrMsgDlg->strData+= CPtrStr;
 				Param.LastButtonIndex++;
-			} else {
+			}
+			else {
 				PtrMsgDlg->X1 = (Flags & MSG_LEFTALIGN) ? 5 : -1;
 				PtrMsgDlg->Y1 = I + 1;
 				wchar_t Chr = *CPtrStr;
@@ -435,7 +436,8 @@ static int ShowMessageSynched(DWORD Flags, int Buttons, const wchar_t *Title, co
 			lpwszTemp = (wchar_t *)malloc((Width - 10 + 1) * sizeof(wchar_t));
 			swprintf(lpwszTemp, Width - 10 + 1, L"%.*ls", Width - 10, CPtrStr);
 			GotoXY(X1 + 5, Y1 + I + 2);
-		} else {
+		}
+		else {
 			PosX = X1 + (Width - Length) / 2;
 			lpwszTemp = (wchar_t *)malloc(
 					(PosX - X1 - 4 + Length + X2 - PosX - Length - 3 + 1) * sizeof(wchar_t));
@@ -618,7 +620,8 @@ bool GetErrorString(FARString &strErrStr)
 	const char *str = strerror(err);
 	if (str) {
 		strErrStr.Format(L"%s (%u)", str, err);
-	} else {
+	}
+	else {
 		strErrStr.Format(L"Error %u", err);
 	}
 	return true;

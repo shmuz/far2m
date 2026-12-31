@@ -335,7 +335,8 @@ void ShellOptions(int LastCommand, MOUSE_EVENT_RECORD *MouseEvent)
 				SCOPED_ACTION(ChangeMacroArea)(MACROAREA_MAINMENU);
 				HOptMenu.ProcessKey(KEY_DOWN);
 			}
-		} else {
+		}
+		else {
 			if (CtrlObject->Cp()->ActivePanel == CtrlObject->Cp()->RightPanel
 					&& CtrlObject->Cp()->ActivePanel->IsVisible()) {
 				MainMenu[0].Selected = 0;
@@ -367,7 +368,8 @@ void ShellOptions(int LastCommand, MOUSE_EVENT_RECORD *MouseEvent)
 				CtrlObject->Cp()->ChangePanelToFilled(pPanel, FILE_PANEL);
 				pPanel = (HItem == MENU_LEFT) ? CtrlObject->Cp()->LeftPanel : CtrlObject->Cp()->RightPanel;
 				pPanel->SetViewMode((VItem == MENU_LEFT_ALTERNATIVEVIEW) ? VIEW_0 : VIEW_1 + VItem);
-			} else {
+			}
+			else {
 				switch (VItem) {
 					case MENU_LEFT_INFOPANEL:    // Info panel
 						CtrlObject->Cp()->ChangePanelToFilled(pPanel, INFO_PANEL);

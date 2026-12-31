@@ -322,7 +322,8 @@ static void SetupFarPath(const char *Arg0)
 		buf[buf_sz] = 0;
 		g_strFarModuleName = buf;
 
-	} else {
+	}
+	else {
 		g_strFarModuleName = LookupExecutable(Arg0);
 	}
 

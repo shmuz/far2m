@@ -190,7 +190,8 @@ void ControlObject::ShowStartupBanner(const wchar_t *EmergencyMsg)
 		if (q) {
 			Lines.emplace_back(std::string(p, q - p));
 			p = q + 1;
-		} else {
+		}
+		else {
 			Lines.emplace_back(std::string(p));
 			break;
 		}
@@ -215,7 +216,8 @@ void ControlObject::ShowStartupBanner(const wchar_t *EmergencyMsg)
 		Console.SetCursorPosition(CursorPosition);
 		Console.SetTextAttributes(SavedAttr);
 
-	} else {
+	}
+	else {
 		Lines.emplace_back();
 		const size_t ConsoleHintsIndex = Lines.size();
 		Lines.reserve(ConsoleHintsIndex + 12);

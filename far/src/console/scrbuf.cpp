@@ -355,7 +355,8 @@ void ScreenBuf::Flush(bool Force)
 			if (CtrlObject->Macro.IsRecording()) {
 				Buf[0].Char.UnicodeChar = L'R';
 				Buf[0].Attributes = 0xCF;
-			} else {
+			}
+			else {
 				Buf[0].Char.UnicodeChar = L'P';
 				Buf[0].Attributes = 0x2F;
 			}
@@ -433,7 +434,8 @@ void ScreenBuf::Flush(bool Force)
 				if (Started) {
 					WriteList.push_back(WriteRegion);
 				}
-			} else {
+			}
+			else {
 				Changes = true;
 				SMALL_RECT WriteRegion = {0, 0, (SHORT)(BufX - 1), (SHORT)(BufY - 1)};
 				WriteList.push_back(WriteRegion);

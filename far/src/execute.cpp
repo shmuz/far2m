@@ -148,14 +148,16 @@ public:
 				fprintf(stderr, "ExecClassifier('%s') - script\n", cmd);
 				_executable = true;
 
-			} else {
+			}
+			else {
 				_executable = IsExecutableByExtension(arg0.c_str());
 				fprintf(stderr, "ExecClassifier('%s') - unknown: %02x %02x %02x %02x assumed %sexecutable\n",
 						cmd, (unsigned)buf[0], (unsigned)buf[1], (unsigned)buf[2], (unsigned)buf[3],
 						_executable ? "" : "not ");
 			}
 
-		} else {
+		}
+		else {
 			fprintf(stderr, "ExecClassifier('%s') - not executable mode=0x%x\n", cmd, s.st_mode);
 		}
 	}
@@ -227,10 +229,12 @@ static int NotVTExecute(const char *CmdStr, bool NoWait, bool NeedSudo)
 		if (waitpid(pid, &r, 0) == -1) {
 			fprintf(stderr, "NotVTExecute('%s', %u): waitpid(0x%x) error %d\n", CmdStr, NoWait, pid, errno);
 			r = 1;
-		} else {
+		}
+		else {
 			fprintf(stderr, "NotVTExecute('%s', %u): r=%d\n", CmdStr, NoWait, r);
 		}
-	} else {
+	}
+	else {
 		PutZombieUnderControl(pid);
 		r = 0;
 	}
@@ -319,7 +323,8 @@ static int farExecuteASynched(const char *CmdStr, unsigned int ExecFlags)
 				(ExecFlags & EF_NOCMDPRINT) ? "..." : CmdStr);
 		}
 
-	} else {
+	}
+	else {
 		SCOPED_ACTION(UnlockScreen); //fixes far2m/issues/74
 		FarExecuteScope fes((ExecFlags & EF_NOCMDPRINT) ? "" : CmdStr);
 		r = VTShell_Execute(CmdStr, (ExecFlags & EF_SUDO) != 0, (ExecFlags & EF_MAYBGND) != 0, may_notify);
@@ -409,7 +414,8 @@ ExecuteA(const char *CmdStr, bool SeparateWindow, bool DirectRun, bool WaitForId
 			if (SeparateWindow) {
 				tmp = GetOpenShVerb("exec");
 			}
-		} else {
+		}
+		else {
 			tmp = GetOpenShVerb("other");
 		}
 	} else if (SeparateWindow) {
@@ -417,7 +423,8 @@ ExecuteA(const char *CmdStr, bool SeparateWindow, bool DirectRun, bool WaitForId
             return -1;
         }
 		tmp = GetOpenShVerb("exec");
-    } else {
+    }
+    else {
 		return farExecuteA(CmdStr, flags);
     }
 
@@ -514,7 +521,8 @@ int CommandLine::CmdExecute(const wchar_t *CmdLine, bool SeparateWindow, bool Di
 		SaveBackground();
 
 		r = -1;
-	} else {
+	}
+	else {
 		if (CtrlObject)
 			CtrlObject->CmdLine->SetString(L"", true);
 
@@ -532,7 +540,8 @@ int CommandLine::CmdExecute(const wchar_t *CmdLine, bool SeparateWindow, bool Di
 					perror("IntChDir");
 				}
 			}
-		} else {
+		}
+		else {
 			perror("sdc_getcwd");
 		}
 		if (!SeparateWindow && !Silent)

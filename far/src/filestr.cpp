@@ -155,7 +155,8 @@ int OldGetFileString::GetAnsiString(char **DestStr, int &Length)
 		*Str = '\r';
 		CurLength = 1;
 		bCrCr = false;
-	} else {
+	}
+	else {
 		while (true) {
 			if (ReadPos >= ReadSize) {
 				if (!(ReadSize = (int)fread(ReadBuf.data(), 1, ReadBuf.size(), SrcFile))) {
@@ -238,7 +239,8 @@ int OldGetFileString::GetUnicodeString(wchar_t **DestStr, int &Length, bool bBig
 		*wStr = L'\r';
 		CurLength = 1;
 		bCrCr = false;
-	} else {
+	}
+	else {
 		while (true) {
 			if (ReadPos >= ReadSize) {
 				if (!(ReadSize = (int)fread(wReadBuf.data(), 1, wReadBuf.size() * sizeof(wchar_t), SrcFile))) {
@@ -326,7 +328,8 @@ static bool IsTextUTF8(const LPBYTE Buffer, size_t Length)
 				return false;
 
 			Octets--;
-		} else {
+		}
+		else {
 			if (c & 0x80) {
 				while (c & 0x80) {
 					c<<= 1;
@@ -462,7 +465,8 @@ public:
 			Str[0] = cr;
 			CurLength = 1;
 			context.bCrCr = false;
-		} else {
+		}
+		else {
 			for (;;) {
 				if (context.ReadPos >= context.ReadSize) {
 					if (!(context.SrcFile.Read(ReadBuf.data(), ReadBuf.size() * sizeof(CHAR_T), &context.ReadSize)
@@ -493,7 +497,8 @@ public:
 					// Notepad?
 					else if (*ReadBufPtr == cr) {
 						Eol = FEOL_MAC2;
-					} else {
+					}
+					else {
 						break;
 					}
 				} else if (Eol == FEOL_WINDOWS || Eol == FEOL_UNIX) {
@@ -502,13 +507,15 @@ public:
 					// Notepad
 					if (*ReadBufPtr == lf) {
 						Eol = FEOL_NOTEPAD;
-					} else {
+					}
+					else {
 						// Пришёл \r\r, а \n не пришёл, поэтому считаем \r\r двумя MAC окончаниями строк
 						CurLength--;
 						context.bCrCr = true;
 						break;
 					}
-				} else {
+				}
+				else {
 					break;
 				}
 				context.ReadPos+= sizeof(CHAR_T);
@@ -542,7 +549,8 @@ int GetFileString::PeekString(LPWSTR *DestStr, UINT nCodePage, int &Length)
 		Peek = true;
 		LastString = DestStr;
 		LastLength = Length;
-	} else {
+	}
+	else {
 		DestStr = LastString;
 		Length = LastLength;
 	}
@@ -590,7 +598,8 @@ int GetFileString::GetString(LPWSTR *DestStr, UINT nCodePage, int &Length)
 		}
 		Str = (char *)u16;
 		Length*= 2;
-	} else {
+	}
+	else {
 		if (!CharReader)
 			CharReader.reset(new Char_StringReader(context));
 		nExitCode = CharReader->GetString(&Str, Length);
@@ -602,7 +611,8 @@ int GetFileString::GetString(LPWSTR *DestStr, UINT nCodePage, int &Length)
 	if (nCodePage == CP_UTF8) {
 		MB2Wide(Str, Length, Buffer);
 		Length = Buffer.size();
-	} else {
+	}
+	else {
 		DWORD Result = ERROR_SUCCESS;
 		int nResultLength = 0;
 		bool bGet = false;
@@ -621,7 +631,8 @@ int GetFileString::GetString(LPWSTR *DestStr, UINT nCodePage, int &Length)
 					bGet = true;
 				}
 			}
-		} else {
+		}
+		else {
 			bGet = true;
 		}
 

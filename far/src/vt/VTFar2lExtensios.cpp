@@ -59,7 +59,8 @@ static void ListFileAppend(const std::string &filename, std::string line)
 			perror("ListFileAppend - write");
 		}
 		close(fd);
-	} else {
+	}
+	else {
 		perror("ListFileAppend - open");
 	}
 
@@ -138,7 +139,8 @@ void VTFar2lExtensios::AllowClipboardRead(bool prolong)
 
 		++_clipboard_read_allowance_prolongs;
 
-	} else {
+	}
+	else {
 		_clipboard_read_allowance_prolongs = 0;
 	}
 	_clipboard_read_allowance = WINPORT(GetTickCount)();
@@ -182,7 +184,8 @@ bool VTFar2lExtensios::OnInputMouse(const MOUSE_EVENT_RECORD &MouseEvent)
 		stk_ser.PushNum(FARTTY_INPUT_MOUSE_COMPACT);
 		//fprintf(stderr, "VTFar2lExtensios::OnInputMouse: compact\n");
 
-	} else {
+	}
+	else {
 		stk_ser.PushNum(MouseEvent.dwButtonState);
 		stk_ser.PushNum(MouseEvent.dwControlKeyState);
 		stk_ser.PushNum(MouseEvent.dwEventFlags);
@@ -231,7 +234,8 @@ bool VTFar2lExtensios::OnInputKey(const KEY_EVENT_RECORD &KeyEvent)
 		stk_ser.PushNum((KeyEvent.bKeyDown ? FARTTY_INPUT_KEYDOWN_COMPACT: FARTTY_INPUT_KEYUP_COMPACT));
 		//fprintf(stderr, "VTFar2lExtensios::OnInputKey: compact\n");
 
-	} else {
+	}
+	else {
 		stk_ser.PushNum(KeyEvent.wRepeatCount);
 		stk_ser.PushNum(KeyEvent.wVirtualKeyCode);
 		stk_ser.PushNum(KeyEvent.wVirtualScanCode);
@@ -371,7 +375,8 @@ void VTFar2lExtensios::OnInteract_ClipboardSetDataChunk(StackSerializer &stk_ser
 			}
 			stk_ser.Pop(_clipboard_chunks.data() + prev_size, chunk_size);
 
-		} else { // zero chunk length means discard pending chunks
+		}
+		else { // zero chunk length means discard pending chunks
 			_clipboard_chunks.clear();
 		}
 	}
@@ -456,7 +461,8 @@ void VTFar2lExtensios::OnInteract_ClipboardGetData(StackSerializer &stk_ser)
 		if (allowed) { // prolong allowance
 			AllowClipboardRead(true);
 		}
-	} else {
+	}
+	else {
 		stk_ser.PushNum((uint32_t)-1);
 	}
 }

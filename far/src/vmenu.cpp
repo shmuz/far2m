@@ -250,7 +250,8 @@ int VMenu::SetSelectPos(int Pos, int Direct, bool stop_on_edge)
 		if (Pos < 0) {
 			if (CheckFlags(VMENU_WRAPMODE) && !stop_on_edge) {
 				Pos = ItemCount - 1;
-			} else {
+			}
+			else {
 				Pos = 0;
 				Pass++;
 			}
@@ -259,7 +260,8 @@ int VMenu::SetSelectPos(int Pos, int Direct, bool stop_on_edge)
 		if (Pos >= ItemCount) {
 			if (CheckFlags(VMENU_WRAPMODE) && !stop_on_edge) {
 				Pos = 0;
-			} else {
+			}
+			else {
 				Pos = ItemCount - 1;
 				Pass++;
 			}
@@ -302,7 +304,8 @@ int VMenu::SetSelectPos(const FarListPos *ListPos)
 		if (TopPos == -1) {
 			if (GetShowItemCount() < MaxHeight) {
 				TopPos = VisualPosToReal(0);
-			} else {
+			}
+			else {
 				TopPos = GetVisualPos(TopPos);
 				TopPos = (GetVisualPos(SelectPos) - TopPos + 1) > MaxHeight ? TopPos + 1 : TopPos;
 
@@ -335,13 +338,15 @@ void VMenu::UpdateSelectPos()
 	for (int i = 0; i < ItemCount; i++) {
 		if (!Item[i]->CanHaveFocus()) {
 			Item[i]->SetSelect(false);
-		} else {
+		}
+		else {
 			if (SelectPos == -1) {
 				Item[i]->SetSelect(true);
 				SelectPos = i;
 			} else if (SelectPos != i) {
 				Item[i]->SetSelect(false);
-			} else {
+			}
+			else {
 				Item[i]->SetSelect(true);
 			}
 		}
@@ -409,7 +414,8 @@ int VMenu::AddItem(const wchar_t *NewStrItem)
 	if (!NewStrItem || NewStrItem[0] == 0x1) {
 		FarListItem0.Flags = LIF_SEPARATOR;
 		FarListItem0.Text = NewStrItem + 1;
-	} else {
+	}
+	else {
 		FarListItem0.Text = NewStrItem;
 	}
 
@@ -820,7 +826,8 @@ int64_t VMenu::VMProcess(int OpCode, void *vParam, int64_t iParam)
 				if (Direct == 1) {
 					EndPos = 0;
 					Direct = -1;
-				} else {
+				}
+				else {
 					Direct = 1;
 				}
 
@@ -828,7 +835,8 @@ int64_t VMenu::VMProcess(int OpCode, void *vParam, int64_t iParam)
 					if (Direct > 0) {
 						if (I > EndPos)
 							break;
-					} else {
+					}
+					else {
 						if (I < EndPos)
 							break;
 					}
@@ -888,7 +896,8 @@ int64_t VMenu::VMProcess(int OpCode, void *vParam, int64_t iParam)
 					if (OpCode == MCODE_F_MENU_GETVALUE) {
 						*(FARString *)vParam = menuEx->strName;
 						return 1;
-					} else {
+					}
+					else {
 						return GetHighlights(menuEx);
 					}
 				}
@@ -1206,7 +1215,8 @@ int VMenu::ProcessKey(FarKey Key)
 			if (Key == KEY_ALTHOME || Key == (KEY_NUMPAD7 | KEY_ALT)) {
 				for (int I = 0; I < ItemCount; ++I)
 					Item[I]->ShowPos = 0;
-			} else {
+			}
+			else {
 				int _len;
 
 				for (int I = 0; I < ItemCount; ++I) {
@@ -1331,10 +1341,12 @@ int VMenu::ProcessKey(FarKey Key)
 							DisplayObject();
 							return TRUE;
 						}
-					} else {
+					}
+					else {
 						return TRUE;
 					}
-				} else {
+				}
+				else {
 					if (!GetShowItemCount())
 						return TRUE;
 
@@ -1357,7 +1369,8 @@ int VMenu::ProcessKey(FarKey Key)
 						ShowHelp();
 
 					break;
-				} else {
+				}
+				else {
 					if (!CheckKeyHiOrAcc(Key, 1, false))
 						CheckKeyHiOrAcc(Key, 1, true);
 				}
@@ -1632,7 +1645,8 @@ bool VMenu::ShiftItemShowPos(int Pos, int Direct)
 			ItemShowPos--;
 		else
 			ItemShowPos++;
-	} else {
+	}
+	else {
 		ItemShowPos = HiFindNextVisualPos(Item[Pos]->strName, ItemShowPos, Direct);
 	}
 
@@ -1730,7 +1744,8 @@ void VMenu::Show()
 	if (X2 > X1 && Y2 + (CheckFlags(VMENU_SHOWNOBOX) ? 1 : 0) > Y1) {
 		if (!CheckFlags(VMENU_LISTBOX)) {
 			ScreenObject::Show();
-		} else {
+		}
+		else {
 			SetFlags(VMENU_UPDATEREQUIRED);
 			DisplayObject();
 		}
@@ -1787,7 +1802,8 @@ void VMenu::DisplayObject()
 				MakeShadow(X1 + 2, Y2 + 1, X2, Y2 + 1, SaveScr);
 				MakeShadow(X2 + 1, Y1 + 1, X2 + 2, Y2 + 1, SaveScr);
 			}
-		} else {
+		}
+		else {
 			if (BoxType != NO_BOX)
 				SetScreen(X1 - 2, Y1 - 1, X2 + 2, Y2 + 1, L' ', Colors[VMenuColorBody]);
 			else
@@ -1967,7 +1983,8 @@ void VMenu::ShowMenu(bool IsParent)
 	if (VisualSelectPos < VisualTopPos) {
 		TopPos = SelectPos;
 		VisualTopPos = VisualSelectPos;
-	} else {
+	}
+	else {
 		TopPos = VisualPosToReal(VisualTopPos);
 	}
 
@@ -2043,7 +2060,8 @@ void VMenu::ShowMenu(bool IsParent)
 				}
 
 				strTmpStr.ReleaseBuffer();
-			} else {
+			}
+			else {
 				if (BoxType != NO_BOX) {
 					SetColor(Colors[VMenuColorBox]);
 					BoxText(BoxChar);
@@ -2112,7 +2130,8 @@ void VMenu::ShowMenu(bool IsParent)
 						Col = Colors[Item[I]->Flags & LIF_GRAYED ? VMenuColorSelGrayed : VMenuColorHSelect];
 					else
 						Col = Colors[Item[I]->Flags & LIF_GRAYED ? VMenuColorGrayed : VMenuColorHilite];
-				} else {
+				}
+				else {
 					Col = Colors[VMenuColorDisabled];
 				}
 
@@ -2149,14 +2168,16 @@ void VMenu::ShowMenu(bool IsParent)
 					BoxText(L'\xbb');    // '>>'
 				}
 			}
-		} else {
+		}
+		else {
 			if (BoxType != NO_BOX) {
 				SetColor(Colors[VMenuColorBox]);
 				BoxText(BoxChar);
 				GotoXY(X2, Y);
 				BoxText(BoxChar);
 				GotoXY(X1 + 1, Y);
-			} else {
+			}
+			else {
 				GotoXY(X1, Y);
 			}
 
@@ -2217,7 +2238,8 @@ wchar_t VMenu::GetHighlights(const MenuItemEx *_item)
 			if (!ChPtr && _item->AmpPos > -1) {
 				ChPtr = Name + _item->AmpPos;
 				Ch = *ChPtr;
-			} else {
+			}
+			else {
 				Ch = ChPtr[1];
 			}
 
@@ -2412,7 +2434,8 @@ void VMenu::SetTitle(const wchar_t *Title)
 				OldTitle = new ConsoleTitle;
 
 			ConsoleTitle::SetFarTitle(strTitle);
-		} else {
+		}
+		else {
 			if (OldTitle) {
 				delete OldTitle;
 				OldTitle = nullptr;
@@ -2439,7 +2462,8 @@ void VMenu::ResizeConsole()
 
 	if (!CheckFlags(VMENU_NOTCENTER)) {
 		Y2 = X2 = Y1 = X1 = -1;
-	} else {
+	}
+	else {
 		X1 = 5;
 
 		if (!CheckFlags(VMENU_LEFTMOST) && ScrX > 40) {
@@ -2468,7 +2492,8 @@ void VMenu::SetColors(FarListColors *ColorsIn)
 
 	if (ColorsIn) {
 		memmove(Colors, ColorsIn->Colors, sizeof(Colors));
-	} else {
+	}
+	else {
 		static short StdColor[2][3][VMENU_COLOR_COUNT] = {
 				// Not VMENU_WARNDIALOG
 				{{
@@ -2589,7 +2614,8 @@ void VMenu::SetColors(FarListColors *ColorsIn)
 
 			for (int I = 1; I < VMENU_COLOR_COUNT; ++I)
 				Colors[I] = Colors[0];
-		} else {
+		}
+		else {
 			for (int I = 0; I < VMENU_COLOR_COUNT; ++I)
 				Colors[I] = FarColorToReal(StdColor[StyleMenu][TypeMenu][I]);
 		}
@@ -2817,7 +2843,8 @@ int VMenu::FindItem(int StartIndex, const wchar_t *Pattern, DWORD a_Flags)
 			if (a_Flags & LIFIND_EXACTMATCH) {
 				if (!StrCmpNI(strTmpBuf, Pattern, Max(LenPattern, LenNamePtr)))
 					return I;
-			} else {
+			}
+			else {
 				if (CmpName(Pattern, strTmpBuf, true))
 					return I;
 			}

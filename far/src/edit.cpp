@@ -260,7 +260,8 @@ void Edit::DisplayObject()
 			if (soFlags.Check(FEDITLINE_OVERTYPE)) {
 				int NewCursorSize = (Opt.CursorSize[2] ? Opt.CursorSize[2] : 99);
 				::SetCursorType(true, CursorSize == -1 ? NewCursorSize : CursorSize);
-			} else {
+			}
+			else {
 				int NewCursorSize = (Opt.CursorSize[0] ? Opt.CursorSize[0] : 10);
 				::SetCursorType(true, CursorSize == -1 ? NewCursorSize : CursorSize);
 			}
@@ -488,10 +489,12 @@ void Edit::FastShow()
 			if (BlankLength > 0) {
 				FS << fmt::Cells() << fmt::Expand(BlankLength) << L"";
 			}
-		} else {
+		}
+		else {
 			FS << fmt::LeftAlign() << fmt::Cells() << fmt::Size(EditLength) << OutStr.data();
 		}
-	} else {
+	}
+	else {
 		CellSelStart = Max(CellSelStart - m_LeftPos, 0);
 
 		bool AllString = (CellSelEnd == -1);
@@ -516,7 +519,8 @@ void Edit::FastShow()
 				FS << fmt::Cells() << fmt::Expand(X2 - X1 + 1) << OutStr.data();
 			} else
 				Text(OutStr.data());
-		} else {
+		}
+		else {
 			FS << fmt::Cells() << fmt::Truncate(CellSelStart) << OutStr.data();
 			SetColor(SelColor);
 
@@ -529,7 +533,8 @@ void Edit::FastShow()
 					SetColor(Color);
 					FS << fmt::Cells() << fmt::Skip(CellSelEnd) << OutStr.data();
 				}
-			} else {
+			}
+			else {
 				FS << fmt::Cells() << fmt::Expand(X2 - X1 + 1) << OutStr.data();
 			}
 		}
@@ -721,12 +726,14 @@ int Edit::CalcPosFwdTo(int Pos, int LimitPos) const
 					continue;
 				} else if (joining) {
 					joining = false;
-				} else {
+				}
+				else {
 					break;
 				}
 			}
 		}
-	} else {
+	}
+	else {
 		++Pos;
 		for ( ; Pos < StrSize(); ++Pos) {
 			if (m_Str[Pos] == CharClasses::ZERO_WIDTH_JOINER) {
@@ -735,7 +742,8 @@ int Edit::CalcPosFwdTo(int Pos, int LimitPos) const
 				continue;
 			} else if (joining) {
 				joining = false;
-			} else {
+			}
+			else {
 				break;
 			}
 		}
@@ -757,7 +765,8 @@ int Edit::CalcPosBwdTo(int Pos) const
 			continue;
 		} else if (m_Str[Pos - 1] == CharClasses::ZERO_WIDTH_JOINER) {
 			continue;
-		} else {
+		}
+		else {
 			break;
 		}
 	}
@@ -1177,7 +1186,8 @@ int Edit::ProcessKey(FarKey Key)
 				// BUGBUG
 				for (int i = 0; i < ptr - m_CurPos; i++)
 					RecurseProcessKey(KEY_DEL);
-			} else {
+			}
+			else {
 				for (;;) {
 					bool StopDelete = (m_CurPos < StrSize() - 1) && IsSpaceX(m_CurPos) && !IsSpaceX(m_CurPos + 1);
 
@@ -1365,7 +1375,8 @@ int Edit::ProcessKey(FarKey Key)
 			if (HasMask()) {
 				Len = CalcRTrimmedStrSize();
 				m_CurPos = CalcPosFwd(Len);
-			} else {
+			}
+			else {
 				Len = StrSize();
 				m_CurPos = CalcPosFwd();
 			}
@@ -1399,7 +1410,8 @@ int Edit::ProcessKey(FarKey Key)
 				if (m_SelStart == -1 || m_SelStart >= m_SelEnd) {
 					if (HasMask()) {
 						CopyToClipboard(m_Str.CPtr(), CalcRTrimmedStrSize());
-					} else {
+					}
+					else {
 						CopyToClipboard(m_Str.CPtr(), m_Str.GetLength());
 					}
 				} else if (m_SelEnd <= StrSize()) // TODO: если в начало условия добавить "StrSize() &&", то пропадет баг "Ctrl-Ins в пустой строке очищает клипборд"
@@ -1445,7 +1457,8 @@ int Edit::ProcessKey(FarKey Key)
 					if (i + 1 == ClipLen) {
 						--ClipLen;
 						ClipText[ClipLen] = L'\0';
-					} else {
+					}
+					else {
 						ClipText[i] = L' ';
 					}
 				}
@@ -1455,7 +1468,8 @@ int Edit::ProcessKey(FarKey Key)
 				m_LeftPos = 0;
 				soFlags.Clear(FEDITLINE_CLEARFLAG);
 				SetBinaryString(ClipText, static_cast<int>(ClipLen));
-			} else {
+			}
+			else {
 				InsertBinaryString(ClipText, static_cast<int>(ClipLen));
 			}
 
@@ -1602,7 +1616,8 @@ bool Edit::InsertKey(FarKey Key)
 				SetPrevCurPos(m_CurPos);
 				m_Str.ReplaceChar(m_CurPos++, Key);
 				changed = true;
-			} else {
+			}
+			else {
 				// Здесь вариант для "ввели символ из маски", например для SetAttr - ввесли '.'
 				;    // char *Ptr=strchr(m_Mask+m_CurPos,Key);
 			}
@@ -1611,7 +1626,8 @@ bool Edit::InsertKey(FarKey Key)
 			m_Str.ReplaceChar(m_CurPos++, Key);
 			changed = true;
 		}
-	} else {
+	}
+	else {
 		const int MaxLength = GetMaxLength();
 		if (MaxLength == -1 || StrSize() < MaxLength) {
 			if (m_CurPos > StrSize()) {
@@ -1803,7 +1819,8 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 		else if (Str[Length - 1] == L'\r') {
 			m_EndType = EOL_CR;
 			Length--;
-		} else {
+		}
+		else {
 			if (Str[Length - 1] == L'\n') {
 				Length--;
 
@@ -1843,7 +1860,8 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 
 					if (goLoop)
 						continue;
-				} else {
+				}
+				else {
 					SetPrevCurPos(m_CurPos);
 					m_CurPos++;
 				}
@@ -1857,7 +1875,8 @@ void Edit::SetBinaryString(const wchar_t *Str, int Length)
 		   Т.е. таким образом мы добиваемся "инициализации" строки с маской
 		*/
 		RefreshStrByMask(!Str || !Length);
-	} else {
+	}
+	else {
 		m_Str.Copy(Str, Length);
 
 		if (m_TabExpandMode == EXPAND_ALLTABS)
@@ -1971,7 +1990,8 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 
 					if (goLoop)
 						continue;
-				} else {
+				}
+				else {
 					if (Mask[i] == Str[j]) {
 						j++;
 					}
@@ -1985,7 +2005,8 @@ void Edit::InsertBinaryString(const wchar_t *Str, int Length)
 
 		RefreshStrByMask();
 		//_SVS(SysLog(L"InsertBinaryString ==> this->m_Str='%ls'",this->m_Str));
-	} else {
+	}
+	else {
 		const int MaxLength = GetMaxLength();
 		if (MaxLength != -1 && StrSize() + Length > MaxLength) {
 			// коррекция вставляемого размера, если определен m_MaxLength
@@ -2082,7 +2103,8 @@ int Edit::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 			ProcessKey(KEY_OP_SELWORD);
 			PrevDoubleClick = WINPORT(GetTickCount)();
 			PrevPosition = MouseEvent->dwMousePosition;
-		} else {
+		}
+		else {
 			PrevDoubleClick = 0;
 			PrevPosition.X = 0;
 			PrevPosition.Y = 0;
@@ -2276,7 +2298,8 @@ int Edit::CellPosToReal(int Pos) const
 
 			CellPos = NewCellPos;
 			joining = false;
-		} else {
+		}
+		else {
 			if (m_Str[Index] == CharClasses::ZERO_WIDTH_JOINER)
 			{
 				joining = true;
@@ -2311,7 +2334,8 @@ void Edit::SanitizeSelectionRange()
 				continue;
 			} else if (joining) {
 				joining = false;
-			} else {
+			}
+			else {
 				break;
 			}
 		}
@@ -2324,7 +2348,8 @@ void Edit::SanitizeSelectionRange()
 				continue;
 			} else if (joining) {
 				joining = false;
-			} else {
+			}
+			else {
 				break;
 			}
 		}
@@ -2403,7 +2428,8 @@ void Edit::DeleteBlock()
 		}
 
 		m_CurPos = From;
-	} else {
+	}
+	else {
 		int From = Min(m_SelStart, StrSize());
 		int To = Min(m_SelEnd, StrSize());
 
@@ -2548,7 +2574,8 @@ void Edit::ApplyColor()
 			if (CorrectPos && EndPos < StrSize() && m_Str[EndPos] == L'\t') {
 				RealEnd = RealPosToCell(xTabPos, xPos, ++EndPos, nullptr);
 				End = RealEnd - m_LeftPos;
-			} else {
+			}
+			else {
 				RealEnd = xTabPos;
 				CorrectPos = 0;
 				End = xTabEditorPos;
@@ -2637,7 +2664,8 @@ void Edit::Xlat(bool All)
 				start--;
 				DoXlat = !IsWordDiv(Opt.XLat.strWordDivForXlat, m_Str[start]);
 			}
-		} else {
+		}
+		else {
 			DoXlat = true;
 		}
 
@@ -2770,7 +2798,8 @@ void EditControl::SetMenuPos(VMenu &menu)
 	if (ScrY - Y1 < Min(Opt.Dialogs.CBoxMaxHeight, menu.GetItemCount()) + 2 && Y1 > ScrY / 2) {
 		menu.SetPosition(X1, Max(0, Y1 - 1 - Min(Opt.Dialogs.CBoxMaxHeight, menu.GetItemCount()) - 1),
 				Min(ScrX - 2, X2), Y1 - 1);
-	} else {
+	}
+	else {
 		menu.SetPosition(X1, Y1 + 1, X2, 0);
 	}
 }
@@ -2791,7 +2820,8 @@ void EditControl::PopulateCompletionMenu(VMenu &ComplMenu, const FARString &strF
 
 		if (ComplMenu.GetItemCount() < 10)
 			ComplMenu.AssignHighlights(false);
-	} else {
+	}
+	else {
 		if (pHistory) {
 			pHistory->GetAllSimilar(ComplMenu, strFilter);
 		} else if (pList) {
@@ -2927,12 +2957,14 @@ void EditControl::AutoCompleteProcMenu(int &Result, bool Manual, bool DelBlock, 
 								SetMenuPos(ComplMenu);
 								ComplMenu.SetSelectPos(0, 0);
 								ComplMenu.Redraw();
-							} else {
+							}
+							else {
 								ComplMenu.SetExitCode(-1);
 							}
 							Show();
 						}
-					} else {
+					}
+					else {
 						switch (MenuKey) {
 							// "классический" перебор
 							case KEY_CTRLEND: {
@@ -3014,7 +3046,8 @@ void EditControl::AutoCompleteProcMenu(int &Result, bool Manual, bool DelBlock, 
 							}
 						}
 					}
-				} else {
+				}
+				else {
 					ComplMenu.ProcessInput();
 				}
 			}
@@ -3067,7 +3100,8 @@ int EditControl::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 					Selection = true;
 					SelectionStart = -1;
 					Select(SelectionStart, 0);
-				} else {
+				}
+				else {
 					if (SelectionStart == -1) {
 						SelectionStart = m_CurPos;
 					}

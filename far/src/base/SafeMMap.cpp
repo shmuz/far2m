@@ -111,7 +111,8 @@ static void FDWriteSignalInfo(int fd, int num, siginfo_t *info, void *ctx)
 			;
 		} else if ((i & 3) == 0) {
 			FDWriteStr(fd, "\n");
-		} else {
+		}
+		else {
 			FDWriteStr(fd, " ");
 		}
 

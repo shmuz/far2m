@@ -271,7 +271,8 @@ bool console::ReadOutput(CHAR_INFO &Buffer, COORD BufferSize, COORD BufferCoord,
 							&ReadRegion)
 					!= FALSE;
 		}
-	} else {
+	}
+	else {
 		Result = WINPORT(ReadConsoleOutput)(GetOutputHandle(), BufferStart, BufferSize, BufferCoord,
 						&ReadRegion)
 				!= FALSE;
@@ -304,7 +305,8 @@ bool console::WriteOutput(const CHAR_INFO &Buffer, COORD BufferSize, COORD Buffe
 							&WriteRegion)
 					!= FALSE;
 		}
-	} else {
+	}
+	else {
 		Result = WINPORT(WriteConsoleOutput)(GetOutputHandle(), BufferStart, BufferSize, BufferCoord,
 						&WriteRegion)
 				!= FALSE;

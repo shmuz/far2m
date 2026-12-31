@@ -95,7 +95,8 @@ static int CalcByteDistance(UINT CodePage, const wchar_t *begin, const wchar_t *
 	} else if (CodePage == CP_UTF8) {
 		distance = UtfCalcSpace<wchar_t, uint8_t>(begin, end - begin, false);
 
-	} else {    // one-byte code page?
+	}
+	else {    // one-byte code page?
 		distance = end - begin;
 	}
 
@@ -109,7 +110,8 @@ static int CalcByteDistance(UINT CodePage, const wchar_t *begin, const wchar_t *
 	if (CodePage == CP_UTF8) {
 		distance = UtfCalcSpace<wchar_t, uint8_t>(begin, end - begin, false);
 
-	} else {    // one-byte code page?
+	}
+	else {    // one-byte code page?
 		distance = end - begin;
 	}
 
@@ -320,12 +322,14 @@ int Viewer::OpenFile(const wchar_t *Name, bool warning)
 				int r = farExecuteA(cmd.c_str(), 0);
 				if (r == 0) {
 					Name = strProcessedViewName.CPtr();
-				} else {
+				}
+				else {
 					unlink(strProcessedViewName.GetMB().c_str());
 					strProcessedViewName.Clear();
 				}
 			}
-		} else {
+		}
+		else {
 			Name = strProcessedViewName.CPtr();
 		}
 	}
@@ -375,7 +379,8 @@ int Viewer::OpenFile(const wchar_t *Name, bool warning)
 			CachedCodePage = 0;
 		LastSelPos = FilePos = NewFilePos;
 		LeftPos = NewLeftPos;
-	} else {
+	}
+	else {
 		FilePos = 0;
 	}
 
@@ -405,7 +410,8 @@ int Viewer::OpenFile(const wchar_t *Name, bool warning)
 
 			if (VM.CodePage == CP_AUTODETECT)
 				VM.CodePage = Opt.ViOpt.DefaultCodePage;
-		} else {
+		}
+		else {
 			CodePageChangedByUser = true;
 		}
 
@@ -713,7 +719,8 @@ void Viewer::ShowHex()
 
 					wcscat(OutStr, L"     ");
 					TextStr[TextPos++] = L' ';
-				} else {
+				}
+				else {
 					WCHAR OutChar = Ch;
 
 					if (VM.CodePage == CP_UTF16BE) {
@@ -735,7 +742,8 @@ void Viewer::ShowHex()
 				if (X == 3)
 					wcscat(OutStr, BorderLine);
 			}
-		} else {
+		}
+		else {
 			for (X = 0; X < 16; X++) {
 				int64_t fpos = vtell();
 
@@ -773,7 +781,8 @@ void Viewer::ShowHex()
 					   - вместо 5 пробелов тут надо 3 */
 					wcscat(OutStr, L"   ");
 					TextStr[TextPos++] = L' ';
-				} else {
+				}
+				else {
 					char NewCh;
 					WINPORT(WideCharToMultiByte)(VM.CodePage, 0, &Ch, 1, &NewCh, 1, " ", nullptr);
 					int OutStrLen = StrLength(OutStr);
@@ -811,7 +820,8 @@ void Viewer::ShowHex()
 		if (StrLength(OutStr) > HexLeftPos) {
 			FS << fmt::Cells() << fmt::LeftAlign() << fmt::Size(ObjWidth)
 			   << OutStr + static_cast<size_t>(HexLeftPos);
-		} else {
+		}
+		else {
 			FS << fmt::Cells() << fmt::Expand(ObjWidth) << L"";
 		}
 
@@ -840,7 +850,8 @@ void Viewer::DrawScrollbar()
 		if (!VM.Hex) {
 			ScrollBar(X2 + (m_bQuickView ? 1 : 0), Y1, Y2 - Y1 + 1,
 					(LastPage ? (!FilePos ? 0 : 100) : ToPercent64(FilePos, FileSize)), 100);
-		} else {
+		}
+		else {
 			UINT64 Total = FileSize / 16 + (FileSize % 16 ? 1 : 0);
 			UINT64 Top = FilePos / 16 + (FilePos % 16 ? 1 : 0);
 			ScrollBarEx(X2 + (m_bQuickView ? 1 : 0), Y1, Y2 - Y1 + 1, LastPage ? Top ? Total : 0 : Top,
@@ -897,7 +908,8 @@ void Viewer::ReadString(ViewerString *pString, int MaxSize, int StrSize)
 
 		OutPtr = vread(pString->lpData, len);
 		pString->lpData[len] = 0;
-	} else {
+	}
+	else {
 		bool CRSkipped = false;
 
 		if (SelectSize && vtell() > SelectPos) {
@@ -1653,7 +1665,8 @@ int Viewer::ProcessKey(FarKey Key)
 
 					if (FilePos < 0)
 						FilePos = 0;
-				} else {
+				}
+				else {
 					LeftPos-= 20;
 
 					if (LeftPos < 0)
@@ -2082,7 +2095,8 @@ void Viewer::Up()
 						}
 					}
 
-				} else {
+				}
+				else {
 					++I;
 				}
 			}
@@ -2100,7 +2114,8 @@ void Viewer::Up()
 				if (SublineLength >= Width) {
 					CurLineStart = I;
 					PrevSublineLength = 0;
-				} else {
+				}
+				else {
 					PrevSublineLength = SublineLength;
 				}
 			}
@@ -2427,7 +2442,8 @@ void Viewer::Search(int Next, int FirstChar)
 	if (SearchHex) {
 		strSearchStr = SearchDlg[SD_EDIT_HEX].strData;
 		RemoveTrailingSpaces(strSearchStr);
-	} else {
+	}
+	else {
 		strSearchStr = SearchDlg[SD_EDIT_TEXT].strData;
 	}
 
@@ -2489,7 +2505,8 @@ void Viewer::Search(int Next, int FirstChar)
 				LastSelPos = SelectPos + (ReverseSearch?-1:1);
 			}
 #endif
-		} else {
+		}
+		else {
 			LastSelPos = FilePos;
 
 			if (!LastSelPos || LastSelPos == FileSize) {
@@ -2582,7 +2599,8 @@ void Viewer::Search(int Next, int FirstChar)
 							if (IsSpace(Buf[I - 1]) || IsEol(Buf[I - 1])
 									|| (wcschr(Opt.strWordDiv, Buf[I - 1])))
 								locResultLeft = true;
-						} else {
+						}
+						else {
 							locResultLeft = true;
 						}
 
@@ -2592,7 +2610,8 @@ void Viewer::Search(int Next, int FirstChar)
 								&& (IsSpace(Buf[I + SearchWChars]) || IsEol(Buf[I + SearchWChars])
 										|| (wcschr(Opt.strWordDiv, Buf[I + SearchWChars]))))
 							locResultRight = true;
-					} else {
+					}
+					else {
 						locResultLeft = true;
 						locResultRight = true;
 					}
@@ -2601,7 +2620,8 @@ void Viewer::Search(int Next, int FirstChar)
 						if (!Case && !SearchHex) {
 							Match = CheckBufMatchesCaseInsensitive(SearchWChars, &Buf[I], strSearchStr.CPtr(),
 									strSearchStrLowerCase.CPtr());
-						} else {
+						}
+						else {
 							Match = CheckBufMatchesCaseSensitive(SearchWChars, &Buf[I], strSearchStr.CPtr());
 						}
 						if (Match) {
@@ -2616,7 +2636,8 @@ void Viewer::Search(int Next, int FirstChar)
 						break;
 
 					vseek(CurPos, SEEK_SET);
-				} else {
+				}
+				else {
 					if (vtell() >= FileSize)
 						break;
 
@@ -2645,7 +2666,8 @@ void Viewer::Search(int Next, int FirstChar)
 		AdjustSelPosition = true;
 		Show();
 		AdjustSelPosition = false;
-	} else {
+	}
+	else {
 		// Show();
 		/* $ 27.01.2003 VVM
 		   + После окончания поиска спросим о переходе поиска в начало/конец */
@@ -2816,7 +2838,8 @@ int Viewer::vread(wchar_t *Buf, int Count, bool Raw)
 					++ResultedCount;
 					++Ptr;
 
-				} else {
+				}
+				else {
 					WantViewSize+= (4 + WantViewSize / 4);
 				}
 
@@ -2827,7 +2850,8 @@ int Viewer::vread(wchar_t *Buf, int Count, bool Raw)
 
 		ViewFile.SetPointer(Ptr);
 		return ResultedCount;
-	} else {
+	}
+	else {
 		INT64 Ptr;
 		ViewFile.GetPointer(Ptr);
 
@@ -2859,12 +2883,14 @@ int Viewer::vread(wchar_t *Buf, int Count, bool Raw)
 					Buf[i]<<= 8;
 					Buf[i]|= (unsigned char)View[i * 2];
 				}
-			} else {
+			}
+			else {
 				for (DWORD i = 0; i < ReadSize; i++) {
 					Buf[i] = (wchar_t)(unsigned char)View[i];
 				}
 			}
-		} else {
+		}
+		else {
 			ReadSize = WINPORT(MultiByteToWideChar)(VM.CodePage, 0, (const char *)View, ReadSize, Buf, Count);
 		}
 
@@ -3127,7 +3153,8 @@ void Viewer::AdjustFilePos()
 			}
 
 			FilePos&= ~(len - 1);
-		} else {
+		}
+		else {
 			if (FilePos != StartLinePos)
 				Up();
 		}
@@ -3215,7 +3242,8 @@ void Viewer::SelectText(const int64_t &MatchPos, const int64_t &SearchLength, co
 				break;
 		}
 		FilePos&= ~(len - 1);
-	} else {
+	}
+	else {
 		if (SelectPos != StartLinePos) {
 			Up();
 			Show();    // update OutStr
@@ -3352,7 +3380,8 @@ int Viewer::ViewerControl(int Command, void *Param)
 					ScrBuf.Flush();
 					return TRUE;
 				}
-			} else {
+			}
+			else {
 				SelectSize = 0;
 				Show();
 			}
@@ -3370,7 +3399,8 @@ int Viewer::ViewerControl(int Command, void *Param)
 			if (!Kbt) {    // восстановить пред значение!
 				if (HostFileViewer)
 					HostFileViewer->InitKeyBar();
-			} else {
+			}
+			else {
 				if ((LONG_PTR)Param != (LONG_PTR)-1)    // не только перерисовать?
 				{
 					for (int i = 0; i < 12; i++) {

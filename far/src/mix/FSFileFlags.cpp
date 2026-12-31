@@ -19,7 +19,8 @@ FSFileFlags::FSFileFlags(const std::string &path)
 		_valid = true;
 		_actual_flags = _flags;
 		_errno = 0;
-	} else {
+	}
+	else {
 		_errno = errno;
 		fprintf(stderr, "FSFileFlags: error %d; path='%s'\n", errno, path.c_str());
 	}
@@ -37,7 +38,8 @@ void FSFileFlags::Apply(const std::string &path, bool force)
 			_errno = 0;
 			fprintf(stderr, "FSFileFlags::Apply: OK; path='%s'\n", path.c_str());
 
-		} else {
+		}
+		else {
 			_errno = errno;
 			fprintf(stderr, "FSFileFlags::Apply: error %d; path='%s'\n", errno, path.c_str());
 		}

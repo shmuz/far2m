@@ -106,7 +106,8 @@ bool FileList::PopPlugin(bool EnableRestoreViewMode)
 
 			if (FileNameToPluginItem(PStack->strHostFile, &PanelItem)) {
 				CtrlObject->Plugins.PutFiles(hPlugin, &PanelItem, 1, false, OPM_NONE);
-			} else {
+			}
+			else {
 				PanelItem.FindData.lpwszFileName = wcsdup(PointToName(PStack->strHostFile));
 				CtrlObject->Plugins.DeleteFiles(hPlugin, &PanelItem, 1, OPM_NONE);
 				free(PanelItem.FindData.lpwszFileName);
@@ -120,7 +121,8 @@ bool FileList::PopPlugin(bool EnableRestoreViewMode)
 		if (!(Info.Flags & OPIF_REALNAMES)) {
 			DeleteFileWithFolder(PStack->strHostFile);    // удаление файла от предыдущего плагина
 		}
-	} else {
+	}
+	else {
 		hPlugin = nullptr;
 		PanelMode = NORMAL_PANEL;
 
@@ -278,7 +280,8 @@ void FileList::PluginToFileListItem(const PluginPanelItem *pi, FileListItem *fi)
 			if (pi->CustomColumnData && pi->CustomColumnData[I]) {
 				fi->CustomColumnData[I] = new wchar_t[StrLength(pi->CustomColumnData[I]) + 1];
 				wcscpy(fi->CustomColumnData[I], pi->CustomColumnData[I]);
-			} else {
+			}
+			else {
 				fi->CustomColumnData[I] = new wchar_t[1];
 				fi->CustomColumnData[I][0] = 0;
 			}
@@ -648,7 +651,8 @@ void FileList::PluginPutFilesToNew()
 							LastPos = i;
 							PtrLastPos = PtrListData;
 						}
-					} else {
+					}
+					else {
 						LastPos = i;
 						PtrLastPos = PtrListData;
 					}
@@ -756,7 +760,8 @@ void FileList::ProcessHostFile()
 
 			if (Done)
 				ClearSelection();
-		} else {
+		}
+		else {
 			int SCount = GetRealSelCount();
 
 			if (SCount > 0) {
@@ -775,7 +780,8 @@ void FileList::ProcessHostFile()
 
 				if (SelectedFirst)
 					SortFileList(true);
-			} else {
+			}
+			else {
 				if ((Done = ProcessOneHostFile(CurFile)) == 1)
 					ClearSelection();
 			}
@@ -887,7 +893,8 @@ size_t FileList::PluginGetSelectedPanelItem(int ItemNumber, PluginPanelItem *Ite
 	if (ListData && ItemNumber < FileCount) {
 		if (ItemNumber == CacheSelIndex) {
 			result = FileListToPluginItem2(ListData[CacheSelPos], Item);
-		} else {
+		}
+		else {
 			if (ItemNumber < CacheSelIndex)
 				CacheSelIndex = -1;
 

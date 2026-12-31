@@ -204,7 +204,8 @@ int GetDirInfo(const wchar_t *Title, const wchar_t *DirName, uint32_t &DirCount,
 				DirCount++;
 				if (!Opt.OnlyFilesSize)
 					FileSize+= FindData.nFileSize;
-			} else {
+			}
+			else {
 				// Если каталог не попадает под фильтр то его надо полностью
 				// пропустить - иначе при включенном подсчёте total
 				// он учтётся (mantis 551)
@@ -214,7 +215,8 @@ int GetDirInfo(const wchar_t *Title, const wchar_t *DirName, uint32_t &DirCount,
 				} else
 					ScTree.SkipDir();
 			}
-		} else {
+		}
+		else {
 			/* $ 17.04.2005 KM
 			   Проверка попадания файла в условия фильра
 			*/

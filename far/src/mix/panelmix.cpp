@@ -200,7 +200,8 @@ bool _MakePath1(DWORD Key, FARString &strPathName, const wchar_t *Param2, bool e
 				if (Key == KEY_SHIFTENTER || Key == KEY_CTRLSHIFTENTER || Key == KEY_SHIFTNUMENTER
 						|| Key == KEY_CTRLSHIFTNUMENTER) {
 					SrcPanel->GetCurName(strPathName);
-				} else {
+				}
+				else {
 					/* TODO: Здесь нужно учесть, что у TreeList тоже есть путь :-) */
 					if (!(SrcPanel->GetType() == FILE_PANEL || SrcPanel->GetType() == TREE_PANEL))
 						return FALSE;
@@ -495,7 +496,8 @@ const FARString FormatStr_Attribute(DWORD FileAttributes, DWORD UnixMode, int Wi
 		OutStr[7] = UnixMode & S_IROTH ? L'r' : L'-';
 		OutStr[8] = UnixMode & S_IWOTH ? L'w' : L'-';
 		OutStr[9] = UnixMode & S_IXOTH ? (UnixMode & S_ISVTX ? L't' : L'x') : (UnixMode & S_ISVTX ? L'T' : L'-');
-	} else {
+	}
+	else {
 		OutStr[0] = FileAttributes & FILE_ATTRIBUTE_EXECUTABLE ? L'X' : L' ';
 		OutStr[1] = FileAttributes & FILE_ATTRIBUTE_READONLY ? L'R' : L' ';
 		OutStr[2] = FileAttributes & FILE_ATTRIBUTE_SYSTEM ? L'S' : L' ';
@@ -618,7 +620,8 @@ const FARString FormatStr_Size(int64_t FileSize, int64_t PhysicalSize, const FAR
 		if (StrLength(PtrName) <= Width-2) {
 			// precombine into tmp string to avoid miseffect of fmt::Expand etc (#1137)
 			strResult<<FARString(L"<").Append(PtrName).Append(L">");
-		} else {
+		}
+		else {
 			strResult<<PtrName;
 		}
 

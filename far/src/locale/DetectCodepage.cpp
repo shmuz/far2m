@@ -35,7 +35,8 @@ static int CheckForEncodedInName(const char *cs)
 		cs+= 2;
 	} else if (strncasecmp(cs, "IBM", 3) == 0 && IsDecimalNumber(cs + 3)) {
 		cs+= 3;
-	} else {
+	}
+	else {
 		return -1;
 	}
 

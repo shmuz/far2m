@@ -132,7 +132,8 @@ LPBYTE BufferedFileView::ViewBytesAt(UINT64 Ptr, DWORD &Size)
 	Bounds NewBufferBounds;
 	if (Ptr < LastPtr) { // backward buffering
 		CalcBufferBounds(NewBufferBounds, Ptr, Size, AheadCount, BehindCount);
-	} else { // forward buffering
+	}
+	else { // forward buffering
 		CalcBufferBounds(NewBufferBounds, Ptr, Size, BehindCount, AheadCount);
 	}
 
@@ -149,10 +150,12 @@ LPBYTE BufferedFileView::ViewBytesAt(UINT64 Ptr, DWORD &Size)
 				Size = 0;
 				return nullptr;
 			}
-		} else {
+		}
+		else {
 			NewBufferSize+= CapacityStock * AlignSize;
 		}
-	} else {
+	}
+	else {
 		NewBuffer = Buffer;
 	}
 
@@ -178,7 +181,8 @@ LPBYTE BufferedFileView::ViewBytesAt(UINT64 Ptr, DWORD &Size)
 			NewBufferBounds.End = IntersectEnd + DirectReadSize;
 		}
 
-	} else {
+	}
+	else {
 		DWORD NeedDirectReadSize = CheckedCast<DWORD>(NewBufferBounds.End - NewBufferBounds.Ptr);
 		DWORD DirectReadSize = DirectReadAt(NewBufferBounds.Ptr, &NewBuffer[0], NeedDirectReadSize);
 		NewBufferBounds.End = NewBufferBounds.Ptr + DirectReadSize;
@@ -220,7 +224,8 @@ void BufferedFileView::CalcBufferBounds(Bounds &bi, UINT64 Ptr, DWORD DataSize, 
 	bi.Ptr = AlignDown(Ptr);
 	if (bi.Ptr > AheadCount * AlignSize) {
 		bi.Ptr-= CountLefter * AlignSize;
-	} else {
+	}
+	else {
 		bi.Ptr= 0;
 	}
 

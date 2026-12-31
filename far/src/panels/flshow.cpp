@@ -245,7 +245,8 @@ void FileList::ShowFileList(bool Fast)
 			}
 		} else if (SortMode >= PanelSortMode::BY_USER) {
 			Ch = SortOrder == 1 ? CustomSortIndicator[0] : CustomSortIndicator[1];
-		} else {
+		}
+		else {
 			// TODO: log
 		}
 
@@ -364,7 +365,8 @@ void FileList::ShowFileList(bool Fast)
 	if (PanelMode == PLUGIN_PANEL && FileCount > 0 && (Info.Flags & OPIF_REALNAMES)) {
 		if (!strInfoCurDir.IsEmpty()) {
 			strCurDir = strInfoCurDir;
-		} else {
+		}
+		else {
 			if (!TestParentFolderName(ListData[CurFile]->strName)) {
 				strCurDir = ListData[CurFile]->strName;
 				size_t pos;
@@ -377,7 +379,8 @@ void FileList::ShowFileList(bool Fast)
 							strCurDir.Truncate(pos + 1);
 					}
 				}
-			} else {
+			}
+			else {
 				strCurDir = strOriginalCurDir;
 			}
 		}
@@ -555,7 +558,8 @@ bool FileList::ResolveSymlink(FARString &target_path, const wchar_t *link_name, 
 			fprintf(stderr, "ResolveSymlink: GetLinkTarget failed\n");
 			return false;
 		}
-	} else {
+	}
+	else {
 		return false;
 	}
 	SymlinksCache.emplace(link_name, target_path);
@@ -609,7 +613,8 @@ int FileList::ConvertName(FARString &strDest, const wchar_t *SrcName, int MaxLen
 			strDest.Append(L' ', DotPos - VisualNameLength);
 		}
 		strDest.Append(DotPtr + 1, DotLength);
-	} else {
+	}
+	else {
 		size_t CellsCount = MaxLength;
 		size_t CopyLen = StrSizeOfCells(SrcName, SrcLength, CellsCount, false);
 		strDest.Copy(SrcName, CopyLen);
@@ -657,7 +662,8 @@ void FileList::PrepareViewSettings(int ViewMode, OpenPluginInfo *PlugInfo)
 				ViewSettings.StatusColumns[1].Width = 8;
 				ViewSettings.StatusColumns[2].Width = 0;
 				ViewSettings.StatusColumns[3].Width = 5;
-			} else {
+			}
+			else {
 				ViewSettings.StatusColumns.resize(1);
 				ViewSettings.StatusColumns[0].Type = COLUMN_RIGHTALIGN | NAME_COLUMN;
 				ViewSettings.StatusColumns[0].Width = 0;
@@ -881,7 +887,8 @@ void FileList::ShowList(bool ShowStatus, int StartColumn, OpenPluginInfo &Info)
 		if (ShowStatus) {
 			SetFarColor(COL_PANELTEXT);
 			GotoXY(X1 + 1, Y2 - 1);
-		} else {
+		}
+		else {
 			SetShowColor(J);
 			GotoXY(X1 + 1, I);
 		}
@@ -945,7 +952,8 @@ void FileList::ShowList(bool ShowStatus, int StartColumn, OpenPluginInfo &Info)
 
 					FS << fmt::Cells() << fmt::LeftAlign() << fmt::Size(ColumnWidth)
 					   << ColumnData + CurLeftPos;
-				} else {
+				}
+				else {
 					switch (ColumnType) {
 						case NAME_COLUMN: {
 							int Width = ColumnWidth;
@@ -1228,7 +1236,8 @@ void FileList::ShowList(bool ShowStatus, int StartColumn, OpenPluginInfo &Info)
 						}
 					}
 				}
-			} else {
+			}
+			else {
 				FS << fmt::Cells() << fmt::Expand(ColumnWidth) << L"";
 			}
 

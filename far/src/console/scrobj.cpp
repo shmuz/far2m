@@ -210,7 +210,8 @@ void ScreenObject::Shadow(bool Full)
 
 			MakeShadow(0, 0, ScrX, ScrY, ShadowSaveScr);
 
-		} else {
+		}
+		else {
 			if (!ShadowSaveScr)
 				ShadowSaveScr = new SaveScreen(X1, Y1, X2 + 2, Y2 + 1);
 

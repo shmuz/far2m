@@ -379,7 +379,8 @@ struct VTAnsiContext
 			WINPORT(SetConsoleMode)( con_hnd, mode & ~(ENABLE_PROCESSED_OUTPUT) );
 			WINPORT(WriteConsole)( con_hnd, char_buffer, chars_in_buffer, &nWritten, NULL );
 			WINPORT(SetConsoleMode)( con_hnd, mode );
-		} else {
+		}
+		else {
 			//HANDLE hConWrap;
 			//CONSOLE_CURSOR_INFO cci;
 			CONSOLE_SCREEN_BUFFER_INFO csbi, csbi_before;
@@ -405,7 +406,8 @@ struct VTAnsiContext
 							wrapped = true;
 					}
 				} while (++b, --chars_in_buffer);
-			} else {
+			}
+			else {
 				fprintf(stderr, "TODODODODO\n");
 
 
@@ -460,7 +462,8 @@ struct VTAnsiContext
 				// margin is if wrap occurred.
 				if (csbi.dwCursorPosition.X != 0)
 					WriteConsoleIfEnabled( L"\n", 1);
-			} else {
+			}
+			else {
 				LPCWSTR nl = L"\n";
 				if (wrapped) {
 					// It's wrapped, but was anything more written? Look at the current
@@ -494,7 +497,8 @@ struct VTAnsiContext
 				if (nl)
 					WriteConsoleIfEnabled( nl, 1);
 			}
-		} else {
+		}
+		else {
 			switch (CurrentCharsetSelection()) {
 				case '2':// TODO or not TODO???
 
@@ -523,7 +527,8 @@ struct VTAnsiContext
 			return;
 		if (*seq == '\e') {
 			fprintf(stderr, "VT: SendSequence - '\\e%s'\n", seq + 1);
-		} else {
+		}
+		else {
 			fprintf(stderr, "VT: SendSequence - '%s'\n", seq);
 		}
 		vt_shell->InjectInput(seq);
@@ -597,7 +602,8 @@ struct VTAnsiContext
 				WINPORT(SetConsoleTextAttribute)(con_hnd, _other.info.wAttributes);
 				_ctx.ansi_state.font_state.FromConsoleAttributes(_other.info.wAttributes);
 	//			fprintf(stderr, "AlternativeScreenBuffer: %d {%d, %d}\n", enable, _other.info.dwCursorPosition.X, _other.info.dwCursorPosition.Y);
-			} else {
+			}
+			else {
 				COORD zero_pos = {};
 				DWORD written = 0;
 				WINPORT(FillConsoleOutputCharacter)(con_hnd, ' ',
@@ -614,7 +620,8 @@ struct VTAnsiContext
 
 			if (enable) {
 				VTLog::Pause();
-			} else {
+			}
+			else {
 				VTLog::Resume();
 			}
 			_enabled = enable;
@@ -722,7 +729,8 @@ struct VTAnsiContext
 			if (Info.dwCursorPosition.Y + range < Info.dwSize.Y) {
 				Info.srWindow.Top = Info.dwCursorPosition.Y;
 				Info.srWindow.Bottom = Info.srWindow.Top + range;
-			} else {
+			}
+			else {
 				Info.srWindow.Bottom = Info.dwSize.Y - 1;
 				Info.srWindow.Top = Info.srWindow.Bottom - range;
 				SMALL_RECT Rect;
@@ -1248,7 +1256,8 @@ struct VTAnsiContext
 				return;
 			}
 
-		} else { // (prefix == ']')
+		}
+		else { // (prefix == ']')
 			// Ignore any "private" sequences.
 			if (prefix!=']')
 				LogFailedEscSeq(StrPrintf("bad prefix %c", prefix));
@@ -1267,7 +1276,8 @@ struct VTAnsiContext
 			} else if (es_argc >= 1 && (es_argv[0] == 4 || es_argv[0] == 104)) {
 				ParseOSCPalette(es_argv[0], os_cmd_arg.c_str(), os_cmd_arg.size());
 
-			} else {
+			}
+			else {
 				_crds.reset(); // prevent clipboard dialog miss repaints
 				vt_shell->OnOSCommand(es_argv[0], os_cmd_arg);
 			}
@@ -1316,7 +1326,8 @@ struct VTAnsiContext
 					_attr_stack.pop_back();
 				}
 
-			} else {
+			}
+			else {
 				_crds.reset(); // prevent clipboard dialog miss repaints
 				vt_shell->OnApplicationProtocolCommand(os_cmd_arg.c_str());
 			}
@@ -1470,7 +1481,8 @@ struct VTAnsiContext
 					// *Pt_arg = '\0'; Pt_len = 0;
 					prefix = *s;
 					state = 6;
-				} else {
+				}
+				else {
 					switch (*s) {
 						case 'K': PartialLineDown(); break;
 						case 'L': PartialLineUp(); break;
@@ -1504,7 +1516,8 @@ struct VTAnsiContext
 					suffix2 = *s;
 				} else if (suffix2 != 0) {
 					state = 1;
-				} else {
+				}
+				else {
 					es_argc = 0;
 					suffix = *s;
 					InterpretEscSeq();
@@ -1524,7 +1537,8 @@ struct VTAnsiContext
 					suffix2 = *s;
 				} else if (suffix2 != 0) {
 					state = 1;
-				} else {
+				}
+				else {
 					es_argc++;
 					suffix = *s;
 					InterpretEscSeq();
@@ -1631,7 +1645,8 @@ void VTAnsi::DisableOutput()
 	if (WINPORT(GetConsoleScreenBufferInfo)(_ctx->vt_shell->ConsoleHandle(), &csbi)) {
 		_ctx->disabled_cursor_pos = csbi.dwCursorPosition;
 		_ctx->has_disabled_cursor_pos = true;
-	} else {
+	}
+	else {
 		_ctx->has_disabled_cursor_pos = false;
 	}
 	_ctx->output_disabled = true;

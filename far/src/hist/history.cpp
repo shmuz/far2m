@@ -175,10 +175,12 @@ static bool ParseLegacyIniSection(const std::string &reg_key, std::vector<Histor
 			if (ExtractLegacyHistoryString(Rec.strName, strLines, LinesPos)) {
 				ExtractLegacyHistoryString(Rec.strData, strExtras, ExtrasPos);
 				ExtractLegacyHistoryString(Rec.strFile, strFiles, FilesPos);
-			} else {
+			}
+			else {
 				break;
 			}
-		} else {
+		}
+		else {
 			size_t LineEnd, ExtraEnd;
 			if (!strLines.Pos(LineEnd, L'\n', LinesPos))
 				LineEnd = strLines.GetLength();
@@ -487,7 +489,8 @@ void History::AddToHistory(const wchar_t *Str, int Type, const wchar_t *Data, ui
 					StateStmt del = db.Prepare("DELETE FROM history WHERE id = ?1 AND reg_key = ?2;");
 					if (!del) {
 						ok = false;
-					} else {
+					}
+					else {
 						for (int64_t dup_id : dup_ids) {
 							del.Reset();
 							del.BindInt64(1, dup_id);
@@ -517,12 +520,14 @@ void History::AddToHistory(const wchar_t *Str, int Type, const wchar_t *Data, ui
 							|| !ins.BindInt(7, AddRecord.Lock ? 1 : 0)
 							|| !ins.BindInt64(8, FileTimeToInt64(AddRecord.Timestamp))) {
 						ok = false;
-					} else {
+					}
+					else {
 						const int rc = ins.Step();
 						if (rc != SQLITE_DONE) {
 							db.ReportError(rc, "history insert");
 							ok = false;
-						} else {
+						}
+						else {
 							new_id = static_cast<int64_t>(sqlite3_last_insert_rowid(db.Db()));
 						}
 					}
@@ -546,7 +551,8 @@ void History::AddToHistory(const wchar_t *Str, int Type, const wchar_t *Data, ui
 							db.ReportError(rc, "history trim");
 							ok = false;
 						}
-					} else {
+					}
+					else {
 						ok = false;
 					}
 				}
@@ -564,7 +570,8 @@ void History::AddToHistory(const wchar_t *Str, int Type, const wchar_t *Data, ui
 								mLoadedRev = new_rev;
 								mLoadedDataVersion = db.DataVersion();
 								mLoadedLocalSeq = seq;
-							} else {
+							}
+							else {
 								// Another instance committed concurrently; force reload on next read.
 								mLoaded = false;
 								mList.clear();
@@ -696,7 +703,8 @@ bool History::UpdateRecordLock(int64_t Id, bool Locked)
 		mLoadedRev = new_rev;
 		mLoadedDataVersion = db.DataVersion();
 		mLoadedLocalSeq = seq;
-	} else {
+	}
+	else {
 		mLoaded = false;
 	}
 	return true;
@@ -752,7 +760,8 @@ bool History::DeleteRecordsByIds(const std::vector<int64_t> &Ids)
 		mLoadedRev = new_rev;
 		mLoadedDataVersion = db.DataVersion();
 		mLoadedLocalSeq = seq;
-	} else {
+	}
+	else {
 		mLoaded = false;
 	}
 	return true;
@@ -799,7 +808,8 @@ bool History::ClearUnlockedInDB()
 		mLoadedRev = new_rev;
 		mLoadedDataVersion = db.DataVersion();
 		mLoadedLocalSeq = seq;
-	} else {
+	}
+	else {
 		mLoaded = false;
 	}
 	return true;
@@ -891,7 +901,8 @@ void History::SyncChanges()
 	if (mDirty) {
 		if (IsSaveEnabled()) {
 			SaveHistory();
-		} else {
+		}
+		else {
 			return;
 		}
 	}
@@ -1020,13 +1031,15 @@ void History::MakeItemText(const HistoryRecord &Rec, FARString &strText)
 		Plugin *pPlugin = CtrlObject->Plugins.FindPlugin(Rec.PluginId);
 		if (pPlugin) {
 			strText.Format(L"%ls:", pPlugin->GetTitle());
-		} else {
+		}
+		else {
 			strText.Format(L"{%08X}:", Rec.PluginId);
 		}
 		strText += Rec.strFile;
 		strText += L":";
 		strText += Rec.strName;
-	} else {
+	}
+	else {
 		if (mHistoryType == HISTORYTYPE_VIEW) {
 			strText += GetNamePrefix(Rec.Type);
 			strText += L":";
@@ -1112,7 +1125,8 @@ int History::ProcessMenu(VMenu &HistoryMenu, const wchar_t *Title, int Height, H
 		if (mHistoryType == HISTORYTYPE_DIALOG) {
 			for (auto rit = mList.rbegin(); rit != mList.rend(); ++rit)
 				AddMenuItem(std::prev(rit.base()));
-		} else {
+		}
+		else {
 			for (auto Item = mList.begin(); Item != mList.end(); ++Item)
 				AddMenuItem(Item);
 		}
@@ -1390,7 +1404,8 @@ void History::GetPrev(FARString &strStr)
 			mIterCmdLine = std::prev(mList.end());
 	} else if (mIterCmdLine != mList.begin()) {
 		--mIterCmdLine;
-	} else {
+	}
+	else {
 		SyncChanges();
 		mIterCmdLine = mList.begin();
 	}

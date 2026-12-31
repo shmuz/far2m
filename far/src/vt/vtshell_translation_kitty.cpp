@@ -65,7 +65,8 @@ std::string VT_TranslateKeyToKitty(const KEY_EVENT_RECORD &KeyEvent, int flags, 
 			fprintf(stderr, "kitty kb: probably IME event keydown, sending as text\n");
 			wchar_t wz[] = {KeyEvent.uChar.UnicodeChar, 0};
 			return Wide2MB(wz);
-		} else {
+		}
+		else {
 			fprintf(stderr, "kitty kb: probably IME event keyup, ignoring\n");
 			return "";
 		}
@@ -337,7 +338,8 @@ std::string VT_TranslateKeyToKitty(const KEY_EVENT_RECORD &KeyEvent, int flags, 
 			if (KeyEvent.dwControlKeyState & ENHANCED_KEY) {
 				// right
 				keycode = 57449; suffix = 'u';
-			} else {
+			}
+			else {
 				// left
 				keycode = 57443; suffix = 'u';
 			}
@@ -355,7 +357,8 @@ std::string VT_TranslateKeyToKitty(const KEY_EVENT_RECORD &KeyEvent, int flags, 
 			if ((KeyEvent.dwControlKeyState & ENHANCED_KEY)) {
 				// right
 				keycode = 57448; suffix = 'u';
-			} else {
+			}
+			else {
 				// left
 				keycode = 57442; suffix = 'u';
 			}
@@ -373,7 +376,8 @@ std::string VT_TranslateKeyToKitty(const KEY_EVENT_RECORD &KeyEvent, int flags, 
 			if (KeyEvent.wVirtualScanCode == RIGHT_SHIFT_VSC) {
 				// right
 				keycode = 57447; suffix = 'u';
-			} else {
+			}
+			else {
 				// left
 				keycode = 57441; suffix = 'u';
 			}
@@ -458,7 +462,8 @@ std::string VT_TranslateKeyToKitty(const KEY_EVENT_RECORD &KeyEvent, int flags, 
 			// adding event type (1 for keydown, 2 for repeat, 3 for keyup)
 			out+= ":3";
 		}
-	} else {
+	}
+	else {
 		skipped = true; // middle part of sequence is skipped
 	}
 

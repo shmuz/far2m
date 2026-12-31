@@ -171,7 +171,8 @@ LONG_PTR __stdcall hndSaveFileAs(HANDLE hDlg, int msg, int param1, LONG_PTR para
 
 			if (IsUnicodeOrUtfCodePage(codepage)) {
 				SendDlgMessage(hDlg, DM_ENABLE, ID_SF_SIGNATURE, TRUE);
-			} else {
+			}
+			else {
 				SendDlgMessage(hDlg, DM_SETCHECK, ID_SF_SIGNATURE, BSTATE_UNCHECKED);
 				SendDlgMessage(hDlg, DM_ENABLE, ID_SF_SIGNATURE, FALSE);
 			}
@@ -202,7 +203,8 @@ LONG_PTR __stdcall hndSaveFileAs(HANDLE hDlg, int msg, int param1, LONG_PTR para
 					if (IsUnicodeOrUtfCodePage(codepage)) {
 						SendDlgMessage(hDlg, DM_SETCHECK, ID_SF_SIGNATURE, BSTATE_CHECKED);
 						SendDlgMessage(hDlg, DM_ENABLE, ID_SF_SIGNATURE, TRUE);
-					} else {
+					}
+					else {
 						SendDlgMessage(hDlg, DM_SETCHECK, ID_SF_SIGNATURE, BSTATE_UNCHECKED);
 						SendDlgMessage(hDlg, DM_ENABLE, ID_SF_SIGNATURE, FALSE);
 					}
@@ -521,7 +523,8 @@ void FileEditor::Init(const wchar_t *Name, UINT codepage, const wchar_t *Title, 
 				Message(MSG_WARNING | MSG_ERRORTYPE, 1, Msg::EditTitle, Msg::EditCannotOpen, strFileName,
 						Msg::Ok);
 				ExitCode = XC_OPEN_ERROR;
-			} else {
+			}
+			else {
 				ExitCode = XC_LOADING_INTERRUPTED;
 			}
 
@@ -1010,7 +1013,8 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 								// TODO: возможно подобный ниже код здесь нужен (copy/paste из FileEditor::Init()). оформить его нужно по иному
 								// if(!Opt.Confirm.Esc && UserBreak && ExitCode==XC_LOADING_INTERRUPTED && FrameManager)
 								//  FrameManager->RefreshFrame();
-							} else {
+							}
+							else {
 								strLoadedFileName = strFullFileName;
 							}
 
@@ -1020,7 +1024,8 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 						}
 						Saved = true;
 						Done = true;
-					} else {
+					}
+					else {
 						Done = true;
 						break;
 					}
@@ -1166,7 +1171,8 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 						codepage = WINPORT(GetOEMCP)();
 					else
 						codepage = CP_UTF8;
-				} else {
+				}
+				else {
 					codepage = SelectCodePage(m_codepage, false, true, false, true);
 					if (codepage == CP_AUTODETECT) {
 						const FARString &strDetectName =
@@ -1196,7 +1202,8 @@ int FileEditor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 								m_codepage = OldCodePage;
 								soFlags.Clear(FFILEEDIT_OPENFAILED);
 							}
-						} else {
+						}
+						else {
 							SetCodePage(codepage);
 						}
 						Show();    // need to force redraw after F8 UTF8<->ANSI/OEM
@@ -1248,7 +1255,8 @@ int FileEditor::ProcessQuitKey(bool FirstSave, bool NeedQuestion)
 				if (FirstSave) {
 					if (!m_editor->soFlags.Check(FEDITOR_MODIFIED)) {
 						SaveCode = SAVEFILE_SUCCESS;
-					} else {
+					}
+					else {
 						switch (Message(MSG_WARNING, 3, &EditAskSaveId, Msg::EditTitle, Msg::EditAskSave,
 								Msg::HYes, Msg::HNo, Msg::HCancel)) {
 							case 0:    // Save
@@ -1263,10 +1271,12 @@ int FileEditor::ProcessQuitKey(bool FirstSave, bool NeedQuestion)
 								break;
 						}
 					}
-				} else {
+				}
+				else {
 					SaveCode = ProcessKey(KEY_SHIFTF2) ? SAVEFILE_SUCCESS : SAVEFILE_CANCEL;
 				}
-			} else {
+			}
+			else {
 				FarChDir(strStartDir);    // ПОЧЕМУ? А нужно ли???
 				SaveCode = SaveFile(strFullFileName, FirstSave, false, 0);
 				FarChDir(strOldCurDir);
@@ -1359,7 +1369,8 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 					return FALSE;
 				}
 			}
-		} else {
+		}
+		else {
 			ErrnoSaver ErSr;
 			if (Message(MSG_WARNING | MSG_ERRORTYPE, 2, &EditorFileGetSizeErrorId, Msg::EditTitle, Name,
 						Msg::EditFileGetSizeError, Msg::EditROOpen, Msg::Yes, Msg::No)) {
@@ -1421,7 +1432,8 @@ int FileEditor::LoadFile(const wchar_t *Name, int &UserBreak)
 
 		if (m_codepage == CP_AUTODETECT)
 			m_codepage = Opt.EdOpt.DefaultCodePage;
-	} else {
+	}
+	else {
 		soFlags.Set(FFILEEDIT_CODEPAGECHANGEDBYUSER);
 	}
 
@@ -1604,7 +1616,8 @@ void FileEditor::BaseContentWriter::EncodeAndWrite(UINT codepage, const wchar_t 
 		WideReverse(Str, (wchar_t *)_tmpwstr.data(), Length);
 		Write(_tmpwstr.data(), Length * sizeof(wchar_t));
 
-	} else {
+	}
+	else {
 		int cnt = WINPORT(WideCharToMultiByte)(codepage, 0, Str, Length, nullptr, 0, nullptr, nullptr);
 		if (cnt <= 0)
 			return;
@@ -1732,7 +1745,8 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 
 		soFlags.Clear(FFILEEDIT_SAVEWQUESTIONS);
 		NewFile = false;
-	} else {
+	}
+	else {
 		// проверим путь к файлу, может его уже снесли...
 		FARString strCreatedPath = Name;
 		const wchar_t *Ptr = LastSlash(strCreatedPath);
@@ -1760,7 +1774,8 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 		if (Message(MSG_WARNING, 2, Msg::Warning, Msg::EditDataLostWarn, Msg::EditorSaveNotRecommended,
 					Msg::Ok, Msg::Cancel)) {
 			return SAVEFILE_CANCEL;
-		} else {
+		}
+		else {
 			ClearBadConversion = true;
 		}
 	}
@@ -1843,7 +1858,8 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 					if (!Result) {
 						BadSaveConfirmed = true;
 						break;
-					} else {
+					}
+					else {
 						if (Result == 1) {
 							m_editor->GoToLine(LineNumber);
 							if (UsedDefaultCharStr) {
@@ -1857,7 +1873,8 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 										break;
 									}
 								}
-							} else {
+							}
+							else {
 								CurPtr->SetCurPos(CurPtr->GetLength());
 							}
 							Show();
@@ -1974,7 +1991,8 @@ int FileEditor::SaveFile(const wchar_t *Name, bool Ask, bool bSaveAs, int TextFo
 			strTitle.Clear();
 
 		soFlags.Clear(FFILEEDIT_NEW);
-	} else {
+	}
+	else {
 		WritableGuard.Restore();
 		EOLGuard.Restore();
 	}
@@ -2103,7 +2121,8 @@ bool FileEditor::SetFileName(const wchar_t *NewFileName)
 			}
 		}
 
-	} else {
+	}
+	else {
 		strFullFileName = strStartDir;
 		AddEndSlash(strFullFileName);
 		strFullFileName+= strFileName;
@@ -2558,7 +2577,8 @@ bool FileEditor::LoadFromCache(EditorCacheParams *pp)
 	if (*GetPluginData()) {
 		strCacheName = GetPluginData();
 		strCacheName+= PointToName(strFullFileName);
-	} else {
+	}
+	else {
 		strCacheName+= strFullFileName;
 	}
 
@@ -2653,7 +2673,8 @@ bool FileEditor::AskOverwrite(const FARString &FileName)
 		if (Message(MSG_WARNING, 2, &EditorAskOverwriteId, Msg::EditTitle, FileName, Msg::EditExists,
 					Msg::EditOvr, Msg::Yes, Msg::No)) {
 			result = false;
-		} else {
+		}
+		else {
 			soFlags.Set(FFILEEDIT_SAVEWQUESTIONS);
 		}
 	}

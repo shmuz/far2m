@@ -43,7 +43,8 @@ static std::string VT_ComposeInitialTitleCommand(const char *cd, const char *cmd
 			title = title.substr(1, p - 1);
 		}
 
-	} else {
+	}
+	else {
 		size_t p = title.find(' ');
 		if (p != std::string::npos) {
 			title.resize(p);
@@ -71,7 +72,8 @@ static std::string VT_ComposeInitialTitleCommand(const char *cd, const char *cmd
 		} else if (ch == '\'') {
 			out+= "'\\''";
 
-		} else {
+		}
+		else {
 			out+= ch;
 		}
 	}
@@ -164,7 +166,8 @@ void VT_ComposeCommandExec::Create(const char *cd, const char *cmd, bool need_su
 	if (need_sudo) {
 		content+= Opt.SudoEnabled ? "sudo -A " : "sudo ";
 		content+= StrPrintf("sh -c \"cd \\\"%s\\\" && %s", EscapeEscapes(EscapeCmdStr(cd)).c_str(), EscapeCmdStr(cmd).c_str());
-	} else {
+	}
+	else {
 		content+= StrPrintf("cd \"%s\" && %s", EscapeCmdStr(cd).c_str(), cmd);
 	}
 
@@ -177,7 +180,8 @@ void VT_ComposeCommandExec::Create(const char *cd, const char *cmd, bool need_su
 		content+= pwd_suffix;
 		content+= "exit $FARVTRESULT\"\n";
 		content+= "FARVTRESULT=$?\n"; // it will be echoed to caller from outside
-	} else {
+	}
+	else {
 		content+= pwd_suffix;
 	}
 

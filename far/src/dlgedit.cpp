@@ -353,7 +353,8 @@ void DlgEdit::GetString(wchar_t *Str, int MaxSize, int Row)
 				return;
 			}
 			line->GetString(Str, MaxSize);
-		} else {
+		}
+		else {
 			wchar_t *buf = nullptr;
 			int size = 0;
 			if (!multiEdit->GetRawData(&buf, size, false) || !buf) {
@@ -383,7 +384,8 @@ void DlgEdit::GetString(FARString &strStr, int Row)
 				return;
 			}
 			strStr = line->GetString();
-		} else {
+		}
+		else {
 			wchar_t *buf = nullptr;
 			int size = 0;
 			if (!multiEdit->GetRawData(&buf, size, false) || !buf) {

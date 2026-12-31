@@ -174,7 +174,8 @@ void SaveScreen::Resize(int NewX, int NewY, DWORD Corner, bool SyncWithConsole)
 	if (Corner & 2) {
 		NY2 = Y1 + NewY - 1;
 		NY1 = NY2 - NewY + 1;
-	} else {
+	}
+	else {
 		NY1 = Y1;
 		NY2 = NY1 + NewY - 1;
 	}
@@ -182,7 +183,8 @@ void SaveScreen::Resize(int NewX, int NewY, DWORD Corner, bool SyncWithConsole)
 	if (Corner & 1) {
 		NX2 = X1 + NewX - 1;
 		NX1 = NX2 - NewX + 1;
-	} else {
+	}
+	else {
 		NX1 = X1;
 		NX2 = NX1 + NewX - 1;
 	}
@@ -193,7 +195,8 @@ void SaveScreen::Resize(int NewX, int NewY, DWORD Corner, bool SyncWithConsole)
 				iYReal = OHe - NewY + iY;
 				FromIndex = iYReal * OWi;
 				ToIndex = iY * NewX;
-			} else {
+			}
+			else {
 				iYReal = NewY - OHe + iY;
 				ToIndex = iYReal * NewX;
 				FromIndex = iY * OWi;
@@ -203,7 +206,8 @@ void SaveScreen::Resize(int NewX, int NewY, DWORD Corner, bool SyncWithConsole)
 		if (Corner & 1) {
 			if (OWi > NewX) {
 				FromIndex+= OWi - NewX;
-			} else {
+			}
+			else {
 				ToIndex+= NewX - OWi;
 			}
 		}
@@ -224,7 +228,8 @@ void SaveScreen::Resize(int NewX, int NewY, DWORD Corner, bool SyncWithConsole)
 				for (int i = 0; i < Size.Y; i++) {
 					CharCopy(&NewBuf[i * Size.X], &Tmp[i * Size.X], Size.X);
 				}
-			} else {
+			}
+			else {
 				SMALL_RECT WriteRegion = {0, (SHORT)(NewY - OHe), (SHORT)(NewX - 1), (SHORT)(-1)};
 				for (int i = 0; i < Size.Y; i++) {
 					CharCopy(&Tmp[i * Size.X], &ScreenBuf[i * OWi], Size.X);
@@ -244,7 +249,8 @@ void SaveScreen::Resize(int NewX, int NewY, DWORD Corner, bool SyncWithConsole)
 				for (int i = 0; i < Size.Y; i++) {
 					CharCopy(&NewBuf[i * NewX + OWi], &Tmp[i * Size.X], Size.X);
 				}
-			} else {
+			}
+			else {
 				SMALL_RECT WriteRegion = {(SHORT)NewX, (SHORT)(NewY - OHe), (SHORT)(OWi - 1),
 						(SHORT)(NewY - 1)};
 				for (int i = 0; i < Size.Y; i++) {

@@ -80,7 +80,8 @@ static void NormalizePathKey(const wchar_t *name, std::string &path)
 		ConvertNameToFull(name, full_name);
 		Wide2MB(full_name, path);
 
-	} else {
+	}
+	else {
 		Wide2MB(name, path);
 	}
 }
@@ -191,7 +192,8 @@ static void ApplyElementsLimitInTx(StateDB::Session &db, int kind)
 		const int rc = cnt_stmt.Step();
 		if (rc == SQLITE_ROW) {
 			current_count = cnt_stmt.ColumnInt64(0);
-		} else {
+		}
+		else {
 			db.ReportError(rc, "poscache count");
 			return;
 		}
@@ -390,7 +392,8 @@ void FilePositionCache::FlushMemCache()
 				ok = false;
 				break;
 			}
-		} else {
+		}
+		else {
 			upsert.Reset();
 			upsert.BindInt(1, static_cast<int>(_kind));
 			upsert.BindText(2, path);

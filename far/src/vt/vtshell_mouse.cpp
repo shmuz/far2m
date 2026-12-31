@@ -35,7 +35,8 @@ bool VTMouse::OnInputMouse(const MOUSE_EVENT_RECORD &MouseEvent)
  	if (no_pressed && (_mode & MODE_SGR_EXT_MOUSE) && _sgr_prev_ibut != 0) {
 		button = _sgr_prev_ibut;
 		_sgr_prev_ibut = 0;
-	} else {
+	}
+	else {
 		_sgr_prev_ibut = button;
 	}
 
@@ -55,7 +56,8 @@ bool VTMouse::OnInputMouse(const MOUSE_EVENT_RECORD &MouseEvent)
 			MouseEvent.dwMousePosition.Y + 1,
 			(no_pressed ? 'm' : 'M')
 		);
-	} else {
+	}
+	else {
 		if(MouseEvent.dwMousePosition.X < SHORT(0xff - 33) && MouseEvent.dwMousePosition.Y < SHORT(0xff - 33)) {
 			//in X10 Encoding button release and no button pressed are the same and 32 (0x20) is added to all values
 			button |= 0x20;
@@ -65,7 +67,8 @@ bool VTMouse::OnInputMouse(const MOUSE_EVENT_RECORD &MouseEvent)
 				char(MouseEvent.dwMousePosition.X + 33),
 				char(MouseEvent.dwMousePosition.Y + 33)
 			);
-		} else {
+		}
+		else {
 			// mouse out of encodeable region - skip events to avoid misclicks
 			fprintf(stderr, "VTMouse: far away - %d:%d\n", MouseEvent.dwMousePosition.X, MouseEvent.dwMousePosition.Y);
 			return true;

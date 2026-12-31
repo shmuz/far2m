@@ -143,7 +143,8 @@ void SetFarConsoleMode(bool SetsActiveBuffer)
 	if (Opt.Mouse) {
 		// ENABLE_EXTENDED_FLAGS actually disables all the extended flags.
 		Mode|= ENABLE_MOUSE_INPUT | ENABLE_EXTENDED_FLAGS;
-	} else {
+	}
+	else {
 		// если вдруг изменили опцию во время работы фара, то включим то что надо
 		Mode|= InitialConsoleMode & (ENABLE_EXTENDED_FLAGS | ENABLE_QUICK_EDIT_MODE);
 	}
@@ -548,7 +549,8 @@ void FillText(const WCHAR *Str, size_t Length, DWORD64 CurColor, CHAR_INFO *BufP
 		if (nG > 1) {
 			wstr.assign(&Str[i], nG);
 			CI_SET_COMPOSITE(BufPtr[nCells], wstr.c_str());
-		} else {
+		}
+		else {
 			CI_SET_WCHAR(BufPtr[nCells], Str[i]);
 		}
 		CI_SET_ATTR(BufPtr[nCells], CurColor);
@@ -625,7 +627,8 @@ void HiText(const wchar_t *Str, uint64_t HiColor, bool isVertText)
 			VText(strTextStr);
 		else
 			Text(strTextStr);
-	} else {
+	}
+	else {
 		//   &&      = '&'
 		//   &&&     = '&'
 		//              ^H
@@ -670,7 +673,8 @@ void HiText(const wchar_t *Str, uint64_t HiColor, bool isVertText)
 				else
 					Text(strText.CPtr() + 1);
 			}
-		} else {
+		}
+		else {
 			strTextStr.ReleaseBuffer();
 			ReplaceStrings(strTextStr, L"&&", L"&", -1);
 
@@ -1079,7 +1083,8 @@ FARString &HiText2Str(FARString &strDest, const wchar_t *Str)
 				ReplaceStrings(strText, L"&&", L"&", -1);
 				strDest+= strText.CPtr() + 1;
 			}
-		} else {
+		}
+		else {
 			ReplaceStrings(strDest, L"&&", L"&", -1);
 		}
 	}
@@ -1121,7 +1126,8 @@ int HiStrCellsCount(const wchar_t *Str)
 				}
 
 				Length+= Count / 2;
-			} else {
+			}
+			else {
 				if (CharClasses::IsFullWidth(Str))
 					Length+= 2;
 				else if (!CharClasses::IsXxxfix(*Str))
@@ -1206,13 +1212,15 @@ int HiFindNextVisualPos(const wchar_t *Str, int Pos, int Direct)
 					return Pos - 2;
 
 				return Pos - 1;
-			} else {
+			}
+			else {
 				if (Pos - 3 >= 0 && Str[Pos - 3] == L'&')
 					return Pos - 3;
 
 				return Pos - 2;
 			}
-		} else {
+		}
+		else {
 			if (!Str[Pos])
 				return Pos + 1;
 
@@ -1221,7 +1229,8 @@ int HiFindNextVisualPos(const wchar_t *Str, int Pos, int Direct)
 					return Pos + 3;
 
 				return Pos + 2;
-			} else {
+			}
+			else {
 				return CharClasses::IsFullWidth(Str) ? Pos + 2 : Pos + 1;
 			}
 		}

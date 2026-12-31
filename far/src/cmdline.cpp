@@ -86,7 +86,8 @@ void NormalizeMultilineForExec(FARString &text)
 			if (i + 1 < len && src[i + 1] == L'\n')
 				continue;
 			out.Append(L'\n');
-		} else {
+		}
+		else {
 			out.Append(src[i]);
 		}
 	}
@@ -222,7 +223,8 @@ int ShowMultilinePasteDialog(FARString &text)
 			SendDlgMessage((HANDLE)&Dlg, DM_GETTEXT, MP_MEMO, (LONG_PTR)&data);
 			edited.ReleaseBuffer(len);
 			text = edited;
-		} else {
+		}
+		else {
 			text = DlgItems[MP_MEMO].strData;
 		}
 		NormalizeMultilineForExec(text);
@@ -351,7 +353,8 @@ void CommandLine::ProcessCompletion(bool possibilities)
 				//fprintf(stderr, "Possibilities: ");
 				CmdStr.ShowCustomCompletionList(possibilities);
 			}
-		} else {
+		}
+		else {
 			if (vtc.ExpandCommand(cmd)) {
 				strStr = cmd;
 				CmdStr.SetString(strStr);
@@ -648,7 +651,8 @@ int CommandLine::ProcessKey(FarKey Key)
 				Show();
 				ActivePanel->SetTitle();
 
-			} else {
+			}
+			else {
 				CmdExecute(strStr, Key==KEY_SHIFTENTER||Key==KEY_SHIFTNUMENTER, false, false, false, Key == KEY_CTRLALTENTER || Key == KEY_CTRLALTNUMENTER);
 			}
 
@@ -825,7 +829,8 @@ void CommandLine::GetPrompt(FARString &strDestStr)
 		strFormatStr = Opt.CmdLine.strPromptFormat;
 		apiExpandEnvironmentStrings(strFormatStr, strExpandedFormatStr);
 
-	} else {	// default prompt
+	}
+	else {	// default prompt
 		strExpandedFormatStr = "$p$# ";
 	}
 
@@ -909,7 +914,8 @@ void CommandLine::GetPrompt(FARString &strDestStr)
 						if (strCurDir.Begins(strHome)) {
 							strDestStr+= L'~';
 							strDestStr+= strCurDir.CPtr() + strHome.GetLength();
-						} else {
+						}
+						else {
 							strDestStr+= strCurDir;
 						}
 						break;
@@ -938,7 +944,8 @@ void CommandLine::GetPrompt(FARString &strDestStr)
 			}
 
 			Format++;
-		} else {
+		}
+		else {
 			strDestStr+= *(Format++);
 		}
 	}

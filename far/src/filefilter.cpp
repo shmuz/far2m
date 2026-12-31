@@ -163,7 +163,8 @@ void FileFilter::FillMenu(VMenu &FilterList)
 			while (ScTree.GetNextName(&fdata, strFileName))
 				if (!ParseAndAddMasks(&ExtPtr, fdata.strFileName, fdata.dwFileAttributes, ExtCount, 0))
 					break;
-		} else {
+		}
+		else {
 			FARString strFileName;
 			DWORD FileAttr;
 
@@ -339,11 +340,13 @@ bool FileFilter::FilterEdit()
 						NewFilter->SetMask(1, Mask);
 						// Авто фильтры они только для файлов, папки не должны к ним подходить
 						NewFilter->SetAttr(1, 0, FILE_ATTRIBUTE_DIRECTORY);
-					} else {
+					}
+					else {
 						FilterData.deleteItem(SelPos);
 						break;
 					}
-				} else {
+				}
+				else {
 					// AY: Раз создаём новый фильтр то думаю будет логично если он будет только для файлов
 					NewFilter->SetAttr(1, 0, FILE_ATTRIBUTE_DIRECTORY);
 				}
@@ -401,7 +404,8 @@ bool FileFilter::FilterEdit()
 						FilterList.DeleteItem(NewPos, 2);
 						FilterList.AddItem(&CurItem, NewPos);
 						FilterList.AddItem(&NextItem, SelPos);
-					} else {
+					}
+					else {
 						FilterList.DeleteItem(SelPos, 2);
 						FilterList.AddItem(&NextItem, SelPos);
 						FilterList.AddItem(&CurItem, NewPos);
@@ -453,7 +457,8 @@ enumFileFilterFlagsType FileFilter::GetFFFT()
 	if (m_FilterType == FFT_PANEL) {
 		if (GetHostPanel() == CtrlObject->Cp()->RightPanel) {
 			return FFFT_RIGHTPANEL;
-		} else {
+		}
+		else {
 			return FFFT_LEFTPANEL;
 		}
 	} else if (m_FilterType == FFT_COPY) {
@@ -540,7 +545,8 @@ void FileFilter::ProcessSelection(VMenu *FilterList)
 							TempFilterData.deleteItem(j);
 							continue;
 						}
-					} else {
+					}
+					else {
 						j++;
 					}
 				} else

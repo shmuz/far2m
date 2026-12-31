@@ -295,7 +295,8 @@ void TreeList::DisplayTree(bool Fast)
 
 			if (!J) {
 				DisplayTreeName(strRoot.CPtr(), J);
-			} else {
+			}
+			else {
 				FARString strOutStr;
 
 				for (int i = 0; i < CurPtr->Depth - 1 && WhereX() + 3 * i < X2 - 6; i++) {
@@ -349,11 +350,13 @@ void TreeList::DisplayTreeName(const wchar_t *Name, int Pos)
 		if (Focus || ModalMode) {
 			SetFarColor((Pos == WorkDir) ? COL_PANELSELECTEDCURSOR : COL_PANELCURSOR);
 			FS << L" " << fmt::Cells() << fmt::Truncate(X2 - WhereX() - 3) << Name << L" ";
-		} else {
+		}
+		else {
 			SetFarColor((Pos == WorkDir) ? COL_PANELSELECTEDTEXT : COL_PANELTEXT);
 			FS << L"[" << fmt::Cells() << fmt::Truncate(X2 - WhereX() - 3) << Name << L"]";
 		}
-	} else {
+	}
+	else {
 		SetFarColor((Pos == WorkDir) ? COL_PANELSELECTEDTEXT : COL_PANELTEXT);
 		FS << fmt::Cells() << fmt::Truncate(X2 - WhereX() - 1) << Name;
 	}
@@ -545,7 +548,8 @@ void TreeList::SaveTreeFile()
 		if (RootLength >= ListData[I]->strName.GetLength()) {
 			DWORD Size = 2 * sizeof(WCHAR);
 			Success = Cache.Write(L"/\n", Size);
-		} else {
+		}
+		else {
 			DWORD Size = static_cast<DWORD>((ListData[I]->strName.GetLength() - RootLength) * sizeof(WCHAR));
 			Success = Cache.Write(ListData[I]->strName.SubStr(RootLength), Size);
 			Size = 1 * sizeof(WCHAR);
@@ -685,7 +689,8 @@ bool TreeList::FillLastData()
 			if (CountSlash(ListData[J]->strName.CPtr() + RootLength) > Depth) {
 				SubDirPos = J;
 				continue;
-			} else {
+			}
+			else {
 				if (!StrCmpNI(ListData[I]->strName, ListData[J]->strName, PathLength))
 					Last = false;
 
@@ -697,7 +702,8 @@ bool TreeList::FillLastData()
 			TreeItem::LastT &JLast = ListData[J]->Last;
 			if (Depth == JLast.size()) {
 				JLast.push_back(Depth);
-			} else {
+			}
+			else {
 				if (Depth > JLast.size())
 					JLast.resize(Depth);
 
@@ -777,10 +783,12 @@ int TreeList::ProcessKey(FarKey Key)
 
 			if (Key == KEY_CTRLALTINS || Key == KEY_CTRLALTNUMPAD0) {
 				CopyToClipboard(strQuotedName);
-			} else {
+			}
+			else {
 				if (Key == KEY_SHIFTENTER || Key == KEY_SHIFTNUMENTER) {
 					Execute(strQuotedName, true, true);
-				} else {
+				}
+				else {
 					strQuotedName+= L" ";
 					CtrlObject->CmdLine->InsertString(strQuotedName);
 				}
@@ -1312,7 +1320,8 @@ void TreeList::ProcessEnter()
 			AnotherPanel->SetCurDir(CurPtr->strName, true);
 			AnotherPanel->Redraw();
 		}
-	} else {
+	}
+	else {
 		DelTreeName(CurPtr->strName);
 		Update(UPDATE_KEEP_SELECTION);
 		Show();
@@ -1919,7 +1928,8 @@ static void MkTreeName(FARString &out, const wchar_t *RootDir, const char *ext)
 	if (r == 0) {
 		out = InMyTempFmt("tree/%llx-%llx.%s", (unsigned long long)s.st_rdev, (unsigned long long)s.st_ino,
 				ext);
-	} else {
+	}
+	else {
 		std::string tmp = InMyTemp("tree/wtf-");
 		const std::string &RootMB = Wide2MB(RootDir);
 		for (char c : RootMB) {

@@ -232,7 +232,8 @@ int Grabber::ProcessKey(FarKey key)
 			Reset();
 		else if (key != KEY_IDLE && key != KEY_NONE && !(key & KEY_SHIFT))
 			_reset_area = true;
-	} else {
+	}
+	else {
 		if ((ShiftPressed || key != KEY_SHIFT) && (key & KEY_SHIFT) && key != KEY_NONE && _reset_area)
 			Reset();
 		else if (key != KEY_IDLE && key != KEY_NONE && key != KEY_SHIFT && !ShiftPressed && !(key & KEY_SHIFT))

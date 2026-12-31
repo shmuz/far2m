@@ -456,7 +456,8 @@ static void InitInFileSearch()
 					if (WINPORT(IsCharLower)(ch)) {
 						findString[index] = Upper(ch);
 						findString[index + findStringCount] = ch;
-					} else {
+					}
+					else {
 						findString[index] = ch;
 						findString[index + findStringCount] = Lower(ch);
 					}
@@ -534,7 +535,8 @@ static void InitInFileSearch()
 						codePages.emplace_back().CodePage = codePage;
 					}
 				}
-			} else {
+			}
+			else {
 				codePages.resize(1);
 				codePages[0].CodePage = CodePage;
 			}
@@ -542,7 +544,8 @@ static void InitInFileSearch()
 			for (auto &cp: codePages) {
 				if (IsFullWideCodePage(cp.CodePage)) {
 					cp.MaxCharSize = sizeof(wchar_t);
-				} else {
+				}
+				else {
 					CPINFO cpi;
 
 					if (!WINPORT(GetCPInfo)(cp.CodePage, &cpi))
@@ -650,7 +653,8 @@ static void SetPluginDirectory(const wchar_t *DirName, PHPTR hPlugin, bool Updat
 					CtrlObject->Plugins.SetDirectory(hPlugin, L"/", OPM_SILENT);
 
 				CtrlObject->Plugins.SetDirectory(hPlugin, DirPtr, OPM_SILENT);
-			} else {
+			}
+			else {
 				CtrlObject->Plugins.SetDirectory(hPlugin, L"/", OPM_SILENT);
 			}
 		}
@@ -898,7 +902,8 @@ static LONG_PTR WINAPI MainDlgProc(HANDLE hDlg, int Msg, int Param1, LONG_PTR Pa
 										cfg_writer.RemoveKey(strCodePageName);
 
 									Item.Item.Flags&= ~LIF_CHECKED;
-								} else {
+								}
+								else {
 									ConfigWriter(FavoriteCodePagesKey)
 											.SetInt(strCodePageName,
 													CPST_FIND
@@ -1224,10 +1229,12 @@ static bool ScanFile(const wchar_t *Name)
 					if (cpi.CodePage == CP_WIDE_BE) {
 						WideReverse((const wchar_t *)readBufferA.data(), readBuffer.data(), bufferCount);
 						buffer = readBuffer.data();
-					} else {
+					}
+					else {
 						buffer = (wchar_t *)readBufferA.data();
 					}
-				} else {
+				}
+				else {
 					// Конвертируем буфер чтения из кодировки поиска в wchar_t
 					bufferCount = WINPORT(MultiByteToWideChar)(cpi.CodePage, 0, readBufferA.data(),
 							readBlockSize, readBuffer.data(), ElementCount);
@@ -1288,7 +1295,8 @@ static bool ScanFile(const wchar_t *Name)
 						// или нет последний символ предыдущего блока разделителем
 						if (isFirstBlock || IsWordDiv(state.LastSymbol))
 							firstWordDiv = true;
-					} else {
+					}
+					else {
 						// Проверяем является или нет предыдущий найденному символ блока разделителем
 						state.LastSymbol = buffer[index - 1];
 
@@ -1472,7 +1480,8 @@ class FindDlg_TempFileHolder : public TempFileUploadHolder
 				return false;
 			}
 			ClosePlugin = true;
-		} else {
+		}
+		else {
 			OpenPluginInfo Info;
 			CtrlObject->Plugins.GetOpenPluginInfo(ArcItem.hPlugin, &Info);
 
@@ -1506,7 +1515,8 @@ class FindDlg_TempFileHolder : public TempFileUploadHolder
 
 		if (ClosePlugin) {
 			CtrlObject->Plugins.ClosePanel(ArcItem.hPlugin);
-		} else {
+		}
+		else {
 			CtrlObject->Plugins.SetDirectory(ArcItem.hPlugin, L"/", OPM_SILENT);
 			SetPluginDirectory(strSaveDir, ArcItem.hPlugin);
 		}
@@ -1769,7 +1779,8 @@ static LONG_PTR WINAPI FindDlgProc(HANDLE hDlg, int Msg, int Param1, LONG_PTR Pa
 									itd.SetArcListItem(FindItem.ArcIndex, ArcItem);
 								}
 								return FALSE;
-							} else {
+							}
+							else {
 								if (ClosePlugin) {
 									CtrlObject->Plugins.ClosePanel(ArcItem.hPlugin);
 									ArcItem.hPlugin = nullptr;
@@ -1898,7 +1909,8 @@ static LONG_PTR WINAPI FindDlgProc(HANDLE hDlg, int Msg, int Param1, LONG_PTR Pa
 					if (!StopFlag) {
 						StopFlag = true;
 						return TRUE;
-					} else {
+					}
+					else {
 						return FALSE;
 					}
 				} break;
@@ -1933,7 +1945,8 @@ static LONG_PTR WINAPI FindDlgProc(HANDLE hDlg, int Msg, int Param1, LONG_PTR Pa
 			if (Param1 == FD_LISTBOX) {
 				if (ListBox->GetItemCount()) {
 					FindDlgProc(hDlg, DN_BTNCLICK, FD_BUTTON_GOTO, 0);    // emulates a [ Go to ] button pressing;
-				} else {
+				}
+				else {
 					Result = FALSE;
 				}
 			}
@@ -2192,7 +2205,8 @@ AddMenuRecord(HANDLE hDlg, const wchar_t *FullName, const FAR_FIND_DATA_EX &Find
 
 	if (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
 		DC++;
-	} else {
+	}
+	else {
 		FC++;
 	}
 
@@ -2299,7 +2313,8 @@ static void DoScanTree(HANDLE hDlg, const FARString &strRoot)
 			strCurRoot = strRoot;
 			AddEndSlash(strCurRoot);
 			strCurRoot+= strSelName;
-		} else {
+		}
+		else {
 			strCurRoot = strRoot;
 		}
 
@@ -2546,7 +2561,8 @@ public:
 			pMountInfo.reset(new MountInfo);
 			if (PluginMode) {
 				DoPreparePluginList(hDlg);
-			} else {
+			}
+			else {
 				DoPrepareFileList(hDlg);
 			}
 			msec = GetProcessUptimeMSec() - msec;
@@ -2581,7 +2597,8 @@ static bool FindFilesProcess(Vars &v)
 			strTitle+= Msg::FindUsingFilter;
 			strTitle+= L")";
 		}
-	} else {
+	}
+	else {
 		if (UseFilter) {
 			strTitle+= L" (";
 			strTitle+= Msg::FindUsingFilter;
@@ -2597,7 +2614,8 @@ static bool FindFilesProcess(Vars &v)
 		FARString strTemp = L" ";
 		strTemp+= strFStr;
 		strSearchStr.Format(Msg::FindSearchingIn, strTemp.CPtr());
-	} else {
+	}
+	else {
 		strSearchStr.Format(Msg::FindSearchingIn, L"");
 	}
 
@@ -2786,7 +2804,8 @@ static bool FindFilesProcess(Vars &v)
 
 						SetPluginDirectory(strFileName, ArcItem.hPlugin, TRUE);
 					}
-				} else {
+				}
+				else {
 					FARString strSetName;
 					size_t Length = strFileName.GetLength();
 

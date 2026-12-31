@@ -104,7 +104,8 @@ namespace VTLog
 					out.back() = 'm';
 					attr_prev = attr_now;
 
-				} else { // no visible attributes changed --> dismiss sequence start
+				}
+				else { // no visible attributes changed --> dismiss sequence start
 					out.resize(out_len_before_attr);
 				}
 			}
@@ -116,7 +117,8 @@ namespace VTLog
 			} else if (Chars[i].Char.UnicodeChar > 0x80) {
 				Wide2MB_UnescapedAppend(Chars[i].Char.UnicodeChar, out);
 
-			} else {
+			}
+			else {
 				out+= (char)(unsigned char)Chars[i].Char.UnicodeChar;
 			}
 		}
@@ -142,7 +144,8 @@ namespace VTLog
 					_memories.pop_front();
 				}
 				_memories.splice(_memories.end(), _memories, _memories.begin());
-			} else {
+			}
+			else {
 				_memories.emplace_back();
 			}
 			auto &last = _memories.back();
@@ -181,7 +184,8 @@ namespace VTLog
 			for (auto it = _memories.begin(); it != _memories.end();) {
 				if (it->first == con_hnd) {
 					it = _memories.erase(it);
-				} else {
+				}
+				else {
 					++it;
 				}
 			}
@@ -198,7 +202,8 @@ namespace VTLog
 					it->first = NULL;
 					_memories.splice(_memories.end(), _memories, it);
 					it = next;
-				} else {
+				}
+				else {
 					++it;
 				}
 			}
@@ -291,7 +296,8 @@ namespace VTLog
 		std::string path;
 		if (wanted_path && *wanted_path) {
 			path = wanted_path;
-		} else {
+		}
+		else {
 			SYSTEMTIME st;
 			WINPORT(GetLocalTime)(&st);
 			path = InMyTempFmt("farvt_%u-%u-%u_%u-%u-%u.%s",
@@ -311,7 +317,8 @@ namespace VTLog
 			std::string s;
 			if (!con_hnd && !VTShell_Busy()) {
 				AppendSavedScreenLines(s, ds, colored);
-			} else {
+			}
+			else {
 				AppendActiveScreenLines(con_hnd, s, ds, colored);
 			}
 			if (!s.empty()) {

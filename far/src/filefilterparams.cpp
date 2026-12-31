@@ -449,7 +449,8 @@ void MenuString(FARString &strDest, FileFilterParams *FF, uint32_t attrstyle, bo
 		IncludeAttr = 0;
 		ExcludeAttr = FILE_ATTRIBUTE_DIRECTORY;
 		RelativeDate = UseDate = UseSize = false;
-	} else {
+	}
+	else {
 		FF->GetColors(&hl);
 		Name = FF->GetTitle();
 		NameLen = FF->GetTitleLen();
@@ -490,7 +491,8 @@ void MenuString(FARString &strDest, FileFilterParams *FF, uint32_t attrstyle, bo
 		FillPreviewStr(NameStrPrw, 18, Name, NameLen, true);
 		strDest.Format(Format2, MarkStrPrw, BoxSymbols[BS_V1], NameStrPrw, BoxSymbols[BS_V1], Attr, SizeDate, BoxSymbols[BS_V1],
 				UseMask ? Mask : L"");
-	} else {
+	}
+	else {
 		SizeDate[2] = 0;
 
 		if (!Hotkey && !bPanelType) {
@@ -500,7 +502,8 @@ void MenuString(FARString &strDest, FileFilterParams *FF, uint32_t attrstyle, bo
 		} else if (Hotkey) {
 			strDest.Format(Format1c,
 				Hotkey, Name, BoxSymbols[BS_V1], Attr, SizeDate, BoxSymbols[BS_V1], UseMask ? Mask : L"");
-		} else {
+		}
+		else {
 			strDest.Format(Format1d,
 				Name, BoxSymbols[BS_V1], Attr, SizeDate, BoxSymbols[BS_V1], UseMask ? Mask : L"");
 		}
@@ -620,7 +623,8 @@ void FilterDlgRelativeDateItemsUpdate(HANDLE hDlg, bool bClear)
 		SendDlgMessage(hDlg, DM_SHOWITEM, ID_FF_CURRENT, 0);
 		SendDlgMessage(hDlg, DM_SHOWITEM, ID_FF_DAYSBEFOREEDIT, 1);
 		SendDlgMessage(hDlg, DM_SHOWITEM, ID_FF_DAYSAFTEREDIT, 1);
-	} else {
+	}
+	else {
 		SendDlgMessage(hDlg, DM_SHOWITEM, ID_FF_DAYSBEFOREEDIT, 0);
 		SendDlgMessage(hDlg, DM_SHOWITEM, ID_FF_DAYSAFTEREDIT, 0);
 		SendDlgMessage(hDlg, DM_SHOWITEM, ID_FF_DATEBEFOREEDIT, 1);
@@ -739,7 +743,8 @@ LONG_PTR WINAPI FileFilterConfigDlgProc(HANDLE hDlg, int Msg, int Param1, LONG_P
 				if (Param1 == ID_FF_CURRENT) {
 					WINPORT(GetSystemTimeAsFileTime)(&ft);
 					ConvertDate(ft, strDate, strTime, 12, 2, false);
-				} else {
+				}
+				else {
 					strDate.Clear();
 					strTime.Clear();
 				}
@@ -1042,7 +1047,8 @@ bool FileFilterConfig(FileFilterParams *FF, bool ColorConfig)
 			FilterDlg[i].Y2 += 6;
 		}
 
-	} else {
+	}
+	else {
 		for (int i = ID_HER_SEPARATOR1; i <= ID_HER_CONTINUEPROCESSING; i++)
 			FilterDlg[i].Flags|= DIF_HIDDEN;
 
@@ -1139,7 +1145,8 @@ bool FileFilterConfig(FileFilterParams *FF, bool ColorConfig)
 				FilterDlg[ID_FF_TIMEAFTEREDIT].strData);
 		ConvertRelativeDate(DateBefore, FilterDlg[ID_FF_DAYSBEFOREEDIT].strData,
 				FilterDlg[ID_FF_TIMEBEFOREEDIT].strData);
-	} else {
+	}
+	else {
 		ConvertDate(DateAfter, FilterDlg[ID_FF_DATEAFTEREDIT].strData, FilterDlg[ID_FF_TIMEAFTEREDIT].strData,
 				12, 2, false);
 		ConvertDate(DateBefore, FilterDlg[ID_FF_DATEBEFOREEDIT].strData,

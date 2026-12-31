@@ -58,7 +58,8 @@ Xlator::Xlator(DWORD flags)
 	if (xlat_local.SectionLoaded()) {
 		InitFromValues(xlat_local);
 
-	} else {
+	}
+	else {
 		KeyFileReadSection xlat_global(GetHelperPathName("xlats.ini"), Opt.XLat.XLat.GetMB());
 		if (xlat_global.SectionLoaded()) {
 			InitFromValues(xlat_global);

@@ -294,7 +294,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 			_fd_in = fd_in[1];
 			_fd_out = fd_out[0];
 
-		} else {
+		}
+		else {
 			_pipes_fallback_in = _pipes_fallback_out = -1;
 			struct termios ts = {};
 			if (tcgetattr(fd_term, &ts) == 0) {
@@ -308,7 +309,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 				if (tcsetattr( fd_term, TCSAFLUSH, &ts ) == -1) {
 					perror("InitTerminal: tcsetattr");
 				}
-			} else {
+			}
+			else {
 				perror("InitTerminal: tcgetattr");
 			}
 			_fd_in = fd_term;
@@ -354,7 +356,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 					ii = i;
 				}
 			}
-		} else {
+		}
+		else {
 			_vta.Write(buf, len);
 		}
 		return !_exit_marker.empty();
@@ -450,7 +453,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 			if (!WriteTerm(translated.c_str(), translated.size())) {
 				fprintf(stderr, "VT: OnInputKeyDown - write error %d\n", errno);
 			}
-		} else {
+		}
+		else {
 			fprintf(stderr, "VT: not translated keydown: VK=0x%x MODS=0x%x char=0x%x\n",
 				KeyEvent.wVirtualKeyCode, KeyEvent.dwControlKeyState,
 				KeyEvent.uChar.UnicodeChar );
@@ -464,10 +468,12 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 			const char *seq = active ? FOCUS_CHANGED_SEQ_ACTIVE : FOCUS_CHANGED_SEQ_INACTIVE;
 			if (!WriteTerm(seq, strlen(seq))) {
 				fprintf(stderr, "VT: OnFocusChanged - write error %d\n", errno);
-			} else {
+			}
+			else {
 				fprintf(stderr, "VT: OnFocusChanged - %s\n", active ? "active" : "inactive");
 			}
-		} else {
+		}
+		else {
 				fprintf(stderr, "VT: OnFocusChanged - SKIPPED\n");
 		}
 	}
@@ -556,7 +562,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 		const auto prev_mouse_mode = _mouse_mode;
 		if (enable) {
 			_mouse_mode|= mex;
-		} else {
+		}
+		else {
 			_mouse_mode&= ~(uint32_t)mex;
 		}
 		if (prev_mouse_mode != _mouse_mode) {
@@ -643,7 +650,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 				case '#': { // NetRocks host identity, used to fortify clipboard auth
 					if (_host_id.empty()) {
 						_host_id = str + 6;
-					} else {
+					}
+					else {
 						fprintf(stderr, "VT: superfluous host_id='%s', prev='%s'\n", str + 6, _host_id.c_str());
 					}
 				} break;
@@ -664,7 +672,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 									GetTitle().c_str());
 						}
 //						fprintf(stderr, "_exit_marker=%s _exit_code=%d\n", &str[6], _exit_code);
-					} else {
+					}
+					else {
 						fprintf(stderr,
 							"OnApplicationProtocolCommand - bad marker: '%s' while _start_marker='%s' _exit_marker='%s'\n",
 							&str[6], _start_marker.c_str(), _exit_marker.c_str());
@@ -756,7 +765,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 				if (out[i] == '\n') {
 					if (i == 0 || out[i - 1] != '\r') {
 						out[i] = '\r';
-					} else {
+					}
+					else {
 						out.erase(i, 1);
 					}
 				}
@@ -864,7 +874,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 			fprintf(stderr, "%s: killpg(%d, %d) -> %d errno=%d\n", __FUNCTION__, grp, sig, r, errno);
 			// kill(_leader_pid, sig);
 
-		} else {
+		}
+		else {
 			int r = kill(_leader_pid, sig);
 			fprintf(stderr, "%s: kill(%d, %d) -> %d errno=%d\n", __FUNCTION__, _leader_pid, sig, r, errno);
 		}
@@ -879,7 +890,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 			if (_fd_out != -1)
 				dup2(dev_null, _fd_out);
 
-		} else {
+		}
+		else {
 			perror("OnRequestShutdown - open /dev/null");
 			CheckedCloseFD(_fd_in);
 			CheckedCloseFD(_fd_out);
@@ -987,7 +999,8 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 					_cce->ScriptFile().c_str());
 			_vta.Write(error_str.c_str(), error_str.size());
 
-		} else {
+		}
+		else {
 			const std::string &pwd = _cce->ResultedWorkingDirectory();
 			if (!pwd.empty()) {
 				if (sdc_chdir(pwd.c_str()) == -1) {

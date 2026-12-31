@@ -141,7 +141,8 @@ void ShellDelete(Panel *SrcPanel, bool Wipe)
 		}
 
 		strDeleteFilesMsg = strSelName;
-	} else {
+	}
+	else {
 		// в зависимости от числа ставим нужное окончание
 		const wchar_t *Ends;
 		wchar_t StrItems[16];
@@ -355,7 +356,8 @@ void ShellDelete(Panel *SrcPanel, bool Wipe)
 
 					if (IsAbsolutePath(strSelName)) {
 						strSelFullName = strSelName;
-					} else {
+					}
+					else {
 						SrcPanel->GetCurDir(strSelFullName);
 						AddEndSlash(strSelFullName);
 						strSelFullName+= strSelName;
@@ -443,7 +445,8 @@ void ShellDelete(Panel *SrcPanel, bool Wipe)
 
 								TreeList::DelTreeName(strFullName);
 							}
-						} else {
+						}
+						else {
 							if (ShellRemoveFile(strFullName, Wipe) == DELETE_CANCEL) {
 								Cancel = true;
 								break;
@@ -471,7 +474,8 @@ void ShellDelete(Panel *SrcPanel, bool Wipe)
 							if (UpdateDiz)
 								SrcPanel->DeleteDiz(strSelName);
 						}
-					} else {
+					}
+					else {
 						DeleteCode = RemoveToRecycleBin(strSelName);
 
 						if (!DeleteCode)
@@ -485,7 +489,8 @@ void ShellDelete(Panel *SrcPanel, bool Wipe)
 						}
 					}
 				}
-			} else {
+			}
+			else {
 				int DeleteCode = ShellRemoveFile(strSelName, Wipe);
 
 				if (DeleteCode == DELETE_SUCCESS && UpdateDiz) {
@@ -703,7 +708,8 @@ int ERemoveDirectory(const wchar_t *Name, bool Wipe)
 		if (Wipe) {
 			if (WipeDirectory(Name))
 				break;
-		} else {
+		}
+		else {
 			struct stat s = {};
 			if (sdc_lstat(Wide2MB(Name).c_str(), &s) == 0 && (s.st_mode & S_IFMT) == S_IFLNK) {
 				if (sdc_unlink(Wide2MB(Name).c_str()) == 0)    // if (apiDeleteFile(Name))

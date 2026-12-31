@@ -48,7 +48,8 @@ FARString &FormatNumber(const wchar_t *Src, FARString &strDest, int NumDigits)
 	const wchar_t *part = dot ? dot : Src + wcslen(Src);
 	if (part == Src) {
 		result = L"0";
-	} else {
+	}
+	else {
 		size_t i = 0;
 		for (;;) {
 			--part;
@@ -1085,11 +1086,13 @@ bool CalcWordFromString(const FARString &Str,int CurPos,int *Start,int *End, con
 		} else if (CurPos - L > R - CurPos) { // ?? >=
 			EndWPos = StartWPos = R;
 
-		} else {
+		}
+		else {
 			StartWPos = EndWPos = L;
 		}
 
-	} else {// здесь все оби, т.е. стоим на буковке
+	}
+	else {// здесь все оби, т.е. стоим на буковке
 		EndWPos = StartWPos = CurPos;
 	}
 

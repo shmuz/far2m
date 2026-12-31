@@ -95,7 +95,8 @@ void ConfigReader::OnSectionSelected()
 		}
 		_selected_section_values = _empty_values.get();
 
-	} else {
+	}
+	else {
 		_has_section = true;
 	}
 }
@@ -229,7 +230,8 @@ std::vector<std::string> ConfigWriter::EnumIndexedSections(const char *indexed_p
 				|| memcmp(it->c_str(), indexed_prefix, indexed_prefix_len) != 0
 				|| strchr(it->c_str() + indexed_prefix_len, '/') != nullptr) {
 			it = sections.erase(it);
-		} else {
+		}
+		else {
 			++it;
 		}
 	}
@@ -305,7 +307,8 @@ void ConfigWriter::MoveIndexedSection(const char *indexed_prefix, unsigned int o
 				StrPrintf("%s%u", indexed_prefix, i - 1),
 				true);
 		}
-	} else {
+	}
+	else {
 		// rename [new_index, old_index - 1] -> [new_index + 1, old_index]
 		for (unsigned int i = old_index; i > new_index; --i) {
 			_selected_kfh->RenameSection(

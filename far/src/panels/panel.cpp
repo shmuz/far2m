@@ -438,7 +438,8 @@ int Panel::ChangeDiskMenu(int Pos, bool FirstCall)
 				ChDisk.AddItem(&ChDiskItem);
 				ChDiskItem.Flags&= ~LIF_SEPARATOR;
 
-			} else {
+			}
+			else {
 				ChDiskItem.SetSelect(ChDisk.GetItemCount() == Pos);
 				const wchar_t HotKeyStr[] = {m.hotkey ? L'&' : L' ', m.hotkey ? m.hotkey : L' ',
 						m.hotkey ? L' ' : 0, 0};
@@ -558,7 +559,8 @@ int Panel::ChangeDiskMenu(int Pos, bool FirstCall)
 						} else if (item->kind == PanelMenuItem::SHORTCUT) {
 							ShowBookmarksMenu(item->nItem);
 							return SelPos;
-						} else {
+						}
+						else {
 							Mounts::EditHotkey(item->location.path, item->location.id);
 							return SelPos;
 						}
@@ -621,7 +623,8 @@ int Panel::ChangeDiskMenu(int Pos, bool FirstCall)
 					if (Opt.ChangeDriveMode & DRIVE_SHOW_SIZE) {
 						Opt.ChangeDriveMode^= DRIVE_SHOW_SIZE;
 						Opt.ChangeDriveMode|= DRIVE_SHOW_SIZE_FLOAT;
-					} else {
+					}
+					else {
 						if (Opt.ChangeDriveMode & DRIVE_SHOW_SIZE_FLOAT)
 							Opt.ChangeDriveMode^= DRIVE_SHOW_SIZE_FLOAT;
 						else
@@ -749,7 +752,8 @@ int Panel::ChangeDiskMenu(int Pos, bool FirstCall)
 				}
 			}
 
-		} else {
+		}
+		else {
 			if (mitem->pPlugin->UseMenuGuids()) {
 				nItem = reinterpret_cast<INT_PTR>(&mitem->Guid);
 			}
@@ -829,7 +833,8 @@ bool Panel::SetLocation_Directory(const wchar_t *path)
 			&& IsVisible()) {
 		// А нужно ли делать здесь Update????
 		Update(UPDATE_KEEP_SELECTION);
-	} else {
+	}
+	else {
 		int Focus = GetFocus();
 		Panel *NewPanel = CtrlObject->Cp()->ChangePanel(this, FILE_PANEL, true, false);
 		NewPanel->SetCurDir(strNewCurDir, true);
@@ -950,7 +955,8 @@ bool Panel::PanelProcessMouse(MOUSE_EVENT_RECORD *MouseEvent, int &RetCode)
 				ScreenSaver(true);
 				return true;
 			}
-		} else {
+		}
+		else {
 			if ((MouseEvent->dwButtonState & 3) && !MouseEvent->dwEventFlags) {
 				EndDrag();
 
@@ -1002,7 +1008,8 @@ bool Panel::PanelProcessMouse(MOUSE_EVENT_RECORD *MouseEvent, int &RetCode)
 
 				DragMessage(MouseEvent->dwMousePosition.X, MouseEvent->dwMousePosition.Y, DragMove);
 				return true;
-			} else {
+			}
+			else {
 				delete DragSaveScr;
 				DragSaveScr = nullptr;
 			}
@@ -1104,7 +1111,8 @@ int Panel::GetCurDirPluginAware(FARString &strCurDir, bool AppendHostFile)
 		}
 
 		strCurDir+= Info.CurDir;
-	} else {
+	}
+	else {
 		strCurDir = Panel::strCurDir;
 	}
 
@@ -1173,7 +1181,8 @@ bool Panel::SetCurPath()
 				{
 					SetCurDir(DefaultPanelInitialDirectory(), true);    // тогда просто сваливаем в каталог, откуда стартанул FAR.
 					break;
-				} else {
+				}
+				else {
 					if (FarChDir(strCurDir)) {
 						SetCurDir(strCurDir, true);
 						break;
@@ -1304,7 +1313,8 @@ void Panel::SetTitle()
 
 		if (!strCurDir.IsEmpty()) {
 			strTitleDir+= strCurDir;
-		} else {
+		}
+		else {
 			strTitleDir+= CtrlObject->CmdLine->GetCurDir();
 		}
 
@@ -1326,7 +1336,8 @@ FARString &Panel::GetTitle(FARString &strTitle, int SubLen, int TruncSize)
 		RemoveExternalSpaces(strTitleDir);
 		if (truncTitle)
 			TruncStr(strTitleDir, SubLen - TruncSize);
-	} else {
+	}
+	else {
 		strTitleDir = strCurDir;
 
 		if (truncTitle)
@@ -1599,7 +1610,8 @@ int Panel::SetPluginCommand(int Command, int Param1, LONG_PTR Param2)
 						far_wcsncpy((wchar_t *)Param2, strColumnTypes, Param1);
 
 					Result = (int)strColumnTypes.GetLength() + 1;
-				} else {
+				}
+				else {
 					if (Param1 && Param2)
 						far_wcsncpy((wchar_t *)Param2, strColumnWidths, Param1);
 

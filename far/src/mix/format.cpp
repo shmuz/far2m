@@ -53,13 +53,15 @@ void BaseFormat::Put(LPCWSTR Data, size_t Length)
 		if (_Cells) {
 			size_t ng = _Skip;
 			SkipChars = StrSizeOfCells(Data, Length, ng, true);
-		} else {
+		}
+		else {
 			SkipChars = _Skip;
 		}
 		if (SkipChars < Length) {
 			Data+= SkipChars;
 			Length-= SkipChars;
-		} else {
+		}
+		else {
 			Data+= Length;
 			Length = 0;
 		}

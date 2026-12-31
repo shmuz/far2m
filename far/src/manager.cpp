@@ -615,7 +615,8 @@ static bool ConfirmExit(size_t vts_cnt)
 		if (r == 2) {
 			WINPORT(ConsoleBackgroundMode)(TRUE);
 		}
-	} else {
+	}
+	else {
 		r = m.Show(vts_cnt ? MSG_WARNING : 0, 2, &FarAskQuitId);
 	}
 

@@ -573,7 +573,8 @@ LONG_PTR WINAPI SetAttrDlgProc(HANDLE hDlg, int Msg, int Param1, LONG_PTR Param2
 
 				if (Param2 == -1) {
 					WINPORT(GetSystemTimeAsFileTime)(&ft);
-				} else {
+				}
+				else {
 					ft = *reinterpret_cast<PFILETIME>(Param2);
 				}
 
@@ -934,7 +935,8 @@ bool ShellSetFileAttributes(Panel *SrcPanel, LPCWSTR Object)
 								FileMode = FindData.dwUnixMode;
 							}
 						}*/
-		} else {
+		}
+		else {
 			strSelName = Object;
 			apiGetFindDataEx(Object, FindData);
 			FileAttr = FindData.dwFileAttributes;
@@ -1157,7 +1159,8 @@ bool ShellSetFileAttributes(Panel *SrcPanel, LPCWSTR Object)
 						AttrDlg[SA_CHECKBOX_HIDDEN].Selected++;
 #endif
 				}
-			} else {
+			}
+			else {
 				// BUGBUG, copy-paste
 				if (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
 					FolderPresent = true;

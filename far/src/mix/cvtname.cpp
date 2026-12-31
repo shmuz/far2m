@@ -99,7 +99,8 @@ void MixToFullPath(FARString &strPath)
 						// fragment ".." at the end
 						else if (n > 0) {
 							pstPath[n] = 0;
-						} else {	// dont go to nowhere
+						}
+						else {	// dont go to nowhere
 							pstPath[0] = GOOD_SLASH;
 							pstPath[1] = 0;
 						}
@@ -273,13 +274,15 @@ void ConvertNameToReal(const wchar_t *Src, FARString &strDest)
 			cutoff.insert(0, s.c_str() + p);
 			s.resize(p);
 		}
-	} else {
+	}
+	else {
 		if (sdc_realpath(s.c_str(), buf)) {
 			if (strcmp(buf, s.c_str()) != 0) {
 				strDest = buf;
 				return;
 			}
-		} else {
+		}
+		else {
 			ssize_t r = sdc_readlink(s.c_str(), buf, sizeof(buf) - 1);
 			if (r > 0 && r < (ssize_t)sizeof(buf) && buf[0]) {
 				buf[r] = 0;
@@ -318,7 +321,8 @@ void ConvertNameToFull(const wchar_t *lpwszSrc, FARString &strDest)
 		apiGetCurrentDirectory(strCurDir);
 		FARString strSrc = lpwszSrc;
 		MixToFullPath(strSrc, strDest, strCurDir);
-	} else {
+	}
+	else {
 		strDest = lpwszSrc;
 		MixToFullPath(strDest);
 	}

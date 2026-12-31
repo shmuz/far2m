@@ -226,7 +226,8 @@ FileList::FileList()
 		if (StrLength(data) > 1) {
 			*openBracket = data[0];
 			*closeBracket = data[1];
-		} else {
+		}
+		else {
 			*openBracket = L'{';
 			*closeBracket = L'}';
 		}
@@ -442,11 +443,13 @@ void FileList::SortFileList(bool KeepPosition)
 
 			if (custom_sort::SortFileList(&cs, CustomSortIndicator)) {
 				apply_permutation(ListData, ListData + FileCount, Positions.begin());
-			} else {
+			}
+			else {
 				SetSortMode(PanelSortMode::BY_NAME);    // recursive call
 				return;
 			}
-		} else {
+		}
+		else {
 			// TODO: log
 		}
 
@@ -535,7 +538,8 @@ int _cdecl SortList(const void *el1, const void *el2)
 				if (ListNumericSort) {
 					RetCode = (ListCaseSensitiveSort ? NumStrCmp(Ext1 + 1, Ext2 + 1)
 													 : NumStrCmpI(Ext1 + 1, Ext2 + 1));
-				} else {
+				}
+				else {
 					RetCode = (ListCaseSensitiveSort ? StrCmp(Ext1 + 1, Ext2 + 1)
 													 : StrCmpI(Ext1 + 1, Ext2 + 1));
 				}
@@ -588,7 +592,8 @@ int _cdecl SortList(const void *el1, const void *el2)
 				if (ListNumericSort) {
 					RetCode = (ListCaseSensitiveSort ? NumStrCmp(SPtr1->DizText, SPtr2->DizText)
 													 : NumStrCmpI(SPtr1->DizText, SPtr2->DizText));
-				} else {
+				}
+				else {
 					RetCode = (ListCaseSensitiveSort ? StrCmp(SPtr1->DizText, SPtr2->DizText)
 													 : StrCmpI(SPtr1->DizText, SPtr2->DizText));
 				}
@@ -626,7 +631,8 @@ int _cdecl SortList(const void *el1, const void *el2)
 						NameCmp = ListCaseSensitiveSort ? NumStrCmp(Name1, Name2) : NumStrCmpI(Name1, Name2);
 					else
 						NameCmp = ListCaseSensitiveSort ? StrCmp(Path1, Path2) : StrCmpI(Path1, Path2);
-				} else {
+				}
+				else {
 					NameCmp = ListCaseSensitiveSort
 							? StrCmp(SPtr1->strName, SPtr2->strName)
 							: StrCmpI(SPtr1->strName, SPtr2->strName);
@@ -652,7 +658,8 @@ int _cdecl SortList(const void *el1, const void *el2)
 					RetCode = (ListCaseSensitiveSort
 									? NumStrCmp(SPtr1->strCustomData, SPtr2->strCustomData)
 									: NumStrCmpI(SPtr1->strCustomData, SPtr2->strCustomData));
-				} else {
+				}
+				else {
 					RetCode = (ListCaseSensitiveSort ? StrCmp(SPtr1->strCustomData, SPtr2->strCustomData)
 													 : StrCmpI(SPtr1->strCustomData, SPtr2->strCustomData));
 				}
@@ -753,7 +760,8 @@ int64_t FileList::VMProcess(int OpCode, void *vParam, int64_t iParam)
 				OpenPluginInfo Info;
 				CtrlObject->Plugins.GetOpenPluginInfo(hPlugin, &Info);
 				return (int64_t)(!*NullToEmpty(Info.CurDir));
-			} else {
+			}
+			else {
 				if (!IsLocalRootPath(strCurDir))
 					return 0;
 
@@ -1010,7 +1018,8 @@ int FileList::ProcessKey(FarKey Key)
 					|| !CmdLength)
 				if (SendKeyToPlugin(Key))
 					return TRUE;
-	} else {
+	}
+	else {
 		// Те клавиши, которые работают при погашенных панелях:
 		switch (Key) {
 			case KEY_CTRLF:
@@ -1229,7 +1238,8 @@ int FileList::ProcessKey(FarKey Key)
 
 				if (Key == KEY_CTRLSHIFTENTER || Key == KEY_CTRLSHIFTNUMENTER) {
 					_MakePath1(Key, strFileName, L" ");
-				} else {
+				}
+				else {
 					bool CurrentPath = false;
 					assert(CurFile < FileCount);
 					CurPtr = ListData[CurFile];
@@ -1239,7 +1249,8 @@ int FileList::ProcessKey(FarKey Key)
 					if (TestParentFolderName(strFileName)) {
 						if (PanelMode == PLUGIN_PANEL) {
 							strFileName.Clear();
-						} else {
+						}
+						else {
 							strFileName.Truncate(1);	// ".."->"."
 						}
 
@@ -1254,7 +1265,8 @@ int FileList::ProcessKey(FarKey Key)
 						localPath = false;
 						if (PanelMode != PLUGIN_PANEL) {
 							CreateFullPathName(strFileName, strFileName, Key == KEY_CTRLALTF);
-						} else {
+						}
+						else {
 							PluginGetURL(strFileName, strFileName);
 						}
 					}
@@ -1684,7 +1696,8 @@ int FileList::ProcessKey(FarKey Key)
 							if (EnableExternal) {
 								ProcessExternal(Opt.strExternalEditor, strFileName, !PluginMode, strCurDir);
 								Processed = true;
-							} else {
+							}
+							else {
 								FileEditor *ShellEditor = PluginMode
 										? new (std::nothrow) FileEditor(strFileName, codepage,
 												(Key == KEY_SHIFTF4 ? FFILEEDIT_CANNEWFILE : 0)
@@ -1701,7 +1714,8 @@ int FileList::ProcessKey(FarKey Key)
 									if (editorExitCode == XC_LOADING_INTERRUPTED
 											|| editorExitCode == XC_OPEN_ERROR) {
 										delete ShellEditor;
-									} else {
+									}
+									else {
 										if (!PluginMode) {
 											NamesList EditList;
 
@@ -2323,7 +2337,8 @@ void FileList::Select(FileListItem *SelPtr, bool Selection)
 		if ((SelPtr->Selected = Selection)) {
 			SelFileCount++;
 			SelFileSize+= SelPtr->FileSize;
-		} else {
+		}
+		else {
 			SelFileCount--;
 			SelFileSize-= SelPtr->FileSize;
 		}
@@ -2364,13 +2379,15 @@ void FileList::ProcessEnter(bool EnableExec, bool SeparateWindow, bool EnableAss
 				  ! SHIFT+ENTER на ".." срабатывает для текущего каталога, а не родительского */
 				if (!TestParentFolderName(CurPtr->strName))
 					strFullPath+= CurPtr->strName;
-			} else {
+			}
+			else {
 				strFullPath = CurPtr->strName;
 			}
 
 			EscapeSpace(strFullPath);
 			Execute(strFullPath, SeparateWindow, true);
-		} else {
+		}
+		else {
 			bool CheckFullScreen = IsFullScreen();
 
 			ChangeDir(CurPtr->strName);
@@ -2384,7 +2401,8 @@ void FileList::ProcessEnter(bool EnableExec, bool SeparateWindow, bool EnableAss
 
 			ActivePanel->Show();
 		}
-	} else {
+	}
+	else {
 		bool PluginMode =
 				PanelMode == PLUGIN_PANEL && !CtrlObject->Plugins.UseFarCommand(hPlugin, PLUGIN_FARGETFILE);
 
@@ -2528,7 +2546,8 @@ bool FileList::ChangeDir(const wchar_t *NewDir, bool ShowMessage)
 
 			if (AnotherPanel->GetType() == INFO_PANEL)
 				AnotherPanel->Redraw();*/
-		} else {
+		}
+		else {
 			if (!dot2Present && CurFile < FileCount && !PluginsList.empty()) {
 				PluginsListItem *Last = PluginsList.back();
 				if (Last) {
@@ -2600,7 +2619,8 @@ bool FileList::ChangeDir(const wchar_t *NewDir, bool ShowMessage)
 			AnotherPanel->Redraw();
 
 		return SetDirectorySuccess;
-	} else {
+	}
+	else {
 		if (dot2Present) {
 			FARString strTempDir;
 			strTempDir = strCurDir;
@@ -2667,11 +2687,13 @@ bool FileList::ChangeDir(const wchar_t *NewDir, bool ShowMessage)
 					if (!strSetDir.IsEmpty())
 						break;
 				}
-			} else {
+			}
+			else {
 				FARString msg_dir;
 				if (PanelMode != PLUGIN_PANEL) {
 					MixToFullPath(strSetDir, msg_dir, strOrigCurDir);
-				} else {
+				}
+				else {
 					msg_dir = strSetDir;
 				}
 				r = Message(MSG_WARNING | MSG_ERRORTYPE, 2, Msg::Error, (dot2Present ? L".." : msg_dir),
@@ -2837,7 +2859,8 @@ int FileList::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 				FlushInputBuffer();
 			ProcessEnter(true, ShiftPressed != 0);
 			return TRUE;
-		} else {
+		}
+		else {
 			/* $ 11.09.2000 SVS
 			   Bug #17: Выделяем при условии, что колонка ПОЛНОСТЬЮ пуста.
 			*/
@@ -2989,7 +3012,8 @@ void FileList::SetViewMode(int ViewMode)
 			SetPosition(0, Y1, ScrX, Y2);
 
 		FileList::ViewMode = ViewMode;
-	} else {
+	}
+	else {
 		if (!ViewSettings.FullScreen && CurFullScreen) {
 			if (Y2 > 0) {
 				if (this == CtrlObject->Cp()->LeftPanel)
@@ -2999,7 +3023,8 @@ void FileList::SetViewMode(int ViewMode)
 			}
 
 			FileList::ViewMode = ViewMode;
-		} else {
+		}
+		else {
 			FileList::ViewMode = ViewMode;
 			FrameManager->RefreshFrame();
 		}
@@ -3495,7 +3520,8 @@ long FileList::SelectFiles(int Mode, const wchar_t *Mask)
 				strMask+= L'[';
 				strMask+= *src;
 				strMask+= L']';
-			} else {
+			}
+			else {
 				strMask+= *src;
 			}
 
@@ -3715,7 +3741,8 @@ void FileList::CompareDir()
 						Cmp = 0;
 					else
 						Cmp = (FullDosTime < AnotherFullDosTime) ? -1 : 1;
-				} else {
+				}
+				else {
 					int64_t RetCompare =
 							FileTimeDifference(&ListData[I]->WriteTime, &Another->ListData[J]->WriteTime);
 					Cmp = !RetCompare ? 0 : (RetCompare > 0 ? 1 : -1);
@@ -3837,7 +3864,8 @@ void FileList::CopyNames(bool FullPathName, bool RealName)
 
 					break;
 				}
-			} else {
+			}
+			else {
 				FARString strFullName = Info.CurDir;
 
 				if (!strFullName.IsEmpty())
@@ -3846,11 +3874,13 @@ void FileList::CopyNames(bool FullPathName, bool RealName)
 				strFullName+= strQuotedName;
 				strQuotedName = strFullName;
 			}
-		} else {
+		}
+		else {
 			if (TestParentFolderName(strQuotedName)) {
 				if (PanelMode == PLUGIN_PANEL) {
 					strQuotedName = Info.CurDir;
-				} else {
+				}
+				else {
 					GetCurDir(strQuotedName);
 				}
 
@@ -3890,7 +3920,8 @@ FARString &FileList::PluginGetURL(const wchar_t *Name, FARString &strDest)
 	CtrlObject->Plugins.GetOpenPluginInfo(hPlugin, &Info);
 	if (Info.CurURL && Info.CurURL[0]) {
 		strDest = Info.CurURL;
-	} else {
+	}
+	else {
 		strDest = NullToEmpty(Info.CurDir);
 	}
 
@@ -3928,7 +3959,8 @@ void FileList::SetTitle()
 			FARString strPluginTitle = Info.PanelTitle;
 			RemoveExternalSpaces(strPluginTitle);
 			strTitleDir+= strPluginTitle;
-		} else {
+		}
+		else {
 			strTitleDir+= strCurDir;
 		}
 
@@ -4279,7 +4311,8 @@ void FileList::DescribeFiles()
 
 		if (strDizText.IsEmpty()) {
 			Diz.DeleteDiz(strSelName);
-		} else {
+		}
+		else {
 			Diz.AddDizText(strSelName, strDizText);
 		}
 
@@ -4351,7 +4384,8 @@ bool FileList::ApplyCommand()
 					CtrlObject->CmdLine->ExecString(strConvertedCommand, false, false, false, ListFileUsed);    // Param2 == TRUE?
 																										// if (!(Opt.ExcludeCmdHistory&EXCLUDECMDHISTORY_NOTAPPLYCMD))
 					//	CtrlObject->CmdHistory->AddToHistory(strConvertedCommand);
-				} else {
+				}
+				else {
 					CtrlObject->Cp()->LeftPanel->CloseFile();
 					CtrlObject->Cp()->RightPanel->CloseFile();
 					Execute(strConvertedCommand, false, false, ListFileUsed, true);
@@ -4400,7 +4434,8 @@ void FileList::CountDirSize(DWORD PluginFlags)
 					break;
 				}
 			}
-		} else {
+		}
+		else {
 			DoubleDotDir = ListData[0];
 		}
 
@@ -4416,7 +4451,8 @@ void FileList::CountDirSize(DWORD PluginFlags)
 						DoubleDotDir->FileSize+= FileSize;
 						DoubleDotDir->PhysicalSize+= PhysicalSize;
 					}
-				} else {
+				}
+				else {
 					DoubleDotDir->FileSize+= ListData[I]->FileSize;
 					DoubleDotDir->PhysicalSize+= ListData[I]->PhysicalSize;
 				}

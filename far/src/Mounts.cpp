@@ -218,7 +218,8 @@ namespace Mounts
 
 			if (e.path == WGOOD_SLASH) {
 				has_rootfs = true;
-			} else {
+			}
+			else {
 				e.unmountable = true;
 			}
 			e.id = GenerateIdFromPath(e.path);

@@ -85,7 +85,8 @@ bool StateStmt::BindBlob(int idx, const void *data, size_t size)
 		return false;
 	if (!data || size == 0) {
 		_last_rc = sqlite3_bind_null(_stmt, idx);
-	} else {
+	}
+	else {
 		_last_rc = sqlite3_bind_blob(_stmt, idx, data, static_cast<int>(size), SQLITE_TRANSIENT);
 	}
 	return _last_rc == SQLITE_OK;
@@ -378,7 +379,8 @@ void StateDB::QuarantineCorruptLocked()
 	const std::string backup = _db_path + suffix;
 	if (rename(_db_path.c_str(), backup.c_str()) == 0) {
 		fprintf(stderr, "StateDB: quarantined corrupt database to '%s'\n", backup.c_str());
-	} else {
+	}
+	else {
 		unlink(_db_path.c_str());
 	}
 	unlink((_db_path + "-wal").c_str());

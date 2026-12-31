@@ -448,7 +448,8 @@ static std::string LookupExecutableInEnvPath(const char *file)
 
 		if (p != NULL) {
 			out.assign(s, p - s);
-		} else {
+		}
+		else {
 			out.assign(s);
 		}
 
@@ -478,7 +479,8 @@ FARString LookupExecutable(const char *file)
 		apiGetCurrentDirectory(out);
 		out+= file + 1;
 
-	} else {
+	}
+	else {
 		out = LookupExecutableInEnvPath(file);
 		if (out.IsEmpty()) {
 			apiGetCurrentDirectory(out);

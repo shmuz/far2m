@@ -318,12 +318,14 @@ void CopyProgress::CreateBackground()
 		if (!Time) {
 			Message(MSG_LEFTALIGN, 0, (Move ? Msg::MoveDlgTitle : Msg::CopyDlgTitle),
 					(Move ? Msg::CopyMoving : Msg::CopyCopying), L"", Msg::CopyTo, L"", Bar, L"\x1", L"");
-		} else {
+		}
+		else {
 			Message(MSG_LEFTALIGN, 0, (Move ? Msg::MoveDlgTitle : Msg::CopyDlgTitle),
 					(Move ? Msg::CopyMoving : Msg::CopyCopying), L"", Msg::CopyTo, L"", Bar, L"\x1", L"",
 					L"\x1", L"");
 		}
-	} else {
+	}
+	else {
 		FARString strTotalSeparator(L"\x1 ");
 		strTotalSeparator+= Msg::CopyDlgTotal;
 		strTotalSeparator+= L": ";
@@ -334,7 +336,8 @@ void CopyProgress::CreateBackground()
 			Message(MSG_LEFTALIGN, 0, (Move ? Msg::MoveDlgTitle : Msg::CopyDlgTitle),
 					(Move ? Msg::CopyMoving : Msg::CopyCopying), L"", Msg::CopyTo, L"", Bar,
 					strTotalSeparator, Bar, L"\x1", L"");
-		} else {
+		}
+		else {
 			Message(MSG_LEFTALIGN, 0, (Move ? Msg::MoveDlgTitle : Msg::CopyDlgTitle),
 					(Move ? Msg::CopyMoving : Msg::CopyCopying), L"", Msg::CopyTo, L"", Bar,
 					strTotalSeparator, Bar, L"\x1", L"", L"\x1", L"");
@@ -373,7 +376,8 @@ void CopyProgress::SetNames(const wchar_t *Src, const wchar_t *Dst)
 
 	if (Total) {
 		strFiles.Format(Msg::CopyProcessedTotal, TotalFiles, TotalFilesToProcess);
-	} else {
+	}
+	else {
 		strFiles.Format(Msg::CopyProcessed, TotalFiles);
 	}
 
@@ -434,7 +438,8 @@ void CopyProgress::SetProgress(bool TotalProgress, UINT64 CompletedSize, UINT64 
 
 		if (!WorkTime) {
 			strTime.Format(Msg::CopyTimeInfo, L" ", L" ", L" ");
-		} else {
+		}
+		else {
 			if (TotalProgress) {
 				OldCompletedSize = OldCompletedSize - TotalSkippedSize;
 			}
@@ -679,7 +684,8 @@ ShellCopy::ShellCopy(Panel *SrcPanel,    // исходная панель (ак�
 		CopyDlg[ID_SC_SPARSEFILES].Flags|= DIF_DISABLE | DIF_HIDDEN;
 		CopyDlg[ID_SC_USECOW].Flags|= DIF_DISABLE | DIF_HIDDEN;
 
-	} else {
+	}
+	else {
 		SymLinkHowTypeItems[0].Text = Msg::LinkCopyAsIs;
 		SymLinkHowTypeItems[1].Text = Msg::LinkCopySmart;
 		SymLinkHowTypeItems[2].Text = Msg::LinkCopyContent;
@@ -788,7 +794,8 @@ ShellCopy::ShellCopy(Panel *SrcPanel,    // исходная панель (ак�
 
 	if (CurrentOnly) {
 		CopyDlg[ID_SC_TARGETEDIT].strData = strSelName;
-	} else {
+	}
+	else {
 		switch (DestPanelMode) {
 			case NORMAL_PANEL: {
 				if ((strDestDir.IsEmpty() || !DestPanel->IsVisible() || !StrCmp(strSrcDir, strDestDir))
@@ -834,7 +841,8 @@ ShellCopy::ShellCopy(Panel *SrcPanel,    // исходная панель (ак�
 			CDP.FolderPresent = true;
 			AddSlash = true;
 			//      break;
-		} else {
+		}
+		else {
 			CDP.FilesPresent = true;
 		}
 	}
@@ -882,7 +890,8 @@ ShellCopy::ShellCopy(Panel *SrcPanel,    // исходная панель (ак�
 			ComboList.Items[1].Text = Msg::LinkTypeSymlink;
 
 			ComboList.Items[(Opt.MakeLinkSuggestSymlinkAlways || CDP.FolderPresent) ? 1 : 0].Flags|= LIF_SELECTED;
-		} else {
+		}
+		else {
 			ComboList.ItemsNumber = ARRAYSIZE(CopyModeItems);
 			ComboList.Items = CopyModeItems;
 			ComboList.Items[CM_ASK].Text = Msg::CopyAsk;
@@ -941,7 +950,8 @@ ShellCopy::ShellCopy(Panel *SrcPanel,    // исходная панель (ак�
 					// Запомнить признак использования фильтра. KM
 					LastUseFilter = UseFilter = CopyDlg[ID_SC_USEFILTER].Selected;
 					break;
-				} else {
+				}
+				else {
 					Message(MSG_WARNING, 1, Msg::Warning, Msg::CopyIncorrectTargetList, Msg::Ok);
 				}
 			} else
@@ -982,7 +992,8 @@ ShellCopy::ShellCopy(Panel *SrcPanel,    // исходная панель (ак�
 				RPT = RP_SYMLINKDIR;
 				break;
 		}
-	} else {
+	}
+	else {
 		ReadOnlyOvrMode = CDP.AskRO ? -1 : 1;
 
 		switch (CopyDlg[ID_SC_COMBO].ListPos) {
@@ -1445,7 +1456,8 @@ COPY_CODES ShellCopy::CopyFileTree(const wchar_t *Dest)
 		//  ! Не сканируем каталоги при создании линков
 		if (ShowTotalCopySize && !Flags.LINK && !CalcTotalSize())
 			return COPY_FAILURE;
-	} else {
+	}
+	else {
 		CurCopiedSize = 0;
 	}
 
@@ -1540,7 +1552,8 @@ COPY_CODES ShellCopy::CopyFileTree(const wchar_t *Dest)
 					case 0:
 						return COPY_FAILURE;
 				}
-			} else {
+			}
+			else {
 				// проверка на вшивость ;-)
 
 				if (!apiGetFindDataForExactPathName(strSelName, SrcData)) {
@@ -1577,7 +1590,8 @@ COPY_CODES ShellCopy::CopyFileTree(const wchar_t *Dest)
 										!= 0
 								&& Flags.SYMLINK != COPY_SYMLINK_ASIS)) {
 					CopyCode = COPY_FAILURE;
-				} else {
+				}
+				else {
 					CopyCode = ShellCopyOneFile(strSelName, SrcData, strDestPath, KeepPathPos, 1);
 
 					if (CopyCode == COPY_SUCCESS_MOVE) {
@@ -1585,7 +1599,8 @@ COPY_CODES ShellCopy::CopyFileTree(const wchar_t *Dest)
 							if (!strRenamedName.IsEmpty()) {
 								DestDiz.DeleteDiz(strSelName);
 								SrcPanel->CopyDiz(strSelName, strRenamedName, &DestDiz);
-							} else {
+							}
+							else {
 								if (strCopiedName.IsEmpty())
 									strCopiedName = strSelName;
 
@@ -1870,7 +1885,8 @@ ShellCopy::CreateSymLink(const char *Target, const wchar_t *NewName, const FAR_F
 						NewName, strNewName.CPtr());
 				sdc_remove(strNewName.GetMB().c_str());
 
-			} else {
+			}
+			else {
 				fprintf(stderr, "CreateSymLink('%s', '%ls') - renaming and strNewName='%ls'\n", Target,
 						NewName, strNewName.CPtr());
 			}
@@ -2108,7 +2124,8 @@ COPY_CODES ShellCopy::ShellCopyOneFileNoRetry(const wchar_t *Src, const FAR_FIND
 					ConvertNameToFull(strDest, strDestFullName);
 					TreeList::RenTreeName(strSrcFullName, strDestFullName);
 					return (SameName ? COPY_NEXT : COPY_SUCCESS_MOVE);
-				} else {
+				}
+				else {
 					int MsgCode = Message(MSG_WARNING | MSG_ERRORTYPE, 3, Msg::Error,
 							Msg::CopyCannotRenameFolder, Src, Msg::CopyRetry, Msg::CopyIgnore,
 							Msg::CopyCancel);
@@ -2227,7 +2244,8 @@ COPY_CODES ShellCopy::ShellCopyOneFileNoRetry(const wchar_t *Src, const FAR_FIND
 				}
 
 				AskDelete = false;
-			} else {
+			}
+			else {
 				do {
 					CopyCode = ShellCopyFile(Src, SrcData, strDestPath, true);
 				} while (CopyCode == COPY_RETRY);
@@ -2267,7 +2285,8 @@ COPY_CODES ShellCopy::ShellCopyOneFileNoRetry(const wchar_t *Src, const FAR_FIND
 
 				return (COPY_SUCCESS_MOVE);
 			}
-		} else {
+		}
+		else {
 			do {
 				CopyCode = ShellCopyFile(Src, SrcData, strDestPath, Append != 0);
 			} while (CopyCode == COPY_RETRY);
@@ -2729,7 +2748,8 @@ int ShellCopy::ShellCopyFile(const wchar_t *SrcName, const FAR_FIND_DATA_EX &Src
 		if (RPT == RP_HARDLINK) {
 			apiDeleteFile(strDestName);    // BUGBUG
 			return (MkHardLink(SrcName, strDestName) ? COPY_SUCCESS : COPY_FAILURE);
-		} else {
+		}
+		else {
 			return (MkSymLink(SrcName, strDestName, RPT, true) ? COPY_SUCCESS : COPY_FAILURE);
 		}
 	}
@@ -2879,10 +2899,12 @@ LONG_PTR WINAPI WarnDlgProc(HANDLE hDlg, int Msg, int Param1, LONG_PTR Param2)
 							}
 
 							SendDlgMessage(hDlg, DM_SETCHECK, WDLG_CHECKBOX, All);
-						} else {
+						}
+						else {
 							return TRUE;
 						}
-					} else {
+					}
+					else {
 						*WFN[1] = strDestName;
 					}
 				} break;
@@ -2960,7 +2982,8 @@ bool ShellCopy::AskOverwrite(const FAR_FIND_DATA_EX &SrcData, const wchar_t *Src
 					MsgCode = 0;
 				else
 					MsgCode = 2;
-			} else {
+			}
+			else {
 				FormatString strSrcFileStr, strDestFileStr;
 				uint64_t SrcSize = SrcData.nFileSize;
 				FILETIME SrcLastWriteTime = SrcData.ftLastWriteTime;
@@ -3060,7 +3083,8 @@ bool ShellCopy::AskOverwrite(const FAR_FIND_DATA_EX &SrcData, const wchar_t *Src
 			if (!SameName) {
 				if (ReadOnlyOvrMode != -1) {
 					MsgCode = ReadOnlyOvrMode;
-				} else {
+				}
+				else {
 					if (!DestDataFilled) {
 						DestData.Clear();
 						apiGetFindDataForExactPathName(DestName, DestData);
@@ -3183,7 +3207,8 @@ bool ShellCopy::CalcTotalSize()
 					TotalFilesToProcess+= FileCount;
 				}
 			}
-		} else {
+		}
+		else {
 			//  Подсчитаем количество файлов
 			if (UseFilter) {
 				if (!Filter->FileInFilter(fd))

@@ -161,7 +161,8 @@ bool File::SetPointer(INT64 DistanceToMove, PINT64 NewFilePointer, DWORD MoveMet
 		li_new.QuadPart = *NewFilePointer;
 		r = WINPORT(SetFilePointerEx)(Handle, li, &li_new, MoveMethod);
 		*NewFilePointer = li_new.QuadPart;
-	} else {
+	}
+	else {
 		r = WINPORT(SetFilePointerEx)(Handle, li, NULL, MoveMethod);
 	}
 
@@ -238,7 +239,8 @@ FemaleBool File::QueryFileExtendedAttributes(FileExtendedAttributes &xattr)
 			buf.resize(buf.size() * 2);
 		} else if (r == 0) {
 			return FB_YES;
-		} else {
+		}
+		else {
 			buf.resize(r);
 			break;
 		}
@@ -269,7 +271,8 @@ FemaleBool File::QueryFileExtendedAttributes(FileExtendedAttributes &xattr)
 				i = xattr.erase(i);
 				any_failed = true;
 				break;
-			} else {
+			}
+			else {
 				buf.resize(buf.size() * 2);
 			}
 		}
@@ -398,7 +401,8 @@ void InitCurrentDirectory()
 			LPWSTR InitCurDir = strInitCurDir.GetBuffer(Size);
 			WINPORT(GetCurrentDirectory)(Size, InitCurDir);
 			strInitCurDir.ReleaseBuffer(Size - 1);
-		} else {
+		}
+		else {
 			strInitCurDir.Copy(Buffer, Size);
 		}
 		// set virtual curdir:
@@ -566,7 +570,8 @@ BOOL apiGetFindDataForExactPathName(const wchar_t *lpwszFileName, FAR_FIND_DATA_
 		if (sdc_stat(Wide2MB(lpwszFileName).c_str(), &s2) == 0) {
 			s = s2;
 			symattr = FILE_ATTRIBUTE_REPARSE_POINT;
-		} else {
+		}
+		else {
 			symattr = FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_BROKEN;
 		}
 	}

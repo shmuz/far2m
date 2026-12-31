@@ -120,7 +120,8 @@ void FontState::ParseSuffixM(const int *args, int argc)
 					if (a == 38) {
 						foreground = (BYTE)color_index;
 						use_rgb_foreground = false;
-					} else {
+					}
+					else {
 						background = (BYTE)color_index;
 						use_rgb_background = false;
 					}
@@ -130,7 +131,8 @@ void FontState::ParseSuffixM(const int *args, int argc)
 				}
 				i+= 2;
 
-			} else {
+			}
+			else {
 				fprintf(stderr, "ParseSuffixM: bad RGB color\n");
 			}
 
@@ -141,7 +143,8 @@ void FontState::ParseSuffixM(const int *args, int argc)
 				use_rgb_foreground = true;
 				rgb_foreground = rgb;
 
-			} else {
+			}
+			else {
 				use_rgb_background = true;
 				rgb_background = rgb;
 			}
@@ -238,7 +241,8 @@ DWORD64 FontState::ToConsoleAttributes()
 			SET_RGB_BOTH(attribute, rgb_background, rgb_background);
 		}
 
-	} else {
+	}
+	else {
 		attribute = g_palette_foreground[foreground] | g_palette_background[background];
 
 		if (use_rgb_foreground) {
@@ -293,7 +297,8 @@ const wchar_t *Parser::Parse(const wchar_t *str)
 				a*= 10;
 				a+= str[i] - '0';
 
-			} else {
+			}
+			else {
 				return nullptr;
 			}
 		}
@@ -334,7 +339,8 @@ int Printer::Length(const wchar_t *str, int limit)
 			else if (tmp_parser.suffix == L'b') { // repeate last char N times
 				out+= tmp_parser.args[0] ? tmp_parser.args[0] : 1;
 			}
-		} else {
+		}
+		else {
 			if (!ShouldSkip(*ch)) {
 				++out;
 			}
@@ -399,7 +405,8 @@ void Printer::Print(int skip_len, int print_len, const wchar_t *str)
 			}
 			str = ch = end_of_chunk;
 
-		} else {
+		}
+		else {
 			_last_char = *ch;
 			++ch;
 		}

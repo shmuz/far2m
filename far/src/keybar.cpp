@@ -206,7 +206,8 @@ void KeyBar::RefreshObject(bool Render)
 			if (i < (int)PrevFKeyTitles.size()) {
 				StrWide2MB(PrevFKeyTitles[i], str_titles[i]);
 				titles[i] = str_titles[i].c_str();
-			} else {
+			}
+			else {
 				titles[i] = NULL;
 			}
 		}

@@ -434,16 +434,19 @@ static INT_PTR WINAPI FarAdvControlSynched(INT_PTR ModuleNumber, int Command, vo
 
 					if (wi->TypeNameSize && wi->TypeName) {
 						far_wcsncpy(wi->TypeName, strType, wi->TypeNameSize);
-					} else {
+					}
+					else {
 						wi->TypeNameSize = static_cast<int>(strType.GetLength() + 1);
 					}
 
 					if (wi->NameSize && wi->Name) {
 						far_wcsncpy(wi->Name, strName, wi->NameSize);
-					} else {
+					}
+					else {
 						wi->NameSize = static_cast<int>(strName.GetLength() + 1);
 					}
-				} else {
+				}
+				else {
 					wi->TypeName = nullptr;
 					wi->Name = nullptr;
 					wi->NameSize = 0;
@@ -662,7 +665,8 @@ static INT_PTR WINAPI FarAdvControlSynched(INT_PTR ModuleNumber, int Command, vo
 				SMALL_RECT &Rect = *reinterpret_cast<PSMALL_RECT>(Param1);
 				if (Opt.WindowMode) {
 					Result = Console.GetWorkingRect(Rect);
-				} else {
+				}
+				else {
 					COORD Size;
 					if (Console.GetSize(Size)) {
 						Rect.Left = 0;
@@ -787,7 +791,8 @@ static int FarMenuFnSynched(INT_PTR PluginNumber, const GUID *Id, int X, int Y, 
 				CurItem.AccelKey = (CurItem.Flags & LIF_SEPARATOR) ? 0 : ItemEx[i].AccelKey;
 				FarMenu.AddItem(&CurItem);
 			}
-		} else {
+		}
+		else {
 			for (int i = 0; i < ItemsNumber; i++) {
 				CurItem.Flags = Item[i].Checked ? (LIF_CHECKED | (Item[i].Checked & 0xFFFF)) : 0;
 				CurItem.Flags|= Item[i].Selected ? LIF_SELECTED : 0;
@@ -1761,13 +1766,15 @@ static int FarViewerSynched(const wchar_t *FileName, const wchar_t *Title, int X
 		*/
 		if (!(Flags & VF_IMMEDIATERETURN)) {
 			FrameManager->ExecuteNonModal();
-		} else {
+		}
+		else {
 			if (GlobalSaveScrPtr)
 				GlobalSaveScrPtr->Discard();
 
 			FrameManager->Commit();
 		}
-	} else {
+	}
+	else {
 		/* 09.09.2001 IS ! Добавим имя файла в историю, если потребуется */
 		FileViewer Viewer(FileName, false, DisableHistory, Title, X1, Y1, X2, Y2, CodePage);
 
@@ -1856,7 +1863,8 @@ int FarEditorSynched(const wchar_t *FileName, const wchar_t *Title, int X1, int 
 			/* $ 21.05.2002 SKV - Запускаем свой цикл, только если не был указан флаг. */
 			if (!(Flags & EF_IMMEDIATERETURN)) {
 				FrameManager->ExecuteNonModal();
-			} else {
+			}
+			else {
 				if (GlobalSaveScrPtr)
 					GlobalSaveScrPtr->Discard();
 
@@ -1865,7 +1873,8 @@ int FarEditorSynched(const wchar_t *FileName, const wchar_t *Title, int X1, int 
 
 			ExitCode = XC_MODIFIED;
 		}
-	} else {
+	}
+	else {
 		/* 09.09.2001 IS ! Добавим имя файла в историю, если потребуется */
 		FileEditor Editor(FileName, CodePage,
 				(CreateNew ? FFILEEDIT_CANNEWFILE : 0) | (DisableHistory ? FFILEEDIT_DISABLEHISTORY : 0)
@@ -1933,7 +1942,8 @@ static bool FarTextSynched(int X, int Y, uint64_t Color, const wchar_t *Str)
 		ScrBuf.SetLockCount(0);
 		ScrBuf.Flush();
 		ScrBuf.SetLockCount(PrevLockCount);
-	} else {
+	}
+	else {
 		//Text(X, Y, FarColorToReal(Color), Str);
 		Text(X, Y, Color, Str);
 	}
@@ -1955,7 +1965,8 @@ static bool FarTextV2Synched(int X, int Y, const ColorDialogData *Data, const wc
 		ScrBuf.SetLockCount(0);
 		ScrBuf.Flush();
 		ScrBuf.SetLockCount(PrevLockCount);
-	} else {
+	}
+	else {
 		Text(X, Y, Data->Color, Str);
 	}
 	return true;
@@ -2203,7 +2214,8 @@ int WINAPI farConvertPath(CONVERTPATHMODES Mode, const wchar_t *Src, wchar_t *De
 			far_wcsncpy(Dest, strDest.CPtr(), DestSize);
 
 		return static_cast<int>(strDest.GetLength()) + 1;
-	} else {
+	}
+	else {
 		if (Dest && DestSize)
 			*Dest = 0;
 
@@ -2243,7 +2255,8 @@ int WINAPI farGetPathRoot(const wchar_t *Path, wchar_t *Root, int DestSize)
 		}
 
 		return 2;
-	} else {
+	}
+	else {
 		if (DestSize >= 1 && Root) {
 			Root[0] = 0;
 		}

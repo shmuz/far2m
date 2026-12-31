@@ -126,7 +126,8 @@ static void ShowSaver(int Step)
 					if (Star[I].Type == STAR_NORMAL) {
 						SetColor(F_WHITE | B_BLACK);
 						Text(StarSymbol[0]);
-					} else {
+					}
+					else {
 						SetColor(Star[I].Color | FOREGROUND_INTENSITY | B_BLACK);
 						Text((Star[I].Type == STAR_PLANET) ? PlanetSymbol[0] : EggstraSymbol[0]);
 					}
@@ -138,15 +139,18 @@ static void ShowSaver(int Step)
 							SetColor(F_CYAN | B_BLACK);
 
 						Text(StarSymbol[1]);
-					} else {
+					}
+					else {
 						SetColor(Star[I].Color | FOREGROUND_INTENSITY | B_BLACK);
 						Text((Star[I].Type == STAR_PLANET) ? PlanetSymbol[1] : EggstraSymbol[1]);
 					}
-				} else {
+				}
+				else {
 					if (Star[I].Type == STAR_NORMAL) {
 						SetColor(F_CYAN | B_BLACK);
 						Text(StarSymbol[2]);
-					} else {
+					}
+					else {
 						SetColor(Star[I].Color | B_BLACK);
 						Text((Star[I].Type == STAR_PLANET) ? PlanetSymbol[2] : EggstraSymbol[2]);
 					}

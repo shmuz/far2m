@@ -133,7 +133,8 @@ bool IsKeyHighlighted(const wchar_t *Str, FarKey Key, bool Translate, int AmpPos
 			return false;
 
 		AmpPos = 1;
-	} else {
+	}
+	else {
 		if (AmpPos >= StrLength(Str))
 			return false;
 
@@ -854,11 +855,13 @@ int Dialog::InitDialogObjects(int ID)
 					RemoveExternalSpaces(CurItem.strMask);
 					if (!CurItem.strMask.IsEmpty()) {
 						DialogEdit->SetInputMask(CurItem.strMask);
-					} else {
+					}
+					else {
 						ItemFlags&= ~DIF_MASKEDIT;
 					}
 				}
-			} else {
+			}
+			else {
 
 				/*
 					"мини-редактор"
@@ -1441,7 +1444,8 @@ DWORD Dialog::CtlColorDlgItem(int ItemPos, uint64_t *Color)
 										: (DisabledItem ? COL_DIALOGDISABLED
 														: (Default ? COL_DIALOGHIGHLIGHTSELECTEDDEFAULTBUTTON
 																	: COL_DIALOGHIGHLIGHTSELECTEDBUTTON))));	// HiText
-			} else {
+			}
+			else {
 				Attr = MAKEWORD((Flags & DIF_SETCOLOR)
 								? (Flags & DIF_COLORMASK)
 								: FarColorToReal(DialogMode.Check(DMODE_WARNINGSTYLE)
@@ -1558,7 +1562,8 @@ DWORD Dialog::CtlColorDlgItem(int ItemPos, uint64_t *Color)
 																: COL_DIALOGEDITUNCHANGED),		//???
 									// HIHI (History)
 									FarColorToReal(DisabledItem ? COL_DIALOGDISABLED : COL_DIALOGTEXT)));
-			} else {
+			}
+			else {
 				if (DialogMode.Check(DMODE_WARNINGSTYLE))
 					Attr = MAKELONG(MAKEWORD(		// LOWORD
 													//  LOLO (Text)
@@ -1675,7 +1680,8 @@ void Dialog::ShowDialog(int ID)
 
 		ID = 0;
 		DrawItemCount = ItemCount();
-	} else {
+	}
+	else {
 		DrawItemCount = ID + 1;
 	}
 
@@ -1744,7 +1750,8 @@ void Dialog::ShowDialog(int ID)
 				} else if (CX1 == CX2) {
 					DrawLine(CY2 - CY1 + 1, CurItem.Type == DI_SINGLEBOX ? 10 : 11);
 					IsDrawTitle = false;
-				} else {
+				}
+				else {
 					Box(X1 + CX1, Y1 + CY1, X1 + CX2, Y1 + CY2, ItemColor[2],
 							(CurItem.Type == DI_SINGLEBOX) ? SINGLE_BOX : DOUBLE_BOX);
 				}
@@ -1865,7 +1872,8 @@ void Dialog::ShowDialog(int ID)
 				if (CurItem.Flags & DIF_SHOWAMPERSAND) {
 					// MessageBox(0, strStr, strStr, MB_OK);
 					Text(strStr);
-				} else {
+				}
+				else {
 					// MessageBox(0, strStr, strStr, MB_OK);
 					HiText(strStr, ItemColor[1]);
 				}
@@ -1988,12 +1996,14 @@ void Dialog::ShowDialog(int ID)
 
 					if (CurItem.strData.GetLength())
 						strStr+= L" ";
-				} else {
+				}
+				else {
 					wchar_t Dot[] = {L' ', CurItem.Selected ? L'\x2022' : L' ', L' ', L'\0'};
 
 					if (CurItem.Flags & DIF_MOVESELECT) {
 						strStr = Dot;
-					} else {
+					}
+					else {
 						Dot[0] = L'(';
 						Dot[2] = L')';
 						strStr = Dot;
@@ -2063,7 +2073,8 @@ void Dialog::ShowDialog(int ID)
 						SetCursorType(true, -1);
 
 					EditPtr->Show();
-				} else {
+				}
+				else {
 					EditPtr->FastShow();
 				}
 
@@ -2118,7 +2129,8 @@ void Dialog::ShowDialog(int ID)
 				if (CurItem.VBuf != INVALID_HANDLE_VALUE) { // a temporary solution (2025-11-11)
 					if (CurItem.Reserved > 0xff) {
 						PutText(X1 + CX1, Y1 + CY1, X1 + CX2, Y1 + CY2, CurItem.VBuf);
-					} else { // fill with spaces of given attibutes
+					}
+					else { // fill with spaces of given attibutes
 						CHAR_INFO ci{};
 						CI_SET_WCHAR(ci, L' ');
 						CI_SET_ATTR(ci, CurItem.Reserved);
@@ -2780,7 +2792,8 @@ int Dialog::ProcessKey(FarKey Key)
 			if (FarIsEdit(Items[FocusPos].Type)) {
 				Items[FocusPos].EditPtr->ProcessKey(Key);
 				return TRUE;
-			} else {
+			}
+			else {
 				return MoveToCtrlHorizontal(Key == KEY_RIGHT || Key == KEY_NUMPAD6);
 			}
 		}
@@ -2930,7 +2943,8 @@ int Dialog::ProcessKey(FarKey Key)
 									Do_ProcessNextCtrl(true);
 									edt_1->SetCurPos(CurPos);
 								}
-							} else {
+							}
+							else {
 								edt->ProcessKey(Key);
 							}
 
@@ -3165,7 +3179,8 @@ int Dialog::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 
 						if (DialogMode.Check(DMODE_SHOW) && !(CurItem.Flags & DIF_HIDDEN))
 							ShowDialog(I);	// FocusPos
-					} else {
+					}
+					else {
 						Pos = NewListPos;
 					}
 				}
@@ -3185,7 +3200,8 @@ int Dialog::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 
 						if (DialogMode.Check(DMODE_SHOW) && !(CurItem.Flags & DIF_HIDDEN))
 							ShowDialog(I);	// FocusPos
-					} else {
+					}
+					else {
 						Pos = NewListPos;
 
 						if (!InScroolBar && !(CurItem.Flags & DIF_LISTNOCLOSE)) {
@@ -3243,7 +3259,8 @@ int Dialog::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 				return FALSE;
 
 			DialogMode.Set(DMODE_CLICKOUTSIDE);
-		} else {
+		}
+		else {
 			if (DialogMode.Check(DMODE_CLICKOUTSIDE)) {
 				DialogMode.Clear(DMODE_CLICKOUTSIDE);
 
@@ -3386,7 +3403,8 @@ int Dialog::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 							*/
 							ShowDialog();	// нужен ли только один контрол или весь диалог?
 							return TRUE;
-						} else {
+						}
+						else {
 							// Проверка на DI_COMBOBOX здесь лишняя. Убрана (KM).
 							if (MsX == EditX2 + 1 && MsY == EditY1 && Items[I].HasDropDownArrow()) {
 								EditLine->SetClearFlag(false);	// раз уж покусились на, то и...
@@ -3606,7 +3624,8 @@ bool Dialog::Do_ProcessFirstCtrl()
 	if (FarIsEdit(Items[FocusPos].Type)) {
 		Items[FocusPos].EditPtr->ProcessKey(KEY_HOME);
 		return true;
-	} else {
+	}
+	else {
 		for (int I = 0; I < ItemCount(); I++)
 			if (Items[I].IsFocusable()) {
 				ChangeFocus2(I);
@@ -3765,7 +3784,8 @@ bool Dialog::Do_ProcessTab(bool Next)
 
 			while (Items[I].Type==DI_EDIT && (Items[I].Flags & DIF_EDITOR))
 				I = ChangeFocus(I, Next ? 1 : -1, true);
-		} else {
+		}
+		else {
 			I = ChangeFocus(FocusPos, Next ? 1 : -1, true);
 
 			if (!Next)
@@ -3912,7 +3932,8 @@ void Dialog::ChangeFocus2(int SetFocusPos)
 					EditPtr->Select(0, EditPtr->GetStrSize());
 				else
 					EditPtr->Select(Items[SetFocusPos].SelStart, Items[SetFocusPos].SelEnd);
-			} else {
+			}
+			else {
 				EditPtr->Select(-1, 0);
 			}
 
@@ -4757,7 +4778,8 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 			{
 				Coord->X = X2 - X1 + 1;
 				Coord->Y = Y2 - Y1 + 1;
-			} else {
+			}
+			else {
 				Coord->X = X1;
 				Coord->Y = Y1;
 			}
@@ -4813,7 +4835,8 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 						Unlock();
 						Show();
 					}
-				} else {
+				}
+				else {
 					if (IsVisible()) {
 						Hide();
 						Lock();
@@ -5178,7 +5201,8 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 							} else if (Param2 == LMRT_NEVER) {
 								CurItem.IFlags.Clear(DLGIIF_LISTREACTIONNOFOCUS | DLGIIF_LISTREACTIONFOCUS);
 								// ListBox->ClearFlags(VMENU_MOUSEREACTION);
-							} else {
+							}
+							else {
 								CurItem.IFlags.Set(DLGIIF_LISTREACTIONNOFOCUS | DLGIIF_LISTREACTIONFOCUS);
 								// ListBox->SetFlags(VMENU_MOUSEREACTION);
 							}
@@ -5250,7 +5274,8 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 					if (Type == DI_EDIT && (CurItem.Flags & DIF_USELASTHISTORY)) {
 						ProcessLastHistory(CurItem, Param1);
 					}
-				} else {
+				}
+				else {
 					CurItem.Flags&= ~DIF_HISTORY;
 					CurItem.strHistory.Clear();
 				}
@@ -5327,7 +5352,8 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 					if (CurItem.UCData->Pos.X >= 0 && CurItem.UCData->Pos.Y >= 0) {
 						MoveCursor(X + X1, Y + Y1);
 						SetCursorType(CurItem.UCData->Visible, CurItem.UCData->Size);
-					} else {
+					}
+					else {
 						SetCursorType(false, -1);
 					}
 				}
@@ -6043,7 +6069,8 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 		case DM_SETREADONLY: {
 			if (Param2) {
 				CurItem.Flags|= DIF_READONLY;
-			} else {
+			}
+			else {
 				CurItem.Flags&= ~DIF_READONLY;
 			}
 			if (FarIsEdit(Type)) {
@@ -6051,7 +6078,8 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 				if (CurItemEdit) {
 					CurItemEdit->SetReadOnly(Param2 != 0);
 				}
-			} else {
+			}
+			else {
 				fprintf(stderr,
 					"%s: DM_SETREADONLY invoked for non-edit item %d\n", __FUNCTION__, Param1);
 			}
@@ -6128,7 +6156,8 @@ LONG_PTR Dialog::SendDlgMessageSynched(int Msg, int Param1, LONG_PTR Param2)
 					}
 
 					return TRUE;
-				} else {
+				}
+				else {
 					EditorSelect *EdSel = (EditorSelect *)Param2;
 					DlgEdit *EditLine = CurItem.EditPtr;
 

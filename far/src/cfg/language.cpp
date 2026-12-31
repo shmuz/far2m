@@ -69,7 +69,8 @@ static FILE *TryOpenLangFile(const wchar_t *Path, const wchar_t *Mask, const wch
 			fprintf(stderr, "OpenLangFile opfailed: %ls\n", strFileName.CPtr());
 
 			strFileName.Clear();
-		} else {
+		}
+		else {
 			DetectFileMagic(LangFile, nCodePage);
 
 			if (GetLangParam(LangFile, L"Language", &strLangName, nullptr, nCodePage)
@@ -178,7 +179,8 @@ int Select(int HelpLanguage, VMenu **MenuPtr)
 		Title = Msg::HelpLangTitle;
 		Mask = HelpFileMask;
 		strDest = &Opt.strHelpLanguage;
-	} else {
+	}
+	else {
 		Title = Msg::LangTitle;
 		Mask = LangFileMask;
 		strDest = &Opt.strLanguage;
@@ -486,7 +488,8 @@ bool Language::Init(const wchar_t *path, bool wide, int expected_max_id)
 			if (wide) {
 				new_data->AddChars(refined_str, refined_len + 1);
 
-			} else {
+			}
+			else {
 				Wide2MB(refined_str, refined_len, tmp);
 				new_data->AddStr(tmp);
 			}
@@ -495,7 +498,8 @@ bool Language::Init(const wchar_t *path, bool wide, int expected_max_id)
 		// Проведем проверку на количество строк в LNG-файлах
 		if (expected_max_id == -1 || expected_max_id + 1 == new_data->Count()) {
 			_last_error = LERROR_SUCCESS;
-		} else {
+		}
+		else {
 			fprintf(stderr, "%s: count expected=%d but actual=%d\n", __FUNCTION__, expected_max_id + 1,
 					new_data->Count());
 		}

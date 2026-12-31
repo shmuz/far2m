@@ -349,7 +349,8 @@ void QuickView::ShowFile(const wchar_t *FileName, bool TempFile, PanelHandle *hD
 				Directory = 4;
 			else
 				Directory = 3;
-		} else {
+		}
+		else {
 			int ExitCode = GetDirInfo(Msg::QuickViewTitle, strCurFileName, DirCount, FileCount, FileSize,
 					PhysicalSize, ClusterSize, 500, nullptr,
 					GETDIRINFO_ENHBREAK | GETDIRINFO_SCANSYMLINKDEF | GETDIRINFO_DONTREDRAWFRAME);
@@ -361,7 +362,8 @@ void QuickView::ShowFile(const wchar_t *FileName, bool TempFile, PanelHandle *hD
 			else
 				Directory = 3;
 		}
-	} else {
+	}
+	else {
 		if (!strCurFileName.IsEmpty()) {
 			QView = new Viewer(true);
 			QView->SetRestoreScreenMode(false);
@@ -450,7 +452,8 @@ void QuickView::SetTitle()
 		if (!strCurFileName.IsEmpty()) {
 			strTitleDir+= strCurFileName;
 			strTitleDir+= L" - QuickView";
-		} else {
+		}
+		else {
 			FARString strCmdText;
 			CtrlObject->CmdLine->GetString(strCmdText);
 			strTitleDir+= strCmdText;
@@ -522,7 +525,8 @@ void QuickView::DynamicUpdateKeyBar()
 		KB->Change(KBL_SHIFT, L"", 2 - 1);
 		KB->Change(KBL_SHIFT, L"", 8 - 1);
 		KB->Change(KBL_ALT, Msg::AltF8, 8 - 1);    //
-	} else {
+	}
+	else {
 		if (QView->GetHexMode())
 			KB->Change(Msg::ViewF4Text, 4 - 1);
 		else

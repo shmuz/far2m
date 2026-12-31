@@ -768,7 +768,8 @@ void ConvertDate(const FILETIME &ft, FARString &strDateText, FARString &strTimeT
 					strDateText.Format(L"%02d %3.3ls %2d", Year, Month, st.wDay);
 					break;
 			}
-		} else {
+		}
+		else {
 			int p1, p2, p3 = Year;
 			int w1 = 2, w2 = 2, w3 = 2;
 			wchar_t f1 = L'0', f2 = L'0', f3 = FullYear == 2 ? L' ' : L'0';

@@ -953,7 +953,8 @@ void InfoList::ShowPluginDescription(int YPos)
 			GotoXY(X1 + (X2 - X1 - (int)strTitle.GetLength()) / 2, YPos);
 			SetFarColor(COL_PANELTEXT);
 			PrintText(strTitle);
-		} else {
+		}
+		else {
 			SetFarColor(COL_PANELTEXT);
 			PrintText(NullToEmpty(InfoLine->Text));
 			PrintInfo(NullToEmpty(InfoLine->Data));
@@ -1000,7 +1001,8 @@ int InfoList::OpenDizFile(const wchar_t *DizFile, int YPos)
 		DizView->SetWrapMode(LastDizWrapMode);
 		DizView->SetWrapType(LastDizWrapType);
 		DizView->SetShowScrollbar(LastDizShowScrollbar);
-	} else {
+	}
+	else {
 		// не будем менять внутренности если мы посреди операции со вьювером.
 		bOK = !DizView->InRecursion;
 	}
@@ -1093,7 +1095,8 @@ void InfoList::DynamicUpdateKeyBar()
 			KB->Change(KBL_SHIFT, Msg::ViewF2, 2 - 1);
 		else
 			KB->Change(KBL_SHIFT, Msg::ViewShiftF2, 2 - 1);
-	} else {
+	}
+	else {
 		KB->Change(Msg::F2, 2 - 1);
 		KB->Change(KBL_SHIFT, L"", 2 - 1);
 		KB->Change(L"", 3 - 1);

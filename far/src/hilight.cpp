@@ -200,7 +200,8 @@ static void LoadFilter(FileFilterParams *HData, ConfigReader &cfg_reader, const 
 	if (bSortGroup) {
 		HData->SetAttr(cfg_reader.GetInt(HLS.UseAttr, 1) != 0, (DWORD)cfg_reader.GetUInt(HLS.AttrSet, 0),
 				(DWORD)cfg_reader.GetUInt(HLS.AttrClear, FILE_ATTRIBUTE_DIRECTORY));
-	} else {
+	}
+	else {
 		HData->SetAttr(cfg_reader.GetInt(HLS.UseAttr, 1) != 0,
 				(DWORD)cfg_reader.GetUInt(HLS.IncludeAttributes, 0),
 				(DWORD)cfg_reader.GetUInt(HLS.ExcludeAttributes, 0));
@@ -322,7 +323,8 @@ void HighlightFiles::InitHighlightFiles()
 				if (!cfg_reader->GetString(strMask, strGroupName, L""))
 					break;
 				cfg_reader->SelectSection(strRegKey);
-			} else {
+			}
+			else {
 				cfg_reader->SelectSection(strRegKey);
 				if (!cfg_reader->GetString(strMask, HLS.Mask, L""))
 					break;
@@ -934,7 +936,8 @@ static void SaveFilter(FileFilterParams *CurHiData, ConfigWriter &cfg_writer, bo
 {
 	if (bSortGroup) {
 		cfg_writer.SetInt(HLS.UseMask, CurHiData->GetMask(nullptr) ? 1 : 0);
-	} else {
+	}
+	else {
 		const wchar_t *Mask = nullptr;
 		cfg_writer.SetInt(HLS.IgnoreMask, (CurHiData->GetMask(&Mask) ? 0 : 1));
 		cfg_writer.SetString(HLS.Mask, Mask);

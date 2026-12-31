@@ -275,11 +275,13 @@ int Editor::SetRawData(const wchar_t *SrcBuf, int SizeSrcBuf, bool TextFormat)
 				} else if (eol_ptr + 1 < end && eol_ptr[1] == L'\n') {
 					eol = L"\r\n";
 					eol_len = 2;
-				} else {
+				}
+				else {
 					eol = L"\r";
 					eol_len = 1;
 				}
-			} else {
+			}
+			else {
 				eol = L"\n";
 				eol_len = 1;
 			}
@@ -358,7 +360,8 @@ int Editor::GetRawData(wchar_t **DestBuf, int &SizeDestBuf, bool TextFormat)
 			if (!TextFormat) {
 				LenEndSeq = StrLength(EndSeq);
 				wmemcpy(PDest, EndSeq, LenEndSeq);
-			} else {
+			}
+			else {
 				LenEndSeq = StrLength(m_GlobalEOL);
 				wmemcpy(PDest, m_GlobalEOL, LenEndSeq);
 			}
@@ -483,7 +486,8 @@ void Editor::ShowEditor(bool CurLineOnly)
 				}
 				CurPtr->SetEditBeyondEnd(m_EdOpt.CursorBeyondEOL);
 				CurPtr = CurPtr->m_next;
-			} else {
+			}
+			else {
 				SetScreen(X1, Y, m_XX2, Y, L' ', FarColorToReal(COL_EDITORTEXT));    // Пустые строки после конца текста
 			}
 	}
@@ -585,7 +589,8 @@ int Editor::BlockEnd2NumLine(int *Pos)
 			}
 
 			iLine--;
-		} else {
+		}
+		else {
 			while (eLine)    // поиск строки, содержащую конец блока
 			{
 				eLine->GetSelection(StartSel, EndSel);
@@ -606,7 +611,8 @@ int Editor::BlockEnd2NumLine(int *Pos)
 						}
 					} else
 						break;
-				} else {
+				}
+				else {
 					iPos = eLine->RealPosToCell(EndSel);
 					iLine++;
 				}
@@ -793,7 +799,8 @@ int64_t Editor::VMProcess(int OpCode, void *vParam, int64_t iParam)
 									if (bl > el) {
 										eSel.BlockStartLine = el;
 										eSel.BlockHeight = CalcDistance(m_CurLine, m_MBlockStart, -1) + 1;
-									} else {
+									}
+									else {
 										eSel.BlockStartLine = bl;
 										eSel.BlockHeight = CalcDistance(m_MBlockStart, m_CurLine, -1) + 1;
 									}
@@ -1022,7 +1029,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 				m_BlockStartLine = m_NumLine;
 				SelFirst = true;
 				SelStart = SelEnd = CurPos;
-			} else {
+			}
+			else {
 				SelAtBeginning = m_CurLine == m_BlockStart && CurPos == SelStart;
 
 				if (SelStart == -1) {
@@ -1136,10 +1144,12 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 
 			if (SelAtBeginning) {
 				m_CurLine->Select(0, SelEnd);
-			} else {
+			}
+			else {
 				if (!SelStart) {
 					m_CurLine->Select(-1, 0);
-				} else {
+				}
+				else {
 					m_CurLine->Select(0, SelStart);
 				}
 			}
@@ -1161,7 +1171,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 
 				if (!SelAtBeginning || SelFirst) {
 					m_CurLine->Select(SelStart, CurLength);
-				} else {
+				}
+				else {
 					if (SelEnd != -1)
 						m_CurLine->Select(SelEnd, CurLength);
 					else
@@ -1202,10 +1213,12 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 					m_CurLine->m_prev->GetRealSelection(SelStart, SelEnd);
 					m_CurLine->m_prev->Select(SelStart, m_CurLine->m_prev->GetLength());
 				}
-			} else {
+			}
+			else {
 				if (SelAtBeginning || SelFirst) {
 					m_CurLine->Select(m_CurLine->CalcPosBwdTo(SelStart), SelEnd);
-				} else {
+				}
+				else {
 					m_CurLine->Select(SelStart, m_CurLine->CalcPosBwdTo(SelEnd));
 				}
 			}
@@ -1235,7 +1248,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 
 			if (SelAtBeginning) {
 				m_CurLine->Select(m_CurLine->CalcPosFwdTo(SelStart), SelEnd);
-			} else {
+			}
+			else {
 				m_CurLine->Select(SelStart, m_CurLine->CalcPosFwdTo(SelEnd));
 			}
 
@@ -1250,7 +1264,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 					OldCur->Select(-1, 0);
 					m_BlockStart = m_CurLine;
 					m_BlockStartLine = m_NumLine;
-				} else {
+				}
+				else {
 					OldCur->Select(SelStart, -1);
 				}
 			}
@@ -1365,7 +1380,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 					m_CurLine->Select(-1, 0);
 					m_BlockStart = m_CurLine->m_next;
 					m_BlockStartLine = m_NumLine + 1;
-				} else {
+				}
+				else {
 					m_CurLine->Select(SelEnd, -1);
 				}
 
@@ -1380,11 +1396,13 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 				if (SelStart == -1) {
 					SelStart = 0;
 					SelEnd = CurPos;
-				} else {
+				}
+				else {
 					if (SelEnd != -1 && SelEnd < CurPos) {
 						SelStart = SelEnd;
 						SelEnd = CurPos;
-					} else {
+					}
+					else {
 						SelStart = CurPos;
 					}
 				}
@@ -1452,7 +1470,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 
 				if (!SelStart) {
 					m_CurLine->Select(-1, 0);
-				} else {
+				}
+				else {
 					m_CurLine->Select(0, SelStart);
 				}
 
@@ -1469,11 +1488,13 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 					m_BlockStartLine = m_NumLine - 1;
 					SelStart = m_CurLine->m_prev->CellPosToReal(CurPos);
 					SelEnd = -1;
-				} else {
+				}
+				else {
 					if (CurPos < SelStart) {
 						SelEnd = SelStart;
 						SelStart = CurPos;
-					} else {
+					}
+					else {
 						SelEnd = CurPos;
 					}
 
@@ -1594,7 +1615,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 				Show();
 				m_CurLine->ProcessKey(KEY_END);
 				Show();
-			} else {
+			}
+			else {
 				int LeftPos = m_CurLine->GetLeftPos();
 				m_CurLine->ProcessKey(KEY_LEFT);
 				ShowEditor(LeftPos == m_CurLine->GetLeftPos());
@@ -1659,7 +1681,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 						}
 
 						AddUndoData(UNDO_END);
-					} else {
+					}
+					else {
 						AddUndoData(m_CurLine, m_NumLine);
 						m_CurLine->ProcessKey(KEY_DEL);
 					}
@@ -1686,7 +1709,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 					if (!m_Pasting && m_EdOpt.DelRemovesBlocks
 							&& (m_BlockStart || (m_VBlockStart && /* #279 */ m_VBlockSizeX > 0 && m_VBlockSizeY > 0)))
 						IsDelBlock = true;
-				} else {
+				}
+				else {
 					if (!m_Pasting && !m_EdOpt.PersistentBlocks && m_BlockStart)
 						IsDelBlock = true;
 				}
@@ -1699,7 +1723,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 					m_CurLine->ProcessKey(KEY_CTRLEND);
 					ProcessKey(KEY_DEL);
 					m_Pasting--;
-				} else {
+				}
+				else {
 					AddUndoData(m_CurLine, m_NumLine);
 					m_CurLine->ProcessKey(KEY_BS);
 				}
@@ -2649,7 +2674,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 							// 3. блок остался слева от CurPos или выделение нужно снять (см. выше)
 							if (SelEnd >= CurPos || SelStart == -1)
 								m_CurLine->Select(SelStart, CurPos);
-						} else {
+						}
+						else {
 							m_CurLine->Select(-1, -1);
 							m_BlockStart = m_BlockStart->m_next;
 						}
@@ -2672,7 +2698,8 @@ int Editor::ReProcessKey(FarKey Key, bool CalledFromPlugin)
 							if (CurPos) {
 								m_CurLine->GetSelection(SelStart, SelEnd);
 								m_CurLine->Select(SelStart, CurPos);
-							} else {
+							}
+							else {
 								m_CurLine->Select(-1, -1);
 								CurPtrBlock2 = CurPtrBlock2->m_next;
 							}
@@ -2718,20 +2745,24 @@ int Editor::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 		if (MouseEvent->dwMousePosition.Y == Y1) {
 			if (!soFlags.Check(FEDITOR_DIALOGMEMOEDIT)) {
 				while (IsMouseButtonPressed()) ProcessKey(KEY_CTRLUP);
-			} else {
+			}
+			else {
 				ProcessKey(KEY_CTRLUP);
 			}
 		} else if (MouseEvent->dwMousePosition.Y == Y2) {
 			if (!soFlags.Check(FEDITOR_DIALOGMEMOEDIT)) {
 				while (IsMouseButtonPressed()) ProcessKey(KEY_CTRLDOWN);
-			} else {
+			}
+			else {
 				ProcessKey(KEY_CTRLDOWN);
 			}
-		} else {
+		}
+		else {
 			if (!soFlags.Check(FEDITOR_DIALOGMEMOEDIT)) {
 				while (IsMouseButtonPressed())
 					GoToLine((m_NumLastLine - 1) * (MouseY - Y1) / (Y2 - Y1));
-			} else {
+			}
+			else {
 				GoToLine((m_NumLastLine - 1) * (MouseY - Y1) / (Y2 - Y1));
 			}
 		}
@@ -2742,7 +2773,8 @@ int Editor::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 	if (MouseEvent->dwMousePosition.Y < Y1 && (MouseEvent->dwButtonState & 3)) {
 		if (!soFlags.Check(FEDITOR_DIALOGMEMOEDIT)) {
 			while (IsMouseButtonPressed() && MouseY < Y1) ProcessKey(KEY_UP);
-		} else {
+		}
+		else {
 			ProcessKey(KEY_UP);
 		}
 		return TRUE;
@@ -2750,7 +2782,8 @@ int Editor::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 	if (MouseEvent->dwMousePosition.Y > Y2 && (MouseEvent->dwButtonState & 3)) {
 		if (!soFlags.Check(FEDITOR_DIALOGMEMOEDIT)) {
 			while (IsMouseButtonPressed() && MouseY > Y2) ProcessKey(KEY_DOWN);
-		} else {
+		}
+		else {
 			ProcessKey(KEY_DOWN);
 		}
 		return TRUE;
@@ -2832,12 +2865,14 @@ int Editor::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 				if (MouseSelStartingLine == -1) {
 					MouseSelStartingLine = m_NumLine;
 					MouseSelStartingPos = TargetPos;
-				} else {
+				}
+				else {
 					const bool SelVBlock = (MouseEvent->dwControlKeyState & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) != 0;
 					if (MouseSelStartingLine < m_NumLine || (MouseSelStartingLine == m_NumLine && TargetPos >= MouseSelStartingPos)) {
 						MarkBlock(SelVBlock, MouseSelStartingLine, MouseSelStartingPos,
 							TargetPos - MouseSelStartingPos, m_NumLine + 1 - MouseSelStartingLine);
-					} else {
+					}
+					else {
 						MarkBlock(SelVBlock, m_NumLine, TargetPos,
 							MouseSelStartingPos - TargetPos, MouseSelStartingLine + 1 - m_NumLine);
 					}
@@ -3161,7 +3196,8 @@ void Editor::InsertString()
 
 		m_CurLine->SetBinaryString(NewCurLineStr, StrSize);
 		m_CurLine->SetEOL(EndSeq);
-	} else {
+	}
+	else {
 		NewString->SetString(L"");
 		AddUndoData(UNDO_INSSTR, nullptr, L"", m_NumLine + 1, 0);    // EOL? - m_CurLine->GetEOL()  m_GlobalEOL   ""
 	}
@@ -3178,7 +3214,8 @@ void Editor::InsertString()
 		if (CurPos >= SelStart) {
 			m_CurLine->Select(SelStart, -1);
 			NewString->Select(0, SelEnd == -1 ? -1 : SelEnd - CurPos);
-		} else {
+		}
+		else {
 			m_CurLine->Select(-1, 0);
 			NewString->Select(SelStart - CurPos, SelEnd == -1 ? -1 : SelEnd - CurPos);
 			m_BlockStart = NewString;
@@ -3233,7 +3270,8 @@ void Editor::InsertString()
 				for (int I = 0; m_CurLine->GetCellCurPos() < IndentPos; I++) {
 					if (SrcIndent && I < PrevLength && IsSpace(PrevStr[I])) {
 						m_CurLine->ProcessKey(PrevStr[I]);
-					} else {
+					}
+					else {
 						m_CurLine->ProcessKey(KEY_SPACE);
 					}
 				}
@@ -3635,17 +3673,20 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 								p->Select(0, -1);
 							if (SelEnd == -1) {
 								PrevLine->Select(0, -1);
-							} else {
+							}
+							else {
 								const int TailAfterSelEnd = Max(0, OrigStrLen - SelEnd);
 								PrevLine->Select(0, Max(0, PrevLine->GetLength() - TailAfterSelEnd));
 							}
-						} else {
+						}
+						else {
 							Line->Select(-1, 0);
 							const int TailFromSelStart = Max(0, OrigStrLen - SelStart);
 							const int NewSelStart = Max(0, PrevLine->GetLength() - TailFromSelStart);
 							if (SelEnd == -1) {
 								PrevLine->Select(NewSelStart, -1);
-							} else {
+							}
+							else {
 								const int TailAfterSelEnd = Max(0, OrigStrLen - SelEnd);
 								PrevLine->Select(NewSelStart, Max(0, PrevLine->GetLength() - TailAfterSelEnd));
 							}
@@ -3809,7 +3850,8 @@ bool Editor::Search(bool ReplaceMode, NextType NextTp)
 
 						if (FoundLen == 0) {
 							Pos = FoundPos + 1;
-						} else {
+						}
+						else {
 							Pos = FoundPos + FoundLen;
 							SkipEmptyAtStart = true;
 						}
@@ -4090,7 +4132,8 @@ void Editor::Paste(const wchar_t *Src, int SrcSize)
 		clip.Close();
 
 		IsDeleteClipText = true;
-	} else {
+	}
+	else {
 		ClipSize = (SrcSize >= 0) ? static_cast<size_t>(SrcSize) : wcslen(ClipText);
 	}
 
@@ -4128,7 +4171,8 @@ void Editor::Paste(const wchar_t *Src, int SrcSize)
 					I++;
 
 				I++;
-			} else {
+			}
+			else {
 				if (m_EdOpt.AutoIndent && ClipText[I] != L'\0')    // первый символ вставим так, чтобы
 				{                                                   // сработал автоотступ
 					// ProcessKey(UseDecodeTable?TableSet.DecodeTable[(unsigned)ClipText[I]]:ClipText[I]); //BUGBUG
@@ -4397,7 +4441,8 @@ void Editor::DeleteBlock()
 
 		if (DeleteNext && EndSel == -1) {
 			CurPtr->Select(CurPtr->GetLength(), -1);
-		} else {
+		}
+		else {
 			CurPtr->Select(-1, 0);
 			CurPtr = CurPtr->m_next;
 			m_BlockStartLine++;
@@ -4453,7 +4498,8 @@ bool Editor::MarkBlock(bool SelVBlock, int SelStartLine, int SelStartPos, int Se
 				m_VBlockX = 0;
 		}
 
-	} else {
+	}
+	else {
 		soFlags.Set(FEDITOR_MARKINGBLOCK);
 		m_BlockStart = CurPtr;
 
@@ -4564,11 +4610,13 @@ void Editor::GoToLine(int Line)
 		if (Line < m_NumLine) {
 			if (Line > m_NumLine / 2) {
 				bReverse = true;
-			} else {
+			}
+			else {
 				m_CurLine = m_TopList;
 				m_NumLine = 0;
 			}
-		} else {
+		}
+		else {
 			if (Line > (m_NumLine + (m_NumLastLine - m_NumLine) / 2)) {
 				bReverse = true;
 				m_CurLine = m_EndList;
@@ -4579,7 +4627,8 @@ void Editor::GoToLine(int Line)
 		if (bReverse) {
 			for (; m_NumLine > Line && m_CurLine->m_prev; m_NumLine--)
 				m_CurLine = m_CurLine->m_prev;
-		} else {
+		}
+		else {
 			for (; m_NumLine < Line && m_CurLine->m_next; m_NumLine++)
 				m_CurLine = m_CurLine->m_next;
 		}
@@ -4620,7 +4669,8 @@ void Editor::GoToPosition()
 		if (NewCol == -1) {
 			m_CurLine->SetCellCurPos(CurPos);
 			m_CurLine->SetLeftPos(LeftPos);
-		} else {
+		}
+		else {
 			m_CurLine->SetCellCurPos(NewCol);
 		}
 		Show();
@@ -4858,7 +4908,8 @@ void Editor::Undo(bool redo)
 			++uend;
 			if (uend == m_UndoData.end())
 				break;
-		} else {
+		}
+		else {
 			if (uend == m_UndoData.begin())
 				break;
 			--uend;
@@ -4890,7 +4941,8 @@ void Editor::Undo(bool redo)
 				if (m_NumLine < ud->StrNum) {
 					ProcessKey(KEY_END);
 					ProcessKey(KEY_ENTER);
-				} else {
+				}
+				else {
 					ProcessKey(KEY_HOME);
 					ProcessKey(KEY_ENTER);
 					ProcessKey(KEY_UP);
@@ -5280,7 +5332,8 @@ wchar_t *Editor::VBlock2Text(wchar_t *ptrInitData, size_t InitSize, size_t &OutS
 
 			if (CopySize < TBlockSizeX)
 				wmemset(CopyData + DataSize + CopySize, L' ', TBlockSizeX - CopySize);
-		} else {
+		}
+		else {
 			wmemset(CopyData + DataSize, L' ', TBlockSizeX);
 		}
 
@@ -5335,10 +5388,12 @@ void Editor::VPaste(wchar_t *ClipText, size_t ClipSize)
 				if (ClipText[I] == L'\0') {
 					AddUndoData(m_CurLine, m_NumLine);
 					m_CurLine->InsertBinaryString(L"\0", 1);
-				} else {
+				}
+				else {
 					ProcessKey(ClipText[I]);
 				}
-			} else {
+			}
+			else {
 				const size_t EolLength = (ClipText[I] == L'\r' && I + 1 < ClipSize && ClipText[I + 1] == L'\n') ? 2 : 1;
 
 				int CurWidth = m_CurLine->GetCellCurPos() - StartPos;
@@ -5357,7 +5412,8 @@ void Editor::VPaste(wchar_t *ClipText, size_t ClipSize)
 						for (int J = 0; J < StartPos; J++)
 							ProcessKey(L' ');
 					}
-				} else {
+				}
+				else {
 					ProcessKey(KEY_DOWN);
 					m_CurLine->SetCellCurPos(StartPos);
 					m_CurLine->SetOvertypeMode(false);
@@ -5432,7 +5488,8 @@ void Editor::VBlockShift(bool Left)
 				TmpStr[I - 1] = TmpStr[I];
 
 			TmpStr[TBlockX + TBlockSizeX - 1] = Ch;
-		} else {
+		}
+		else {
 			int Ch = TmpStr[TBlockX + TBlockSizeX];
 
 			for (int I = TBlockX + TBlockSizeX - 1; I >= TBlockX; I--)
@@ -5546,7 +5603,8 @@ int Editor::EditorControl(int Command, void *Param)
 
 			if (soFlags.Check(FEDITOR_LOCKMODE)) {
 				break;
-			} else {
+			}
+			else {
 				/* $ 06.08.2002 IS
 				   Проверяем корректность StringLength и вернем FALSE, если оно меньше
 				   нуля.
@@ -5799,7 +5857,8 @@ int Editor::EditorControl(int Command, void *Param)
 		case ECTL_EXPANDTABS: {
 			if (soFlags.Check(FEDITOR_LOCKMODE)) {
 				return FALSE;
-			} else {
+			}
+			else {
 				int StringNumber = *(int *)Param;
 				Edit *CurPtr = GetStringByNumber(StringNumber);
 
@@ -6051,11 +6110,13 @@ int Editor::EditorControl(int Command, void *Param)
 							rc = FALSE;
 						} else if (!IsCodePageSupported(espar->Param.iParam)) {
 							rc = FALSE;
-						} else {
+						}
+						else {
 							if (m_HostFileEditor) {
 								m_HostFileEditor->SetCodePage(espar->Param.iParam);
 								m_HostFileEditor->CodepageChangedByUser();
-							} else {
+							}
+							else {
 								SetCodePage(espar->Param.iParam);
 							}
 
@@ -6522,7 +6583,8 @@ Edit *Editor::GetStringByNumber(int DestLine)
 			StartLine = m_NumLastLine - 1;
 			CurPtr = m_EndList;
 		}
-	} else {
+	}
+	else {
 		if (Forward) {
 			StartLine = 0;
 			CurPtr = m_TopList;
@@ -6638,7 +6700,8 @@ void Editor::Xlat()
 				DoXlat = true;
 			}
 		}
-	} else {
+	}
+	else {
 		Line = 0;
 		CurPtr = m_BlockStart;
 
@@ -6669,7 +6732,8 @@ void Editor::Xlat()
 				Line++;
 				CurPtr = CurPtr->m_next;
 			}
-		} else {
+		}
+		else {
 			FARString &Str = m_CurLine->m_Str;
 			int start = m_CurLine->GetCurPos(), end, StrSize = m_CurLine->GetLength();    // StrLength(Str);
 			// $ 10.12.2000 IS
@@ -6681,7 +6745,8 @@ void Editor::Xlat()
 						start--;
 						DoXlat = !IsWordDiv(Opt.XLat.strWordDivForXlat, Str[start]);
 					}
-				} else {
+				}
+				else {
 					DoXlat = true;
 				}
 
@@ -7174,7 +7239,8 @@ bool Editor::MarkBlockFromPlugin(bool SelVBlock, int SelStartLine, int SelStartP
 				m_VBlockX = 0;
 		}
 
-	} else {
+	}
+	else {
 		soFlags.Set(FEDITOR_MARKINGBLOCK);
 		m_BlockStart = CurPtr;
 

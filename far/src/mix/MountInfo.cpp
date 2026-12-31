@@ -244,12 +244,14 @@ MountInfo::MountInfo(bool for_location_menu)
 					FDScope fd(open(sys_path.c_str(), O_RDONLY));
 					if (fd.Valid()) {
 						os_call_ssize(read, (int)fd, (void *)&c, sizeof(c));
-					} else {
+					}
+					else {
 						fprintf(stderr, "%s: can't read '%s'\n", __FUNCTION__, sys_path.c_str());
 					}
 					multi_thread_friendly = (c == '0');
 
-				} else {
+				}
+				else {
 					multi_thread_friendly = (parts[0] == "tmpfs" || parts[0] == "proc");
 				}
 				if (parts.size() == 1) {

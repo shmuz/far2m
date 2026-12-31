@@ -44,7 +44,8 @@ VTCompletor::VTCompletor()
 			_vtc_inputrc.clear();
 		}
 		close(fd);
-	} else {
+	}
+	else {
 		perror("VTCompletor: open vtc_inputrc");
 		_vtc_inputrc.clear();
 	}
@@ -84,7 +85,8 @@ bool VTCompletor::EnsureStarted()
 		_pipe_stdin = pty_master;
 		_pipe_stdout = dup(pty_master);
 		MakeFDCloexec(_pipe_stdout);
-	} else {
+	}
+	else {
 		CheckedCloseFD(pty_master);
 	}
 
@@ -224,7 +226,8 @@ bool VTCompletor::TalkWithShell(const std::string &cmd, std::string &reply, cons
 			if (_pty_used && skip_echo) {
 				reply.erase(0, p + done.size());
 				skip_echo = false;
-			} else {
+			}
+			else {
 				reply.resize(p);
 				break;
 			}
@@ -359,7 +362,8 @@ bool VTCompletor::GetPossibilities(const std::string &cmd, std::vector<std::stri
 			// #1660
 			possibility.insert(0, cmd.substr(0, args_orig_begin_slash_pos + 1));
 
-		} else {
+		}
+		else {
 			possibility.insert(0, cmd);
 		}
 	}
