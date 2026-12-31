@@ -71,12 +71,15 @@ if (LibUuid_FOUND)
   target_link_libraries(${PROJECT_NAME} ${LIBUUID_LIBRARIES})
 endif()
 
+find_package(SQLite3 REQUIRED)
+target_link_libraries(${PROJECT_NAME} SQLite::SQLite3)
+
 include(CMakePushCheckState)
 include(CheckCSourceCompiles)
 
 get_directory_property(_luafar_inc_dirs INCLUDE_DIRECTORIES)
 cmake_push_check_state(RESET)
-set(CMAKE_REQUIRED_INCLUDES ${_luafar_inc_dirs})
+set(CMAKE_REQUIRED_INCLUDES ${_luafar_inc_dirs} ${SQLite3_INCLUDE_DIRS})
 set(_saved_try_compile_target_type "${CMAKE_TRY_COMPILE_TARGET_TYPE}")
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 check_c_source_compiles("
