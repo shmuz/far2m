@@ -26,6 +26,7 @@ MT.Mod_Editor = require "far2.test.test_editor"
 MT.Mod_FSF    = require "far2.test.test_fsf"
 MT.Mod_Luafar = require "far2.test.test_luafar"
 MT.Mod_Panel  = require "far2.test.test_panel"
+MT.Mod_Plugs  = require "far2.test.test_plugins"
 MT.Mod_Redraw = require "far2.test.stacked_modal_redraw"
 
 local MacroKeys -- keys that invoke the whole macrotest from a macro
@@ -1591,6 +1592,7 @@ function MT.test_all()
   MT.Mod_FSF.test_all()
   MT.Mod_Luafar.test_all()
   MT.Mod_Panel.test_all()
+  MT.Mod_Plugs.test_all()
   MT.Mod_Redraw()
 
   actl.RedrawAll()

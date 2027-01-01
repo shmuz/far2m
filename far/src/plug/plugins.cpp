@@ -276,11 +276,10 @@ Plugin* PluginManager::LoadPluginExternal(const wchar_t *lpwszModuleName, bool L
 
 	if (pPlugin)
 	{
-		if (pPlugin->IsPendingRemove())
-			return nullptr;
-		if (LoadToMem && !pPlugin->Load())
+		if ((LoadToMem || pPlugin->IsPendingRemove()) && !pPlugin->Load())
 		{
-			RemovePlugin(pPlugin);
+			if (!pPlugin->IsPendingRemove())
+				RemovePlugin(pPlugin);
 			return nullptr;
 		}
 	}
