@@ -75,37 +75,37 @@ static const char *szCache_Description = "Description";
 static const char *szCache_Title = "Title";
 static const char *szCache_Version = "Version";
 
-#define MAKE_EXPORT(name, cached, member) \
-	{ name, cached, reinterpret_cast<PluginA::GenericMemberPtr>(member) }
+#define MAKE_EXPORT(name, cached) \
+	{ #name, cached, reinterpret_cast<PluginA::GenericMemberPtr>(&PluginA::p##name) }
 
 const PluginA::PluginExportEntry PluginA::PLUGIN_EXPORTS[] = {
-	MAKE_EXPORT("ClosePlugin",         false, &PluginA::pClosePlugin),
-	MAKE_EXPORT("Compare",             false, &PluginA::pCompare),
-	MAKE_EXPORT("Configure",           true , &PluginA::pConfigure),
-	MAKE_EXPORT("DeleteFiles",         false, &PluginA::pDeleteFiles),
-	MAKE_EXPORT("ExitFAR",             false, &PluginA::pExitFAR),
-	MAKE_EXPORT("FreeFindData",        false, &PluginA::pFreeFindData),
-	MAKE_EXPORT("FreeVirtualFindData", false, &PluginA::pFreeVirtualFindData),
-	MAKE_EXPORT("GetFiles",            true,  &PluginA::pGetFiles),
-	MAKE_EXPORT("GetFindData",         false, &PluginA::pGetFindData),
-	MAKE_EXPORT("GetOpenPluginInfo",   false, &PluginA::pGetOpenPluginInfo),
-	MAKE_EXPORT("GetPluginInfo",       false, &PluginA::pGetPluginInfo),
-	MAKE_EXPORT("GetVirtualFindData",  false, &PluginA::pGetVirtualFindData),
-	MAKE_EXPORT("MakeDirectory",       false, &PluginA::pMakeDirectory),
-	MAKE_EXPORT("MayExitFAR",          false, &PluginA::pMayExitFAR),
-	MAKE_EXPORT("OpenFilePlugin",      true,  &PluginA::pOpenFilePlugin),
-	MAKE_EXPORT("OpenPlugin",          true,  &PluginA::pOpenPlugin),
-	MAKE_EXPORT("ProcessDialogEvent",  true,  &PluginA::pProcessDialogEvent),
-	MAKE_EXPORT("ProcessEditorEvent",  true,  &PluginA::pProcessEditorEvent),
-	MAKE_EXPORT("ProcessEditorInput",  true,  &PluginA::pProcessEditorInput),
-	MAKE_EXPORT("ProcessEvent",        false, &PluginA::pProcessEvent),
-	MAKE_EXPORT("ProcessHostFile",     true,  &PluginA::pProcessHostFile),
-	MAKE_EXPORT("ProcessKey",          false, &PluginA::pProcessKey),
-	MAKE_EXPORT("ProcessViewerEvent",  true,  &PluginA::pProcessViewerEvent),
-	MAKE_EXPORT("PutFiles",            false, &PluginA::pPutFiles),
-	MAKE_EXPORT("SetDirectory",        false, &PluginA::pSetDirectory),
-	MAKE_EXPORT("SetFindList",         true,  &PluginA::pSetFindList),
-	MAKE_EXPORT("SetStartupInfo",      false, &PluginA::pSetStartupInfo),
+	MAKE_EXPORT(ClosePlugin,           false ),
+	MAKE_EXPORT(Compare,               false ),
+	MAKE_EXPORT(Configure,             true  ),
+	MAKE_EXPORT(DeleteFiles,           false ),
+	MAKE_EXPORT(ExitFAR,               false ),
+	MAKE_EXPORT(FreeFindData,          false ),
+	MAKE_EXPORT(FreeVirtualFindData,   false ),
+	MAKE_EXPORT(GetFiles,              true  ),
+	MAKE_EXPORT(GetFindData,           false ),
+	MAKE_EXPORT(GetOpenPluginInfo,     false ),
+	MAKE_EXPORT(GetPluginInfo,         false ),
+	MAKE_EXPORT(GetVirtualFindData,    false ),
+	MAKE_EXPORT(MakeDirectory,         false ),
+	MAKE_EXPORT(MayExitFAR,            false ),
+	MAKE_EXPORT(OpenFilePlugin,        true  ),
+	MAKE_EXPORT(OpenPlugin,            true  ),
+	MAKE_EXPORT(ProcessDialogEvent,    true  ),
+	MAKE_EXPORT(ProcessEditorEvent,    true  ),
+	MAKE_EXPORT(ProcessEditorInput,    true  ),
+	MAKE_EXPORT(ProcessEvent,          false ),
+	MAKE_EXPORT(ProcessHostFile,       true  ),
+	MAKE_EXPORT(ProcessKey,            false ),
+	MAKE_EXPORT(ProcessViewerEvent,    true  ),
+	MAKE_EXPORT(PutFiles,              false ),
+	MAKE_EXPORT(SetDirectory,          false ),
+	MAKE_EXPORT(SetFindList,           true  ),
+	MAKE_EXPORT(SetStartupInfo,        false ),
 };
 
 #undef MAKE_EXPORT

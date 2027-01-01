@@ -2583,7 +2583,7 @@ enum FAR_PLUGIN_LOAD_TYPE
 
 enum FAR_PLUGIN_FIND_TYPE
 {
-	PFM_SYSID      = 0,
+	PFM_GUID       = 0,
 	PFM_MODULENAME = 1,
 };
 
