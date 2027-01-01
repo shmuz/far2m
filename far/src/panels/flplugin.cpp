@@ -968,27 +968,6 @@ void FileList::PluginEndSelection()
 	}
 }
 
-void FileList::ProcessPluginCommand()
-{
-	_ALGO(CleverSysLog clv(L"FileList::ProcessPluginCommand"));
-	_ALGO(SysLog(L"PanelMode=%ls", (PanelMode == PLUGIN_PANEL ? "PLUGIN_PANEL" : "NORMAL_PANEL")));
-	int Command = PluginCommand;
-	PluginCommand = -1;
-
-	if (PanelMode == PLUGIN_PANEL)
-		switch (Command) {
-			case FCTL_CLOSEPLUGIN:
-				_ALGO(SysLog(L"Command=FCTL_CLOSEPLUGIN"));
-				SetCurDir(strPluginParam, true);
-
-				if (strPluginParam.IsEmpty())
-					Update(UPDATE_KEEP_SELECTION);
-
-				Redraw();
-				break;
-		}
-}
-
 void FileList::SetPluginModified()
 {
 	if (!PluginsList.empty() && PluginsList.back()) {

@@ -78,7 +78,6 @@ void FileList::Update(int Mode)
 			case PLUGIN_PANEL: {
 				OpenPluginInfo Info;
 				CtrlObject->Plugins.GetOpenPluginInfo(hPlugin, &Info);
-				ProcessPluginCommand();
 
 				if (PanelMode != PLUGIN_PANEL)
 					ReadFileNames(Mode & UPDATE_KEEP_SELECTION, Mode & UPDATE_IGNORE_VISIBLE,
@@ -88,7 +87,6 @@ void FileList::Update(int Mode)
 						|| !(Mode & UPDATE_SECONDARY))
 					UpdatePlugin(Mode & UPDATE_KEEP_SELECTION, Mode & UPDATE_IGNORE_VISIBLE);
 			}
-				ProcessPluginCommand();
 				break;
 		}
 

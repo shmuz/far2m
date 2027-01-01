@@ -1356,7 +1356,6 @@ int Panel::SetPluginCommand(int Command, int Param1, LONG_PTR Param2)
 	int Result = FALSE;
 	ProcessingPluginCommand++;
 	FilePanels *FPanels = CtrlObject->Cp();
-	PluginCommand = Command;
 	auto DestFilePanel = dynamic_cast<FileList *>(this);
 
 	switch (Command) {
@@ -1411,7 +1410,13 @@ int Panel::SetPluginCommand(int Command, int Param1, LONG_PTR Param2)
 		}
 
 		case FCTL_CLOSEPLUGIN:
-			strPluginParam = (const wchar_t *)Param2;
+			if (PanelMode == PLUGIN_PANEL) {
+				FARString folder = NullToEmpty((const wchar_t *)Param2);
+				SetCurDir(folder, true);
+				if (folder.IsEmpty())
+					Update(UPDATE_KEEP_SELECTION);
+				Redraw();
+			}
 			Result = TRUE;
 			break;
 

@@ -250,7 +250,6 @@ private:
 	void PluginPutFilesToNew();
 	// возвращает то, что возвращает PutFiles
 	int PluginPutFilesToAnother(bool Move, Panel *AnotherPanel);
-	void ProcessPluginCommand();
 	void PluginClearSelection();
 	void ProcessCopyKeys(FarKey Key);
 	void ReadSortGroups(bool UpdateFilterCurrentTime = true);

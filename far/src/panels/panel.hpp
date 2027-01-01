@@ -155,8 +155,6 @@ protected:
 	int CaseSensitiveSort;
 	int DirectoriesFirst;
 	int ModalMode;
-	int PluginCommand;
-	FARString strPluginParam;
 
 public:
 	PanelViewSettings ViewSettings;

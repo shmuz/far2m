@@ -247,7 +247,6 @@ FileList::FileList()
 	CaseSensitiveSort = 0;
 	DirectoriesFirst = 1;
 	Columns = PreparePanelView(&ViewSettings);
-	PluginCommand = -1;
 }
 
 FileList::~FileList()
@@ -734,7 +733,6 @@ bool FileList::SendKeyToPlugin(FarKey Key, bool Pred)
 		int ProcessCode =
 				CtrlObject->Plugins.ProcessKey(hPlugin, VirtKey | (Pred ? PKF_PREPROCESS : 0), ControlState);
 		_ALGO(SysLog(L"} ProcessCode=%d", ProcessCode));
-		ProcessPluginCommand();
 
 		if (ProcessCode)
 			return true;
@@ -2559,8 +2557,6 @@ bool FileList::ChangeDir(const wchar_t *NewDir, bool ShowMessage)
 			SetDirectorySuccess = CtrlObject->Plugins.SetDirectory(hPlugin, strSetDir, OPM_NONE);
 		}
 
-		ProcessPluginCommand();
-
 		if (SetDirectorySuccess) {
 			Update(0);
 		} else
@@ -2839,7 +2835,6 @@ int FileList::ProcessMouse(MOUSE_EVENT_RECORD *MouseEvent)
 					FlushInputBuffer();    // !!!
 				int ProcessCode =
 						CtrlObject->Plugins.ProcessKey(hPlugin, VK_RETURN, ShiftPressed ? PKF_SHIFT : 0);
-				ProcessPluginCommand();
 
 				if (ProcessCode)
 					return TRUE;

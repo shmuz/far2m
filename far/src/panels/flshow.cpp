@@ -76,7 +76,6 @@ void FileList::DisplayObject()
 		Update(UpdateRequiredMode);
 	}
 
-	ProcessPluginCommand();
 	ShowFileList(false);
 }
 
