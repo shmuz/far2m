@@ -1416,7 +1416,7 @@ static int far_GetMsg(lua_State *L)
 
 	if (MsgId >= 0) {
 		intptr_t modNumber = (SysId == pd->PluginId) ? pd->ModuleNumber
-				: PSInfo.PluginsControlV3(NULL, PCTL_FINDPLUGIN, PFM_SYSID, &SysId);
+				: PSInfo.PluginsControlV3(NULL, PCTL_FINDPLUGIN, PFM_GUID, &SysId);
 		if (modNumber)
 			Msg = PSInfo.GetMsg(modNumber, MsgId);
 	}
@@ -2011,7 +2011,7 @@ static int far_FindPlugin(lua_State *L)
 	{
 		param2 = check_utf8_string(L, 2, NULL);
 	}
-	else if (param1 == PFM_SYSID)
+	else if (param1 == PFM_GUID)
 	{
 		SysID = (DWORD)luaL_checkinteger(L, 2);
 		param2 = &SysID;
@@ -2120,7 +2120,7 @@ static int far_IsPluginLoaded(lua_State *L)
 	int result = 0;
 	DWORD SysId = (DWORD)luaL_checkinteger(L, 1);;
 
-	intptr_t handle = PSInfo.PluginsControlV3(NULL, PCTL_FINDPLUGIN, PFM_SYSID, &SysId);
+	intptr_t handle = PSInfo.PluginsControlV3(NULL, PCTL_FINDPLUGIN, PFM_GUID, &SysId);
 	if (handle)
 	{
 		size_t size = PSInfo.PluginsControlV3((HANDLE)handle, PCTL_GETPLUGININFORMATION, 0, 0);

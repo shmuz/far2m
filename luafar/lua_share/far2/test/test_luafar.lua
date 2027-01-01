@@ -489,7 +489,7 @@ end
 function LF.test_PluginsControl()
   local mod = assert(far.PluginStartupInfo().ModuleName)
   local hnd1 = asrt.udata(far.FindPlugin("PFM_MODULENAME", mod))
-  local hnd2 = asrt.udata(far.FindPlugin("PFM_SYSID", luamacroId))
+  local hnd2 = asrt.udata(far.FindPlugin("PFM_GUID", luamacroId))
   asrt.eq(hnd1:rawhandle(), hnd2:rawhandle())
 
   asrt.isnil(far.LoadPlugin("PLT_PATH", mod:sub(1,-2)))
@@ -512,15 +512,15 @@ function LF.test_PluginsControl()
     asrt.udata(plug)
   end
 
-  hnd1 = far.FindPlugin("PFM_SYSID", hlfviewerId)
+  hnd1 = far.FindPlugin("PFM_GUID", hlfviewerId)
   if hnd1 then
     local info = far.GetPluginInformation(hnd1)
     asrt.table(info)
     asrt.str(info.ModuleName)
     asrt.istrue  (far.UnloadPlugin(hnd1))
-    asrt.isnil   (far.FindPlugin("PFM_SYSID", hlfviewerId))
+    asrt.isnil   (far.FindPlugin("PFM_GUID", hlfviewerId))
     asrt.udata (far.LoadPlugin("PLT_PATH", info.ModuleName))
-    asrt.udata (far.FindPlugin("PFM_SYSID", hlfviewerId))
+    asrt.udata (far.FindPlugin("PFM_GUID", hlfviewerId))
 --  asrt.isfalse (far.IsPluginLoaded(hlfviewerId)) --> fails if a plugin's cache was empty before the test
     asrt.udata (far.ForcedLoadPlugin("PLT_PATH", info.ModuleName))
     asrt.istrue  (far.IsPluginLoaded(hlfviewerId))
