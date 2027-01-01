@@ -44,6 +44,18 @@ void PluginSynchro::Synchro(INT_PTR ModuleNumber, void* Param)
 	Data.emplace_back(ModuleNumber, Param);
 }
 
+void PluginSynchro::PurgePlugin(Plugin *pPlugin)
+{
+	SCOPED_ACTION(std::lock_guard<std::recursive_mutex>)(RecursiveMutex);
+	for (auto it = Data.begin(); it != Data.end(); )
+	{
+		if ((Plugin*)it->ModuleNumber == pPlugin)
+			it = Data.erase(it);
+		else
+			++it;
+	}
+}
+
 bool PluginSynchro::Process()
 {
 	bool Ret = false;
@@ -66,6 +78,9 @@ bool PluginSynchro::Process()
 		}
 
 		if (pPlugin && CtrlObject->Plugins.FindPlugin(pPlugin)) //check if plugin is still loaded
+		{
 			pPlugin->ProcessSynchroEvent(SE_COMMONSYNCHRO, param);
+			CtrlObject->Plugins.CheckUnloadedPlugins();
+		}
 	}
 }

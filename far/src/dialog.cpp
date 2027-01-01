@@ -436,6 +436,22 @@ Dialog::~Dialog()
 	_DIALOG(CleverSysLog CL(L"Destroy Dialog"));
 }
 
+void Dialog::SetPluginOwner(INT_PTR PluginNumber)
+{
+	Plugin *NewOwner = (PluginNumber == -1 || PluginNumber == 0)
+			? nullptr
+			: reinterpret_cast<Plugin*>(PluginNumber);
+
+	if (NewOwner && (!CtrlObject || !CtrlObject->Plugins.FindPlugin(NewOwner)))
+		NewOwner = nullptr;
+
+	if (PluginOwner == NewOwner)
+		return;
+
+	PluginOwner = NewOwner;
+	PluginOwnerActivity = PluginOwner ? PluginOwner->KeepActivity() : PluginActivity();
+}
+
 void Dialog::CheckDialogCoord()
 {
 	SCOPED_ACTION(CriticalSectionLock)(CS);
@@ -4554,7 +4570,11 @@ LONG_PTR Dialog::DlgProc(int Msg, int Param1, LONG_PTR Param2)
 		if (CtrlObject->Plugins.ProcessDialogEvent(DE_DLGPROCINIT, &de))
 			return de.Result;
 	}
-	LONG_PTR Result = RealDlgProc(this, Msg, Param1, Param2);
+	LONG_PTR Result;
+	{
+		auto activity = PluginOwnerActivity;
+		Result = RealDlgProc(this, Msg, Param1, Param2);
+	}
 	if (!CheckDialogMode(DMODE_NOPLUGINS)) {
 		de.Result = Result;
 		if (CtrlObject->Plugins.ProcessDialogEvent(DE_DLGPROCEND, &de))

@@ -33,6 +33,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "bitflags.hpp"
 #include "FARString.hpp"
 #include <string>
+#include <utility>
 
 enum
 {
@@ -45,6 +46,7 @@ enum
 
 typedef void (WINAPI *PLUGINGETGLOBALINFOW)(GlobalInfo *gi);
 
+class PluginActivity;
 class PluginManager;
 
 class Plugin
@@ -66,6 +68,8 @@ protected:
 	BitFlags WorkFlags{};      // рабочие флаги текущего плагина
 
 	bool m_Loaded = false;
+	size_t m_Activity = 0;
+	bool m_PendingRemove = false;
 
 	/* $ 21.09.2000 SVS
 	   поле - системный идентификатор плагина
@@ -200,8 +204,48 @@ public:
 	bool IsLoaded() const { return m_hModule != nullptr; }
 	bool IsLuamacro() const { return SysID == SYSID_LUAMACRO; }
 	bool UseMenuGuids() const { return bUseMenuGuids; }
+	void IncActivity() { ++m_Activity; }
+	void DecActivity() { --m_Activity; }
+	size_t GetActivity() const { return m_Activity; }
+	PluginActivity KeepActivity();
+	void SetPendingRemove() { m_PendingRemove = true; }
+	bool IsPendingRemove() const { return m_PendingRemove; }
 	bool CheckMinFarVersion();
 };
+
+class PluginActivity
+{
+	Plugin *m_Plugin = nullptr;
+
+public:
+	PluginActivity() = default;
+	explicit PluginActivity(Plugin *p) : m_Plugin(p)
+	{
+		if (m_Plugin)
+			m_Plugin->IncActivity();
+	}
+	PluginActivity(const PluginActivity &other) : m_Plugin(other.m_Plugin)
+	{
+		if (m_Plugin)
+			m_Plugin->IncActivity();
+	}
+	PluginActivity(PluginActivity &&other) noexcept : m_Plugin(other.m_Plugin)
+	{
+		other.m_Plugin = nullptr;
+	}
+	~PluginActivity()
+	{
+		if (m_Plugin)
+			m_Plugin->DecActivity();
+	}
+	PluginActivity& operator=(PluginActivity other) noexcept
+	{
+		std::swap(m_Plugin, other.m_Plugin);
+		return *this;
+	}
+};
+
+inline PluginActivity Plugin::KeepActivity() { return PluginActivity(this); }
 
 enum ExceptFunctionsType
 {
@@ -269,15 +313,18 @@ struct ExecuteStruct
 
 #define EXECUTE_FUNCTION(function, es) \
 	{ \
+		auto _activity = KeepActivity(); \
 		function; \
 	}
 
 #define EXECUTE_FUNCTION_EX(function, es) \
 	{ \
+		auto _activity = KeepActivity(); \
 		es.nResult = (INT_PTR)function; \
 	}
 
 #define EXECUTE_FUNCTION_BOOL(function, es) \
 	{ \
+		auto _activity = KeepActivity(); \
 		es.bResult = (BOOL)function; \
 	}

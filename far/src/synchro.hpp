@@ -34,6 +34,8 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <list>
 #include <mutex>
 
+class Plugin;
+
 class PluginSynchro
 {
 	private:
@@ -50,6 +52,7 @@ class PluginSynchro
 		PluginSynchro() {}
 		~PluginSynchro() {}
 		void Synchro(INT_PTR ModuleNumber,void* Param);
+		void PurgePlugin(Plugin *pPlugin);
 		bool Process(void);
 };
 

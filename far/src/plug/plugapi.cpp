@@ -1044,6 +1044,7 @@ static bool FarDialogFreeSynched(HANDLE hDlg)
 	Dialog *FarDialog = (Dialog *)hDlg;
 	if (!FarDialog->GetCanLoseFocus()) {
 		delete FarDialog;
+		CtrlObject->Plugins.CheckUnloadedPlugins();
 		return true;
 	}
 	return false;
@@ -1550,8 +1551,7 @@ int PluginDirList::GetList(Plugin *pPlugin, HANDLE hPanel, const wchar_t *Dir,
 			return FALSE;
 	}
 	else {
-		DirListPlugin.pPlugin = pPlugin;
-		DirListPlugin.hPanel = hPanel;
+		DirListPlugin = PanelHandle(hPanel, pPlugin);
 	}
 
 	SCOPED_ACTION(SaveScreen);
@@ -2321,13 +2321,16 @@ static intptr_t WINAPI farPluginsControlV3Synched(HANDLE hHandle, int Command, i
 			return CtrlObject->Plugins.UnloadPluginExternal((Plugin *)hHandle);
 
 		case PCTL_FINDPLUGIN:
+		{
+			Plugin *pPlugin = nullptr;
 			if (Param1 == PFM_SYSID && Param2) {
-				return (intptr_t)CtrlObject->Plugins.FindPlugin(*(DWORD *)Param2);
+				pPlugin = CtrlObject->Plugins.FindPlugin(*(DWORD *)Param2);
 			}
-			if (Param1 == PFM_MODULENAME && Param2) {
-				return (intptr_t)CtrlObject->Plugins.FindPlugin(Param2ToPath(Param2));
+			else if (Param1 == PFM_MODULENAME && Param2) {
+				pPlugin = CtrlObject->Plugins.FindPlugin(Param2ToPath(Param2));
 			}
-			break;
+			return (pPlugin && !pPlugin->IsPendingRemove()) ? (intptr_t)pPlugin : 0;
+		}
 
 		case PCTL_GETPLUGINS:
 			if (auto HandlePtr = reinterpret_cast<HANDLE*>(Param2)) {

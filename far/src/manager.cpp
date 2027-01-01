@@ -566,6 +566,8 @@ void Manager::SetLastInputRecord(const INPUT_RECORD *Rec)
 void Manager::ProcessMainLoop()
 {
 	DispatchInterThreadCalls();
+	if (CtrlObject)
+		CtrlObject->Plugins.CheckUnloadedPlugins();
 
 	if (!CurrentFrame)
 		return;

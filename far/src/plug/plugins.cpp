@@ -63,6 +63,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "scrbuf.hpp"
 #include "sizer.hpp"
 #include "strmix.hpp"
+#include "synchro.hpp"
 #include "udlist.hpp"
 #include "vmenu.hpp"
 
@@ -171,6 +172,8 @@ bool PluginManager::RemovePlugin(Plugin *pPlugin)
 		{
 			PluginsData.erase(it);
 			SysIdMap.erase(pPlugin->SysID);
+			if (pPlugin->IsPendingRemove())
+				--m_PendingRemoveCount;
 			delete pPlugin;
 			return true;
 		}
@@ -232,6 +235,18 @@ Plugin* PluginManager::LoadPlugin(const FARString &strModuleName, bool UncachedL
 		PluginsData.pop_front();
 	}
 
+	if (pPlugin->IsPendingRemove()) {
+		if (m_IterDepth == 0 && pPlugin->GetActivity() == 0) {
+			--m_PendingRemoveCount;
+			PluginSynchroManager.PurgePlugin(pPlugin);
+			pPlugin->Unload(true);
+			delete pPlugin;
+		} else {
+			PluginsData.push_back(pPlugin);
+		}
+		return nullptr;
+	}
+
 	if (bLoaded && pPlugin->SysID) {
 		PluginsData.push_back(pPlugin);
 		SysIdMap.emplace(pPlugin->SysID, pPlugin);
@@ -261,6 +276,8 @@ Plugin* PluginManager::LoadPluginExternal(const wchar_t *lpwszModuleName, bool L
 
 	if (pPlugin)
 	{
+		if (pPlugin->IsPendingRemove())
+			return nullptr;
 		if (LoadToMem && !pPlugin->Load())
 		{
 			RemovePlugin(pPlugin);
@@ -316,27 +333,60 @@ int PluginManager::UnloadPlugin(Plugin *pPlugin, DWORD dwException, bool bRemove
 
 int PluginManager::UnloadPluginExternal(const wchar_t *lpwszModuleName)
 {
-//BUGBUG нужны проверки на легальность выгрузки
-	Plugin *pPlugin = FindPlugin(lpwszModuleName);
-
-	if (pPlugin)
-	{
-		int nResult = pPlugin->Unload(true);
-		RemovePlugin(pPlugin);
-		return nResult;
-	}
-	return FALSE;
+	return UnloadPluginExternal(FindPlugin(lpwszModuleName));
 }
 
 int PluginManager::UnloadPluginExternal(Plugin* pPlugin)
 {
-	if (FindPlugin(pPlugin))
+	if (!pPlugin || !FindPlugin(pPlugin))
+		return FALSE;
+
+	if (!pPlugin->IsPendingRemove())
 	{
-		int nResult = pPlugin->Unload(true);
-		RemovePlugin(pPlugin);
-		return nResult;
+		pPlugin->SetPendingRemove();
+		++m_PendingRemoveCount;
 	}
-	return FALSE;
+
+	if (m_IterDepth == 0 && pPlugin->GetActivity() == 0)
+		FinalizePlugin(pPlugin);
+
+	return TRUE;
+}
+
+void PluginManager::FinalizePlugin(Plugin *pPlugin)
+{
+	auto it = std::find(PluginsData.begin(), PluginsData.end(), pPlugin);
+	if (it == PluginsData.end())
+		return;
+
+	PluginsData.erase(it);
+	auto sysIt = SysIdMap.find(pPlugin->SysID);
+	if (sysIt != SysIdMap.end() && sysIt->second == pPlugin)
+		SysIdMap.erase(sysIt);
+
+	if (pPlugin->IsPendingRemove())
+		--m_PendingRemoveCount;
+
+	PluginSynchroManager.PurgePlugin(pPlugin);
+	pPlugin->Unload(true);
+	delete pPlugin;
+}
+
+void PluginManager::CheckUnloadedPlugins()
+{
+	if (m_IterDepth > 0 || m_PendingRemoveCount == 0)
+		return;
+
+	std::vector<Plugin*> ready;
+	for (auto pPlugin: PluginsData)
+	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			ready.push_back(pPlugin);
+	}
+	for (auto pPlugin: ready)
+	{
+		FinalizePlugin(pPlugin);
+	}
 }
 
 Plugin *PluginManager::FindPlugin(const wchar_t *lpwszModuleName)
@@ -488,6 +538,7 @@ PHPTR PluginManager::OpenFilePlugin(const wchar_t *FileName, OPERATION_MODES OpM
 	ConsoleTitle ct(Opt.ShowCheckingFile ? Msg::CheckingFileInPlugin.CPtr() : nullptr);
 	PHPTR hResult = nullptr;
 	CallResult *pCallResult = nullptr;
+	SafePluginsRange plugins(*this);
 	std::vector<CallResult> Results;
 	FARString strFullName;
 
@@ -507,8 +558,11 @@ PHPTR PluginManager::OpenFilePlugin(const wchar_t *FileName, OPERATION_MODES OpM
 
 	std::unique_ptr<SafeMMap> smm;
 
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: plugins)
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		if (pDesiredPlugin && pDesiredPlugin != pPlugin)
 			continue;
 
@@ -670,11 +724,15 @@ PHPTR PluginManager::OpenFilePlugin(const wchar_t *FileName, OPERATION_MODES OpM
 PHPTR PluginManager::OpenFindListPlugin(const PluginPanelItem *PanelItems, int ItemsNumber)
 {
 	SCOPED_ACTION(ChangePriority)(ChangePriority::NORMAL);
+	SafePluginsRange plugins(*this);
 	PanelHandle *pResult = nullptr;
 	std::vector<PanelHandle> panels;
 
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: plugins)
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		if (pPlugin->HasSetFindList())
 		{
 			HANDLE hPanel = pPlugin->OpenPlugin(OPEN_FINDLIST, nullptr);
@@ -741,8 +799,11 @@ void PluginManager::ClosePanel(PHPTR ph)
 	SCOPED_ACTION(ChangePriority)(ChangePriority::NORMAL);
 	assert(ph->RefCnt > 0);
 	if (--ph->RefCnt == 0) {
-		ph->pPlugin->ClosePanel(ph->hPanel);
+		Plugin *pPlugin = ph->pPlugin;
+		pPlugin->ClosePanel(ph->hPanel);
 		delete ph;
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			CheckUnloadedPlugins();
 	}
 }
 
@@ -753,8 +814,11 @@ FARString PluginManager::GetPluginModuleName(PHPTR ph)
 
 int PluginManager::ProcessEditorInput(INPUT_RECORD *Rec)
 {
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: SafePluginsRange(*this))
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		if (pPlugin->HasProcessEditorInput() && pPlugin->ProcessEditorInput(Rec))
 			return TRUE;
 	}
@@ -770,8 +834,11 @@ int PluginManager::ProcessEditorEvent(int Event, void *Param, Editor *EditorInst
 	if (Event == EE_REDRAW)
 		EditorInstance->AutoDeleteColors();
 
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: SafePluginsRange(*this))
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		int EditorID = EditorInstance->GetEditorID(); // a separate copy of EditorID for each plugin
 		void *argParam = (Event == EE_CLOSE) ? &EditorID : Param;
 
@@ -794,8 +861,11 @@ int PluginManager::ProcessViewerEvent(int Event, int ViewerId)
 	if (FrameManager->ManagerIsDown())
 		return 0;
 
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: SafePluginsRange(*this))
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		// currently far2m doesn't support Colorer in Viewer
 		if (pPlugin->HasProcessViewerEvent() && pPlugin->GetSysID() != SYSID_COLORER)
 		{
@@ -820,8 +890,11 @@ int PluginManager::ProcessSynchroEvent(int Event, void* Param)
 
 int PluginManager::ProcessDialogEvent(int Event, void *Param)
 {
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: SafePluginsRange(*this))
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		if (pPlugin->HasProcessDialogEvent() && pPlugin->ProcessDialogEvent(Event,Param))
 			return TRUE;
 	}
@@ -869,8 +942,11 @@ int PluginManager::ProcessConsoleInput(INPUT_RECORD *Rec)
 {
 	bool InputChanged = false;
 
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: SafePluginsRange(*this))
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		if (!pPlugin->HasProcessConsoleInput())
 			continue;
 
@@ -1263,7 +1339,7 @@ void PluginManager::Configure(int StartPos)
 			switch (Key)
 			{
 				case KEY_SHIFTF1:
-					if (item)
+					if (item && FindPlugin(item->pPlugin))
 					{
 						const FARString &strModuleName = item->pPlugin->GetModuleName();
 						const wchar_t *topics[] = { L"Config", L"Configure", nullptr };
@@ -1276,12 +1352,12 @@ void PluginManager::Configure(int StartPos)
 					break;
 
 				case KEY_F3:
-					if (item)
+					if (item && FindPlugin(item->pPlugin))
 						ShowPluginInfo(item->pPlugin, item->nItem, item->Guid);
 					break;
 
 				case KEY_F4:
-					if (item && PluginList.GetItemCount() > 0 && SelPos < MenuItemNumber)
+					if (item && FindPlugin(item->pPlugin) && PluginList.GetItemCount() > 0 && SelPos < MenuItemNumber)
 					{
 						int nOffset = HotKeysPresent ? 3 : 0;
 						FARString strName00 = PluginList.GetItemPtr()->strName.CPtr() + nOffset;
@@ -1313,7 +1389,8 @@ void PluginManager::Configure(int StartPos)
 				break;
 
 			PluginMenuItemData *item = (PluginMenuItemData*)PluginList.GetUserData(nullptr, 0, StartPos);
-			ConfigureCurrent(item->pPlugin, item->nItem, &item->Guid);
+			if (item && FindPlugin(item->pPlugin))
+				ConfigureCurrent(item->pPlugin, item->nItem, &item->Guid);
 		}
 	}
 }
@@ -1441,18 +1518,18 @@ int PluginManager::CommandsMenu(int ModalType, const wchar_t *HistoryName, int S
 				{
 					case KEY_SHIFTF1:
 						// Вызываем нужный топик, который передали в CommandsMenu()
-						if (item)
+						if (item && FindPlugin(item->pPlugin))
 							FarShowHelp(item->pPlugin->GetModuleName(), HistoryName,
 									FHELP_SELFHELP | FHELP_NOSHOWERROR | FHELP_USECONTENTS);
 						break;
 
 					case KEY_F3:
-						if (item)
+						if (item && FindPlugin(item->pPlugin))
 							ShowPluginInfo(item->pPlugin, item->nItem, item->Guid);
 						break;
 
 					case KEY_F4:
-						if (item && PluginList.GetItemCount() > 0 && SelPos < MenuItemNumber)
+						if (item && FindPlugin(item->pPlugin) && PluginList.GetItemCount() > 0 && SelPos < MenuItemNumber)
 						{
 							int nOffset = HotKeysPresent ? 3 : 0;
 							FARString strName00 = PluginList.GetItemPtr()->strName.CPtr() + nOffset;
@@ -1479,7 +1556,7 @@ int PluginManager::CommandsMenu(int ModalType, const wchar_t *HistoryName, int S
 						break;
 
 					case KEY_SHIFTF9:
-						if (item && PluginList.GetItemCount() > 0 && SelPos < MenuItemNumber)
+						if (item && FindPlugin(item->pPlugin) && PluginList.GetItemCount() > 0 && SelPos < MenuItemNumber)
 						{
 							NeedUpdateItems = true;
 							StartPos = SelPos;
@@ -1513,6 +1590,9 @@ int PluginManager::CommandsMenu(int ModalType, const wchar_t *HistoryName, int S
 		ScrBuf.Flush();
 		SelItem = *(PluginMenuItemData*)PluginList.GetUserData(nullptr, 0, ExitCode);
 	}
+
+	if (!FindPlugin(SelItem.pPlugin))
+		return FALSE;
 
 	OpenDlgPluginData pd {};
 	int OpenCode = IsEditor ? OPEN_EDITOR
@@ -1710,10 +1790,14 @@ bool PluginManager::ProcessCommandLine(const wchar_t *CommandParam, Panel *Targe
 	LoadIfCacheAbsent();
 	FARString strPrefix(strCommand,PrefixLength);
 	FARString strPluginPrefix;
+	SafePluginsRange plugins(*this);
 	std::vector<PluginData> items;
 
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: plugins)
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		int PluginFlags = 0;
 
 		if (pPlugin->CheckWorkFlags(PIWF_CACHED))
@@ -1813,7 +1897,7 @@ bool PluginManager::ProcessCommandLine(const wchar_t *CommandParam, Panel *Targe
 		PData = &items.front();
 	}
 
-	if (PData)
+	if (PData && !(PData->pPlugin->IsPendingRemove() && PData->pPlugin->GetActivity() == 0))
 	{
 		CtrlObject->CmdLine->SetString(L"");
 		FARString strPluginCommand = strCommand.CPtr() + (PData->Flags & PF_FULLCMDLINE ? 0:PrefixLength+1);
@@ -2127,8 +2211,11 @@ void PluginManager::GetCustomData(FileListItem *ListItem)
 {
 	FARString FilePath(NTPath(ListItem->strName).Get());
 
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: SafePluginsRange(*this))
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		wchar_t *CustomData = nullptr;
 
 		if (pPlugin->HasGetCustomData() && pPlugin->GetCustomData(FilePath.CPtr(), &CustomData))
@@ -2145,8 +2232,11 @@ void PluginManager::GetCustomData(FileListItem *ListItem)
 
 bool PluginManager::MayExitFar()
 {
-	for (auto pPlugin: PluginsData)
+	for (auto pPlugin: SafePluginsRange(*this))
 	{
+		if (pPlugin->IsPendingRemove() && pPlugin->GetActivity() == 0)
+			continue;
+
 		if (pPlugin->HasMayExitFAR() && !pPlugin->MayExitFAR())
 			return false;
 	}

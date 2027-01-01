@@ -307,6 +307,9 @@ bool PluginW::Load()
 	if (m_Loaded)
 		return true;
 
+	if (IsPendingRemove() && GetActivity() == 0)
+		return false;
+
 	if (!OpenModule() || !GetGlobalInfo())
 		return false;
 
@@ -326,7 +329,8 @@ bool PluginW::Load()
 	{
 		if (SetStartupInfo())
 		{
-			SaveToCache();
+			if (!IsPendingRemove())
+				SaveToCache();
 			return true;
 		}
 	}

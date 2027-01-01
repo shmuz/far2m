@@ -41,13 +41,13 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "chgmmode.hpp"
 #include "CriticalSections.hpp"
 #include "frame.hpp"
+#include "plclass.hpp"
 #include "vmenu.hpp"
 
 class ConsoleTitle;
 class DlgEdit;
 class Editor;
 class History;
-class Plugin;
 
 // Флаги текущего режима диалога
 enum DIALOG_MODES
@@ -212,6 +212,7 @@ class Dialog : public Frame
 private:
 	ChangeMacroArea Cma;
 	Plugin* PluginOwner;    // Плагин, для формирования HelpTopic
+	PluginActivity PluginOwnerActivity;
 	int FocusPos;						// всегда известно какой элемент в фокусе
 	int PrevFocusPos;				// всегда известно какой элемент был в фокусе
 	int IsEnableRedraw;			// Разрешена перерисовка диалога? ( > 0 - разрешена)
@@ -352,9 +353,7 @@ public:
 
 	void InitDialog();
 	void Process();
-	void SetPluginOwner(INT_PTR PluginNumber) {
-		PluginOwner = PluginNumber == -1 ? nullptr : reinterpret_cast<Plugin*>(PluginNumber);
-	}
+	void SetPluginOwner(INT_PTR PluginNumber);
 
 	void SetHelp(const wchar_t *Topic);
 	void ShowHelp();

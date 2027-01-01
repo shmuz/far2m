@@ -102,9 +102,12 @@ struct PanelHandle
 	HANDLE hPanel;
 	Plugin *pPlugin;
 	unsigned int RefCnt;
+	PluginActivity Activity;
 
 	PanelHandle() : hPanel(nullptr), pPlugin(nullptr), RefCnt(1) {}
-	PanelHandle(HANDLE panel, Plugin *plugin) : hPanel(panel), pPlugin(plugin), RefCnt(1) {}
+	PanelHandle(HANDLE panel, Plugin *plugin)
+		: hPanel(panel), pPlugin(plugin), RefCnt(1),
+		  Activity(plugin ? plugin->KeepActivity() : PluginActivity()) {}
 
 	void RetainPanel() { ++RefCnt; }
 };
@@ -131,9 +134,33 @@ class PluginManager
 	private:
 
 		std::list<Plugin*> PluginsData;
+		size_t m_PendingRemoveCount = 0;
+		size_t m_IterDepth = 0;
 		struct BackgroundTasks : std::map<std::wstring, unsigned int>, std::mutex {} BgTasks;
 		std::unordered_map<DWORD, Plugin*> SysIdMap;
 		BitFlags m_Flags;      // флаги манагера плагинов
+
+		struct SafePluginsRange
+		{
+			PluginManager &m_Mgr;
+			std::list<Plugin*> m_Snapshot;
+
+			explicit SafePluginsRange(PluginManager &mgr)
+				: m_Mgr(mgr), m_Snapshot(mgr.PluginsData)
+			{
+				++m_Mgr.m_IterDepth;
+			}
+			~SafePluginsRange()
+			{
+				if (--m_Mgr.m_IterDepth == 0)
+					m_Mgr.CheckUnloadedPlugins();
+			}
+			SafePluginsRange(const SafePluginsRange&) = delete;
+			SafePluginsRange& operator=(const SafePluginsRange&) = delete;
+
+			auto begin() const { return m_Snapshot.begin(); }
+			auto end() const { return m_Snapshot.end(); }
+		};
 
 	public:
 
@@ -158,6 +185,7 @@ class PluginManager
 		Plugin* LoadPlugin(const FARString &strModuleName, bool LoadUncached);
 
 		bool RemovePlugin(Plugin *pPlugin);
+		void FinalizePlugin(Plugin *pPlugin);
 
 		void LoadPluginsFromCache();
 		bool SetNewPanel(PHPTR panelHandle);
@@ -176,6 +204,7 @@ class PluginManager
 		int UnloadPlugin(Plugin *pPlugin, DWORD dwException, bool bRemove = false);
 		int UnloadPluginExternal(const wchar_t *lpwszModuleName);
 		int UnloadPluginExternal(Plugin* pPlugin);
+		void CheckUnloadedPlugins();
 
 		size_t GetPluginInformation(Plugin *pPlugin, FarGetPluginInformation *pInfo, size_t BufferSize);
 
