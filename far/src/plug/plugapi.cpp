@@ -2323,7 +2323,7 @@ static intptr_t WINAPI farPluginsControlV3Synched(HANDLE hHandle, int Command, i
 		case PCTL_FINDPLUGIN:
 		{
 			Plugin *pPlugin = nullptr;
-			if (Param1 == PFM_SYSID && Param2) {
+			if (Param1 == PFM_GUID && Param2) {
 				pPlugin = CtrlObject->Plugins.FindPlugin(*(DWORD *)Param2);
 			}
 			else if (Param1 == PFM_MODULENAME && Param2) {
