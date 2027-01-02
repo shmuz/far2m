@@ -2,7 +2,9 @@
 #include <crc64.h>
 #include <utils.h>
 #include <UtfConvert.hpp>
+#include <errno.h>
 #include <fcntl.h>
+#include <fstream>
 #include "../WinPort/src/SavedScreen.h"
 #include "../WinPort/FarTTY.h"
 
@@ -24,39 +26,47 @@
 // Each allowed clipboard read request prolongs allowance expiration, here is limit of such prolongs
 #define CLIPBOARD_READ_ALLOWANCE_PROLONGS           3
 
+#define CLIPBOARD_MAX_DATA_SIZE                     (128u * 1024u * 1024u)
+#define IMAGE_MAX_DATA_SIZE                         (256u * 1024u * 1024u)
+#define CLIPBOARD_AUTH_MAX_DENIALS                  8
 
 static bool ListFileContains(const std::string &filename, const std::string &line)
 {
-	FILE *f = fopen(filename.c_str(), "r");
-	if (!f)
+	std::ifstream f(filename);
+	if (!f.is_open())
 		return false;
 
-	for (;;) {
-		char buf[0x404] = {};
-		if (!fgets(buf, sizeof(buf) - 1, f)) {
-			fclose(f);
-			return false;
+	std::string buf;
+	while (std::getline(f, buf)) {
+		while (!buf.empty() && (buf.back() == '\r' || buf.back() == '\n')) {
+			buf.pop_back();
 		}
-
-		size_t l = strlen(buf);
-		while (l > 0 && (buf[l - 1] == '\r' || buf[l - 1] == '\n')) {
-			--l;
-		}
-
-		if (l == line.size() && memcmp(buf, line.c_str(), l) == 0) {
-			fclose(f);
+		if (buf == line) {
 			return true;
 		}
 	}
+	return false;
 }
 
 static void ListFileAppend(const std::string &filename, std::string line)
 {
 	line+= '\n';
-	int fd = open(filename.c_str(), O_APPEND | O_WRONLY | O_CREAT, 0600);
+	int fd = open(filename.c_str(), O_APPEND | O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
 	if (fd != -1) {
-		if (write(fd, line.c_str(), line.size()) != (ssize_t)line.size()) {
-			perror("ListFileAppend - write");
+		size_t written = 0;
+		while (written < line.size()) {
+			ssize_t r = write(fd, line.data() + written, line.size() - written);
+			if (r < 0) {
+				if (errno == EINTR)
+					continue;
+				perror("ListFileAppend - write");
+				break;
+			}
+			if (r == 0) {
+				perror("ListFileAppend - short write");
+				break;
+			}
+			written+= (size_t)r;
 		}
 		close(fd);
 	}
@@ -125,18 +135,22 @@ void VTFar2lExtensios::WriteInputEvent(const StackSerializer &stk_ser)
 bool VTFar2lExtensios::IsAllowedClipboardRead()
 {
 	std::lock_guard<std::mutex> lock(_clipboard_allowance_mutex);
-	const DWORD now = WINPORT(GetTickCount)();
-	if (now >= _clipboard_read_allowance)
-		return (now - _clipboard_read_allowance) < CLIPBOARD_READ_ALLOWANCE_EXPIRATION_MSEC;
+	if (!_has_clipboard_read_allowance)
+		return false;
 
-	return ((0xffffffff - _clipboard_read_allowance) + now) < CLIPBOARD_READ_ALLOWANCE_EXPIRATION_MSEC;
+	const DWORD now = WINPORT(GetTickCount)();
+	if (DWORD(now - _clipboard_read_allowance) >= CLIPBOARD_READ_ALLOWANCE_EXPIRATION_MSEC) {
+		_has_clipboard_read_allowance = false;
+		return false;
+	}
+	return true;
 }
 
 void VTFar2lExtensios::AllowClipboardRead(bool prolong)
 {
 	std::lock_guard<std::mutex> lock(_clipboard_allowance_mutex);
 	if (prolong) {
-		if (_clipboard_read_allowance_prolongs >= CLIPBOARD_READ_ALLOWANCE_PROLONGS)
+		if (!_has_clipboard_read_allowance || _clipboard_read_allowance_prolongs >= CLIPBOARD_READ_ALLOWANCE_PROLONGS)
 			return;
 
 		++_clipboard_read_allowance_prolongs;
@@ -146,6 +160,7 @@ void VTFar2lExtensios::AllowClipboardRead(bool prolong)
 		_clipboard_read_allowance_prolongs = 0;
 	}
 	_clipboard_read_allowance = WINPORT(GetTickCount)();
+	_has_clipboard_read_allowance = true;
 }
 
 ///
@@ -155,7 +170,7 @@ void VTFar2lExtensios::OnTerminalResized()
 	if ( (_xfeatures & FARTTY_FEAT_TERMINAL_SIZE) != 0) {
 		CONSOLE_SCREEN_BUFFER_INFO csbi = { };
 		if (WINPORT(GetConsoleScreenBufferInfo)( NULL, &csbi )
-					&& csbi.dwSize.X && csbi.dwSize.Y) {
+					&& csbi.dwSize.X > 0 && csbi.dwSize.Y > 0) {
 			StackSerializer stk_ser;
 			stk_ser.PushNum((uint16_t)csbi.dwSize.X);
 			stk_ser.PushNum((uint16_t)csbi.dwSize.Y);
@@ -206,14 +221,20 @@ bool VTFar2lExtensios::OnInputKey(const KEY_EVENT_RECORD &KeyEvent)
 
 	if (KeyEvent.bKeyDown) {
 		if (ctrl && alt && !shift && KeyEvent.wVirtualKeyCode == 'C') {
-			// triple cltr+alt+c looks like red alert, let host kill shell
-			if (++_ctrl_alt_c_counter == 3) {
+			// triple ctrl+alt+c looks like red alert, let host kill shell
+			if (++_ctrl_alt_c_counter >= 3) {
+				_ctrl_alt_c_counter = 0;
 				return false;
 			}
 
 		} else if (KeyEvent.wVirtualKeyCode != VK_SHIFT
+			&& KeyEvent.wVirtualKeyCode != VK_LSHIFT
+			&& KeyEvent.wVirtualKeyCode != VK_RSHIFT
 			&& KeyEvent.wVirtualKeyCode != VK_MENU
+			&& KeyEvent.wVirtualKeyCode != VK_LMENU
+			&& KeyEvent.wVirtualKeyCode != VK_RMENU
 			&& KeyEvent.wVirtualKeyCode != VK_CONTROL
+			&& KeyEvent.wVirtualKeyCode != VK_LCONTROL
 			&& KeyEvent.wVirtualKeyCode != VK_RCONTROL) {
 			_ctrl_alt_c_counter = 0;
 		}
@@ -274,6 +295,10 @@ char VTFar2lExtensios::ClipboardAuthorize(std::string client_id)
 		return 1;
 	}
 
+	if (_auth_denials >= CLIPBOARD_AUTH_MAX_DENIALS) {
+		return 0;
+	}
+
 	int choice = -1;
 	if (!_vt_shell->InteractWithUser([&]() {
 		choice = Message(0, 4,
@@ -309,6 +334,9 @@ char VTFar2lExtensios::ClipboardAuthorize(std::string client_id)
 			break;
 	}
 
+	if (result <= 0) {
+		++_auth_denials;
+	}
 	_autheds[client_id] = result;
 	return result;
 }
@@ -378,12 +406,21 @@ void VTFar2lExtensios::OnInteract_ClipboardSetDataChunk(StackSerializer &stk_ser
 		if (encoded_chunk_size) {
 			const size_t chunk_size = size_t(encoded_chunk_size) << 8;
 			const size_t prev_size = _clipboard_chunks.size();
-			_clipboard_chunks.resize(prev_size + chunk_size);
-			if (_clipboard_chunks.size() < prev_size) {
+			if (chunk_size > stk_ser.Size()) {
+				_clipboard_chunks.clear();
+				throw std::range_error("Chunked clipboard data truncated");
+			}
+			if (chunk_size > CLIPBOARD_MAX_DATA_SIZE || prev_size > CLIPBOARD_MAX_DATA_SIZE - chunk_size) {
+				_clipboard_chunks.clear();
 				throw std::runtime_error("Chunked clipboard data overflow");
 			}
-			stk_ser.Pop(_clipboard_chunks.data() + prev_size, chunk_size);
-
+			_clipboard_chunks.resize(prev_size + chunk_size);
+			try {
+				stk_ser.Pop(_clipboard_chunks.data() + prev_size, chunk_size);
+			} catch (...) {
+				_clipboard_chunks.resize(prev_size);
+				throw;
+			}
 		}
 		else { // zero chunk length means discard pending chunks
 			_clipboard_chunks.clear();
@@ -394,38 +431,71 @@ void VTFar2lExtensios::OnInteract_ClipboardSetDataChunk(StackSerializer &stk_ser
 
 void VTFar2lExtensios::OnInteract_ClipboardSetData(StackSerializer &stk_ser)
 {
+	struct ChunksGuard {
+		std::vector<unsigned char> &chunks;
+		~ChunksGuard() { chunks.clear(); }
+	} chunks_guard{_clipboard_chunks};
+
 	char out = -1;
 	uint64_t id = 0;
 	if (_clipboard_opens > 0) {
 		UINT fmt;
 		uint32_t len;
-		unsigned char *data;
+		unsigned char *data = nullptr;
 
 		stk_ser.PopNum(fmt);
 		stk_ser.PopNum(len);
-		if (len && len + uint32_t(_clipboard_chunks.size()) >= len) {
-			data = (unsigned char *)WINPORT(ClipboardAlloc)(len + uint32_t(_clipboard_chunks.size()));
-			if (data) {
-				memcpy(data, _clipboard_chunks.data(), uint32_t(_clipboard_chunks.size()));
-				stk_ser.Pop(data + uint32_t(_clipboard_chunks.size()), len);
-				len+= uint32_t(_clipboard_chunks.size());
-#if (__WCHAR_MAX__ <= 0xffff)
-				if (fmt == CF_UNICODETEXT) { // UTF32 -> UTF16
-					UtfConverter<uint32_t, uint16_t> cvt((const uint32_t *)data, len / sizeof(uint32_t));
-					void *new_data = ClipboardAllocFromVector(cvt, len);
-					if (new_data) {
-						WINPORT(ClipboardFree)(data);
-						data = new_data;
-					}
-				}
-#endif
-			}
-		} else
-			data = nullptr;
+		const size_t chunks_size = _clipboard_chunks.size();
+		const bool invalid_len = (len > CLIPBOARD_MAX_DATA_SIZE)
+			|| (len > stk_ser.Size())
+			|| (chunks_size > CLIPBOARD_MAX_DATA_SIZE - len);
+		const uint32_t total_len = invalid_len ? 0 : (len + uint32_t(chunks_size));
 
-		out = WINPORT(SetClipboardData)(fmt, data) ? 1 : 0;
-		if (out == 1) {
-			id = CalculateDataID(fmt, data, WINPORT(ClipboardSize)(data));
+		if (invalid_len) {
+			out = 0;
+		} else {
+			bool alloc_ok = true;
+			if (total_len) {
+				data = (unsigned char *)WINPORT(ClipboardAlloc)(total_len);
+				if (data) {
+					if (chunks_size) {
+						memcpy(data, _clipboard_chunks.data(), chunks_size);
+					}
+					try {
+						if (len) {
+							stk_ser.Pop(data + chunks_size, len);
+						}
+					} catch (...) {
+						WINPORT(ClipboardFree)(data);
+						throw;
+					}
+#if (__WCHAR_MAX__ <= 0xffff)
+					if (fmt == CF_UNICODETEXT) { // UTF32 -> UTF16
+						UtfConverter<uint32_t, uint16_t> cvt((const uint32_t *)data, total_len / sizeof(uint32_t));
+						uint32_t new_len = total_len;
+						void *new_data = ClipboardAllocFromVector(cvt, new_len);
+						WINPORT(ClipboardFree)(data);
+						data = (unsigned char *)new_data;
+						if (!data) {
+							alloc_ok = false;
+						}
+					}
+#endif
+				} else {
+					alloc_ok = false;
+				}
+			}
+
+			if (alloc_ok) {
+				out = WINPORT(SetClipboardData)(fmt, data) ? 1 : 0;
+				if (out == 1) {
+					id = CalculateDataID(fmt, data, WINPORT(ClipboardSize)(data));
+				} else if (data) {
+					WINPORT(ClipboardFree)(data);
+				}
+			} else {
+				out = 0;
+			}
 		}
 	}
 	stk_ser.Clear();
@@ -433,7 +503,6 @@ void VTFar2lExtensios::OnInteract_ClipboardSetData(StackSerializer &stk_ser)
 		stk_ser.PushNum(id);
 	}
 	stk_ser.PushNum(out);
-	_clipboard_chunks.clear();
 }
 
 void VTFar2lExtensios::OnInteract_ClipboardGetData(StackSerializer &stk_ser)
@@ -455,11 +524,24 @@ void VTFar2lExtensios::OnInteract_ClipboardGetData(StackSerializer &stk_ser)
 		if (len) {
 #if (__WCHAR_MAX__ <= 0xffff)
 			void *new_data = nullptr;
+			uint32_t push_len = len;
 			if (fmt == CF_UNICODETEXT) { // UTF16 -> UTF32
 				UtfConverter<uint16_t, uint32_t> cvt((const uint16_t *)data, len / sizeof(uint16_t));
-				new_data = ClipboardAllocFromVector(cvt, len);
+				new_data = ClipboardAllocFromVector(cvt, push_len);
 			}
-			stk_ser.Push(new_data ? new_data : data, len);
+			if (fmt == CF_UNICODETEXT && !new_data) {
+				len = 0;
+			} else {
+				try {
+					stk_ser.Push(new_data ? new_data : data, new_data ? push_len : len);
+				} catch (...) {
+					WINPORT(ClipboardFree)(new_data);
+					throw;
+				}
+				if (new_data) {
+					len = push_len;
+				}
+			}
 			WINPORT(ClipboardFree)(new_data);
 #else
 			stk_ser.Push(data, len);
@@ -472,6 +554,7 @@ void VTFar2lExtensios::OnInteract_ClipboardGetData(StackSerializer &stk_ser)
 		}
 	}
 	else {
+		stk_ser.Clear();
 		stk_ser.PushNum((uint32_t)-1);
 	}
 }
@@ -518,7 +601,8 @@ void VTFar2lExtensios::OnInteract_Clipboard(StackSerializer &stk_ser)
 		case FARTTY_INTERACT_CLIP_REGISTER_FORMAT: OnInteract_ClipboardRegisterFormat(stk_ser); break;
 
 		default:
-			fprintf(stderr, "OnInteract_Clipboard: wrong code %c\n", code);
+			fprintf(stderr, "OnInteract_Clipboard: wrong code 0x%02x\n", (unsigned char)code);
+			stk_ser.Clear();
 	}
 }
 
@@ -550,10 +634,15 @@ void VTFar2lExtensios::OnInteract_ImageSet(StackSerializer &stk_ser)
 	stk_ser.PopNum(width);
 	stk_ser.PopNum(height);
 	uint8_t ok = 0;
-	if (width && height) {
-		std::vector<char> bitmap(size_t(width) * height * 4);
-		stk_ser.Pop(bitmap.data(), bitmap.size());
-		ok = WINPORT(SetConsoleImage)(NULL, id.c_str(), flags, &area, width, height, bitmap.data()) ? 1 : 0;
+	if (width && height
+			&& width <= IMAGE_MAX_DATA_SIZE / 4
+			&& height <= (IMAGE_MAX_DATA_SIZE / 4) / width) {
+		const size_t bitmap_size = size_t(width) * height * 4;
+		if (bitmap_size <= stk_ser.Size()) {
+			std::vector<char> bitmap(bitmap_size);
+			stk_ser.Pop(bitmap.data(), bitmap.size());
+			ok = WINPORT(SetConsoleImage)(NULL, id.c_str(), flags, &area, width, height, bitmap.data()) ? 1 : 0;
+		}
 	}
 	stk_ser.Clear();
 	stk_ser.PushNum(ok);
@@ -577,7 +666,8 @@ void VTFar2lExtensios::OnInteract_Image(StackSerializer &stk_ser)
 		case FARTTY_INTERACT_IMAGE_DEL: OnInteract_ImageDel(stk_ser); break;
 
 		default:
-			fprintf(stderr, "OnInteract_Image: wrong code %c\n", code);
+			fprintf(stderr, "OnInteract_Image: wrong code 0x%02x\n", (unsigned char)code);
+			stk_ser.Clear();
 	}
 }
 
@@ -588,6 +678,11 @@ void VTFar2lExtensios::OnInteract_ChangeCursorHeight(StackSerializer &stk_ser)
 {
 	UCHAR h;
 	stk_ser.PopNum(h);
+	stk_ser.Clear();
+	if (h < 1)
+		h = 1;
+	else if (h > 100)
+		h = 100;
 	CONSOLE_CURSOR_INFO cci;
 	if (WINPORT(GetConsoleCursorInfo)(NULL, &cci)) {
 		cci.dwSize = h;

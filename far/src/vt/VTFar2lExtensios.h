@@ -16,6 +16,7 @@ class VTFar2lExtensios
 	int _ctrl_alt_c_counter = 0;
 
 	std::mutex _clipboard_allowance_mutex;
+	bool _has_clipboard_read_allowance = false;
 	DWORD _clipboard_read_allowance = 0;
 	int _clipboard_read_allowance_prolongs = 0;
 
@@ -23,6 +24,7 @@ class VTFar2lExtensios
 	std::string _client_id_prefix;
 
 	std::map<std::string, char> _autheds;
+	unsigned int _auth_denials = 0;
 	std::vector<unsigned char> _clipboard_chunks;
 
 	char ClipboardAuthorize(std::string client_id);
@@ -56,6 +58,10 @@ class VTFar2lExtensios
 public:
 	VTFar2lExtensios(IVTShell *vt_shell, const std::string &host_id);
 	~VTFar2lExtensios();
+	VTFar2lExtensios(const VTFar2lExtensios &) = delete;
+	VTFar2lExtensios &operator=(const VTFar2lExtensios &) = delete;
+	VTFar2lExtensios(VTFar2lExtensios &&) = delete;
+	VTFar2lExtensios &operator=(VTFar2lExtensios &&) = delete;
 
 	void OnTerminalResized();
 	bool OnInputMouse(const MOUSE_EVENT_RECORD &MouseEvent);

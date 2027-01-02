@@ -19,6 +19,7 @@ public:
 	std::string ToBase64() const;
 
 	bool IsEmpty() const;
+	size_t Size() const;
 	void Clear();
 
 	void Swap(StackSerializer &other);

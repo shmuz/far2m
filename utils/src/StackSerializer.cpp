@@ -59,17 +59,31 @@ bool StackSerializer::IsEmpty() const
 	return _data.empty();
 }
 
+size_t StackSerializer::Size() const
+{
+	return _data.size();
+}
+
 ///////////////
 
 void StackSerializer::Push(const void *ptr, size_t len)
 {
+	if (!len)
+		return;
+
 	size_t sz = _data.size();
+	if (len > _data.max_size() - sz)
+		throw std::range_error("StackSerializer::Push: too big");
+
 	_data.resize(sz + len);
 	memcpy(&_data[sz], ptr, len);
 }
 
 void StackSerializer::Pop(void *ptr, size_t len)
 {
+	if (!len)
+		return;
+
 	size_t sz = _data.size();
 	if (len > sz)
 		throw std::range_error("StackSerializer::Pop: too big");
@@ -82,7 +96,11 @@ void StackSerializer::Pop(void *ptr, size_t len)
 
 void StackSerializer::PushStr(const char *str)
 {
-	uint32_t str_sz = (uint32_t)strlen(str);
+	size_t len = strlen(str);
+	uint32_t str_sz = (uint32_t)len;
+	if ((size_t)str_sz != len)
+		throw std::range_error("StackSerializer::PushStr: too long");
+
 	if (str_sz)
 		Push(str, str_sz);
 	PushNum(str_sz);
@@ -103,6 +121,9 @@ void StackSerializer::PopStr(std::string &str)
 {
 	uint32_t str_sz = 0;
 	PopNum(str_sz);
+	if (str_sz > _data.size())
+		throw std::range_error("StackSerializer::PopStr: too big");
+
 	str.resize(str_sz);
 	if (str_sz)
 		Pop(&str[0], str_sz);
