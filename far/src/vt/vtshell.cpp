@@ -367,6 +367,7 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 	{
 		if (!_slavename.empty())
 			UpdateTerminalSize(_fd_out);
+		std::lock_guard<std::mutex> lock(_read_state_mutex);
 		if (_far2l_exts)
 			_far2l_exts->OnTerminalResized();
 	}
@@ -619,7 +620,6 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 				} break;
 
 				case ':': {
-					std::lock_guard<std::mutex> lock(_read_state_mutex);
 					if (str[6] && _far2l_exts) {
 						VTAnsiSuspend vta_suspend(_vta);
 						StackSerializer stk_ser;
@@ -699,33 +699,57 @@ class VTShell : VTOutputReader::IProcessor, VTInputReader::IProcessor, IVTShell
 		return false;
 	}
 
+	virtual bool InteractWithUser(const std::function<void()> &fn)
+	{
+		if (_console_handle != NULL) {
+			return false;
+		}
+
+		std::unique_lock<std::mutex> lock(_inout_control_mutex, std::try_to_lock);
+		if (!lock) {
+			return false;
+		}
+
+		StopAndStart<VTInputReader> sas(_input_reader);
+		if (_console_switch_requested || _console_kill_requested || CloseFAR) {
+			return false;
+		}
+
+		InterThreadCall<int>([&fn]() -> int {
+			SavedScreen saved_scr;
+			ScrBuf.FillBuf();
+			fn();
+			return 0;
+		});
+
+		return true;
+	}
+
 	void OnOSC_ClipboardSet(std::string &str)
 	{
 		StrTrim(str, "; \t");
 		if (!_allow_osc_clipset) {
+			int choice = -1;
 			{
 				VTAnsiSuspend vta_suspend(_vta); // preserve console state
-				std::lock_guard<std::mutex> lock(_read_state_mutex); // stop input readout
-				SavedScreen saved_scr;
-				ScrBuf.FillBuf();
-				int choice;
-				do { // prevent quick thoughtless tap Enter or Space or Esc in dialog
-					choice = Message(MSG_KEEPBACKGROUND, 4,
+				if (!InteractWithUser([&]() {
+					choice = Message(MSG_KEEPBACKGROUND, 3,
 						Msg::TerminalClipboardAccessTitle,
 						Msg::TerminalClipboardSetText,
-						L"...",	// 0 - stub select for thoughtless tap
-						Msg::TerminalClipboardAccessBlock,		// 1
-						Msg::TerminalClipboardSetAllowOnce,		// 2
-						Msg::TerminalClipboardSetAllowForCommand);	// 3
-				} while (choice <= 0 );
-				if (choice != 2 && choice != 3) {
+						Msg::TerminalClipboardAccessBlock,		// 0 (default)
+						Msg::TerminalClipboardSetAllowOnce,		// 1
+						Msg::TerminalClipboardSetAllowForCommand);	// 2
+				})) {
 					return;
-				}
-				if (choice == 3) {
-					_allow_osc_clipset = true;
 				}
 			}
 			OnTerminalResized(); // window could resize during dialog box processing
+			if (choice != 1 && choice != 2) {
+				return;
+			}
+			if (choice == 2) {
+				_allow_osc_clipset = true;
+			}
 		}
 
 		// remove "c;" prefix if any

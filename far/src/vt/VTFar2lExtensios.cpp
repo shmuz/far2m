@@ -116,14 +116,15 @@ VTFar2lExtensios::~VTFar2lExtensios()
 void VTFar2lExtensios::WriteInputEvent(const StackSerializer &stk_ser)
 {
 	//fprintf(stderr, "VTFar2lExtensios::WriteInputEvent: %s\n", stk_ser.ToBase64().c_str());
-	_tmp_input_event = "\x1b_f2l";
-	_tmp_input_event+= stk_ser.ToBase64();
-	_tmp_input_event+= '\x07';
-	_vt_shell->InjectInput(_tmp_input_event.c_str());
+	std::string input_event = "\x1b_f2l";
+	input_event+= stk_ser.ToBase64();
+	input_event+= '\x07';
+	_vt_shell->InjectInput(input_event.c_str());
 }
 
 bool VTFar2lExtensios::IsAllowedClipboardRead()
 {
+	std::lock_guard<std::mutex> lock(_clipboard_allowance_mutex);
 	const DWORD now = WINPORT(GetTickCount)();
 	if (now >= _clipboard_read_allowance)
 		return (now - _clipboard_read_allowance) < CLIPBOARD_READ_ALLOWANCE_EXPIRATION_MSEC;
@@ -133,6 +134,7 @@ bool VTFar2lExtensios::IsAllowedClipboardRead()
 
 void VTFar2lExtensios::AllowClipboardRead(bool prolong)
 {
+	std::lock_guard<std::mutex> lock(_clipboard_allowance_mutex);
 	if (prolong) {
 		if (_clipboard_read_allowance_prolongs >= CLIPBOARD_READ_ALLOWANCE_PROLONGS)
 			return;
@@ -262,49 +264,53 @@ char VTFar2lExtensios::ClipboardAuthorize(std::string client_id)
 
 	client_id.insert(0, _client_id_prefix);
 
-	if (_autheds.find(client_id) != _autheds.end())
-		return 1;
+	auto it = _autheds.find(client_id);
+	if (it != _autheds.end())
+		return it->second;
 
 	const std::string &autheds_file = InMyConfig("tty_clipboard/autheds");
 	if (ListFileContains(autheds_file, client_id)) {
-		_autheds.insert(client_id);
+		_autheds[client_id] = 1;
 		return 1;
 	}
 
-	int choice;
-
-	{
-		SavedScreen saved_scr;
-		ScrBuf.FillBuf();
-		do { // prevent quick thoughtless tap Enter or Space or Esc in dialog
-			choice = Message(MSG_KEEPBACKGROUND, 5,
-				Msg::TerminalClipboardAccessTitle,
-				Msg::TerminalClipboardAccessText,
-				L"...",	// 0 - stub select for thoughtless tap
-				Msg::TerminalClipboardAccessBlock,		// 1
-				Msg::TerminalClipboardAccessTemporaryRemote,	// 2
-				Msg::TerminalClipboardAccessTemporaryLocal,	// 3
-				Msg::TerminalClipboardAccessAlwaysLocal);	// 4
-		} while( choice <= 0 );
+	int choice = -1;
+	if (!_vt_shell->InteractWithUser([&]() {
+		choice = Message(0, 4,
+			Msg::TerminalClipboardAccessTitle,
+			Msg::TerminalClipboardAccessText,
+			Msg::TerminalClipboardAccessTemporaryRemote,	// 0: Remote clipboard (default)
+			Msg::TerminalClipboardAccessBlock,		// 1: Block attempt
+			Msg::TerminalClipboardAccessTemporaryLocal,	// 2: Share clipboard
+			Msg::TerminalClipboardAccessAlwaysLocal);	// 3: Share clipboard always
+	})) {
+		return 0;
 	}
 
 	_vt_shell->OnTerminalResized(); // window could resize during dialog box processing
 
+	char result = 0;
 	switch (choice) {
-		case 4: // Always allow access to local clipboard
+		case 3: // Share clipboard always
 			ListFileAppend(autheds_file, client_id);
 			// fall through
 
-		case 3: // Temporary allow access to local clipboared
-			_autheds.insert(client_id);
-			return 1;
+		case 2: // Share clipboard (temporary)
+			result = 1;
+			break;
 
-		case 2: // Tell client that he need to use own clipboard
-			return -1;
+		case 1: // Block attempt: mimic failed OpenClipboard
+			result = 0;
+			break;
 
-		default: // Mimic just failed to open clipboard
-			return 0;
+		case 0: // Remote clipboard
+		default: // Esc (-1)
+			result = -1;
+			break;
 	}
+
+	_autheds[client_id] = result;
+	return result;
 }
 
 void VTFar2lExtensios::OnInteract_ClipboardOpen(StackSerializer &stk_ser)
@@ -339,7 +345,10 @@ void VTFar2lExtensios::OnInteract_ClipboardClose(StackSerializer &stk_ser)
 	stk_ser.Clear();
 	stk_ser.PushNum(out);
 
-	_clipboard_read_allowance_prolongs = 0;
+	{
+		std::lock_guard<std::mutex> lock(_clipboard_allowance_mutex);
+		_clipboard_read_allowance_prolongs = 0;
+	}
 }
 
 void VTFar2lExtensios::OnInteract_ClipboardEmpty(StackSerializer &stk_ser)
@@ -637,13 +646,15 @@ void VTFar2lExtensios::OnInteract(StackSerializer &stk_ser)
 
 	switch (code) {
 		case FARTTY_INTERACT_CHOOSE_EXTRA_FEATURES:
-			_xfeatures = 0;
-			stk_ser.PopNum(_xfeatures);
+		{
+			uint64_t xfeatures = 0;
+			stk_ser.PopNum(xfeatures);
+			_xfeatures = xfeatures;
 			stk_ser.Clear();
-			if (_xfeatures & FARTTY_FEAT_TERMINAL_SIZE) {
+			if (xfeatures & FARTTY_FEAT_TERMINAL_SIZE) {
 				OnTerminalResized();
 			}
-		break;
+		} break;
 
 		case FARTTY_INTERACT_CONSOLE_ADHOC_QEDIT:
 			WINPORT(BeginConsoleAdhocQuickEdit)();

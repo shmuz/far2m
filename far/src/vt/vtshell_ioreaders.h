@@ -83,6 +83,7 @@ public:
 	};
 
 	VTInputReader(IProcessor *processor);
+	void Start();
 	void Start(HANDLE con_hnd);
 	void Stop();
 	void InjectInput(const char *str, size_t len);

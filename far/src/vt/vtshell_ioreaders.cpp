@@ -157,12 +157,19 @@ VTInputReader::VTInputReader(IProcessor *processor) : _stop(false), _processor(p
 {
 }
 
+void VTInputReader::Start()
+{
+	if (!_started) {
+		_stop = false;
+		WithThread::Start();
+	}
+}
+
 void VTInputReader::Start(HANDLE con_hnd)
 {
 	if (!_started) {
 		_con_hnd = con_hnd;
-		_stop = false;
-		WithThread::Start();
+		Start();
 	}
 }
 

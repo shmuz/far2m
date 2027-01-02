@@ -3,23 +3,26 @@
 #include <WinPort.h>
 #include <StackSerializer.h>
 #include <string>
-#include <set>
+#include <atomic>
+#include <map>
+#include <mutex>
+#include <vector>
 #include "IVTShell.h"
 
 class VTFar2lExtensios
 {
-	uint64_t _xfeatures = 0;
+	std::atomic<uint64_t> _xfeatures{0};
 	int _clipboard_opens = 0;
 	int _ctrl_alt_c_counter = 0;
 
+	std::mutex _clipboard_allowance_mutex;
 	DWORD _clipboard_read_allowance = 0;
 	int _clipboard_read_allowance_prolongs = 0;
 
-	std::string _tmp_input_event;
 	IVTShell *_vt_shell;
 	std::string _client_id_prefix;
 
-	std::set<std::string> _autheds;
+	std::map<std::string, char> _autheds;
 	std::vector<unsigned char> _clipboard_chunks;
 
 	char ClipboardAuthorize(std::string client_id);
